@@ -23,6 +23,7 @@ import './journal.css';
 import { isAndroid, getConnection, configureConnection, forgetConnection } from './lan';
 import { saveChatExport } from './chat-export';
 import { JournalSticker } from './JournalSticker';
+import { useKeyboardVisible } from './useKeyboardVisible';
 
 type Page = 'home' | 'chat' | 'album' | 'settings' | 'memory' | 'trip';
 type Tab = '日常记录' | '习惯打卡' | '备忘录';
@@ -174,6 +175,7 @@ function replacementCheckNeeded(sourceId: string): ReplacementStatus {
 }
 
 export function App() {
+  const keyboardVisible = useKeyboardVisible();
   const [pairing, setPairing] = useState('');
   const [connectionAddress, setConnectionAddress] = useState('');
   const [pairingError, setPairingError] = useState('');
@@ -289,7 +291,7 @@ export function App() {
   useEffect(() => {
     if (page === 'chat')
       historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, outbox, page, sending, replying]);
+  }, [messages, outbox, page, sending, replying, keyboardVisible]);
   async function askForReply(messageId: string, retry = false, checkOnly = false) {
     if (replyRef.current || !conversationId) return;
     replyRef.current = true;
@@ -1011,7 +1013,10 @@ export function App() {
               : '未配置密钥时不会发起付费调用。'}
         </p>
       </aside>
-      <main className={`phone journal-theme journal-${page}`} aria-label="手机开发版">
+      <main
+        className={`phone journal-theme journal-${page}${keyboardVisible ? ' keyboard-visible' : ''}`}
+        aria-label="手机开发版"
+      >
         <div id="screen">
           {page === 'home'
             ? home()

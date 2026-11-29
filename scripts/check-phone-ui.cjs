@@ -18,6 +18,11 @@ const assert = require('node:assert/strict');
       window.__tlsFailure = false;
       window.__generationCalls = 0;
       window.__cancelExport = true;
+      const keyboardListeners = new Map();
+      let callbackSequence = 0;
+      window.__setKeyboardVisible = (visible) => {
+        for (const callback of keyboardListeners.values()) callback({ visible });
+      };
       const id = '00000000-0000-4000-8000-000000000004';
       window.Capacitor = {
         PluginHeaders: [
@@ -29,8 +34,27 @@ const assert = require('node:assert/strict');
             })),
           },
           { name: 'ChatExport', methods: [{ name: 'save', rtype: 'promise' }] },
+          {
+            name: 'KeyboardState',
+            methods: [
+              { name: 'addListener', rtype: 'callback' },
+              { name: 'removeListener', rtype: 'promise' },
+            ],
+          },
         ],
+        nativeCallback(plugin, method, options, callback) {
+          if (plugin !== 'KeyboardState' || method !== 'addListener')
+            throw new Error('Unexpected mock listener');
+          const callbackId = String(++callbackSequence);
+          keyboardListeners.set(callbackId, callback);
+          callback({ visible: false });
+          return callbackId;
+        },
         async nativePromise(plugin, method, options = {}) {
+          if (plugin === 'KeyboardState' && method === 'removeListener') {
+            keyboardListeners.delete(options.callbackId);
+            return;
+          }
           if (plugin === 'ChatExport' && method === 'save') {
             if (window.__cancelExport) return { saved: false };
             window.__chatExport = options;
@@ -170,6 +194,33 @@ const assert = require('node:assert/strict');
     const bottom = await page.getByRole('navigation', { name: '主导航' }).boundingBox();
     const viewport = page.viewportSize();
     assert.ok(top.y >= 36 && bottom.y + bottom.height <= viewport.height - 24);
+    const navigation = page.getByRole('navigation', { name: '主导航' });
+    const draft = page.getByLabel('聊天消息');
+    await draft.focus();
+    // Focus alone (e.g. a hardware keyboard) must not hide navigation.
+    await navigation.waitFor({ state: 'visible' });
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await page.setViewportSize({ width: 390, height: 510 });
+      await page.evaluate(() => window.__setKeyboardVisible(true));
+      await navigation.waitFor({ state: 'hidden' });
+      assert.equal(await draft.inputValue(), '一段还没发送的草稿');
+      const composer = await page.locator('.composer').boundingBox();
+      assert.ok(composer.y > 0 && Math.abs(composer.y + composer.height - 510) <= 1);
+      assert.ok((await page.locator('.topbar').boundingBox()).y >= 36);
+      assert.equal(await draft.evaluate((element) => document.activeElement === element), true);
+      if (cycle === 0) {
+        await mkdir('.local/screenshots', { recursive: true });
+        await page.screenshot({ path: '.local/screenshots/android-keyboard-fixture.png' });
+      }
+      // Android Back dismisses the IME while keeping the textarea focused.
+      await page.evaluate(() => window.__setKeyboardVisible(false));
+      await page.setViewportSize(viewport);
+      await navigation.waitFor({ state: 'visible' });
+      assert.equal(await draft.evaluate((element) => document.activeElement === element), true);
+      assert.equal(await draft.inputValue(), '一段还没发送的草稿');
+      const restored = await navigation.boundingBox();
+      assert.ok(restored.y + restored.height <= viewport.height - 24);
+    }
     await page.getByRole('button', { name: '设置', exact: true }).click();
     const exportButton = page.getByRole('button', { name: '导出聊天记录（TXT）' });
     await exportButton.click();
@@ -188,7 +239,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(() => window.__generationCalls), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'PASS: simulated Android connection, TLS errors and TXT save/cancel; no model requests. This is not a real-device test.',
+      'PASS: simulated Android connection, IME show/Back dismissal with draft retained, safe areas, TLS errors and TXT save/cancel; no model requests. This is not a real-device test.',
     );
   } finally {
     await browser.close();

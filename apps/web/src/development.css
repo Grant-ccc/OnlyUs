@@ -194,6 +194,12 @@ body {
     100% 100%,
     13px 13px;
 }
+.native-shell .phone.keyboard-visible {
+  padding-bottom: 0;
+}
+.native-shell .keyboard-visible .bottom-nav {
+  display: none;
+}
 .empty-state .plush {
   margin: 0 auto 20px;
 }

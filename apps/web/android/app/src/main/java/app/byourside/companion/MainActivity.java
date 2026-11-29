@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LanApiPlugin.class);
         registerPlugin(ChatExportPlugin.class);
+        registerPlugin(KeyboardStatePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
