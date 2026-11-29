@@ -22,8 +22,8 @@ import './development.css';
 import './journal.css';
 import { isAndroid, getConnection, configureConnection, forgetConnection } from './lan';
 import { saveChatExport } from './chat-export';
-import { JournalSticker } from './JournalSticker';
 import { useKeyboardVisible } from './useKeyboardVisible';
+import { DailyCompanion } from './DailyCompanion';
 
 type Page = 'home' | 'chat' | 'album' | 'settings' | 'memory' | 'trip';
 type Tab = '日常记录' | '习惯打卡' | '备忘录';
@@ -482,53 +482,6 @@ export function App() {
       setPairingBusy(false);
     }
   }
-  function daily() {
-    return (
-      <>
-        <Panel title="今日心情" right={<small>布局示例</small>}>
-          <div className="mood-card">
-            <div>
-              <h3>今天也有一点想你</h3>
-              <button className="pill" onClick={() => go('chat')}>
-                去聊天 →
-              </button>
-            </div>
-            <JournalSticker kind="mood" />
-          </div>
-        </Panel>
-        <Panel title="日常剪贴" right={<small>动态预览</small>}>
-          <div className="timeline">
-            <div className="timeline-row">
-              <time>日常</time>
-              <span>各自忙碌，也留一点分享的时间</span>
-            </div>
-            <div className="timeline-row">
-              <time>稍后</time>
-              <span>日程与聊天将从同一份记录读取</span>
-            </div>
-          </div>
-        </Panel>
-        <div className="trip-row" aria-label="出行准备预览">
-          <button className="trip-mini" onClick={() => go('trip')}>
-            <span>
-              <small>本次外出</small>
-              <strong>焦糖布丁</strong>
-              <small>物品示例</small>
-            </span>
-            <JournalSticker kind="pudding" />
-          </button>
-          <button className="trip-mini" onClick={() => go('trip')}>
-            <span>
-              <small>下次外出</small>
-              <strong>电影票</strong>
-              <small>物品示例</small>
-            </span>
-            <JournalSticker kind="ticket" />
-          </button>
-        </div>
-      </>
-    );
-  }
   function home() {
     return (
       <>
@@ -590,7 +543,7 @@ export function App() {
             ))}
           </div>
           {tab === '日常记录' ? (
-            daily()
+            <DailyCompanion />
           ) : tab === '习惯打卡' ? (
             <Panel title="习惯打卡" right={<small>迁移预览 · 当前会话内记录</small>}>
               {['喝水', '运动', '睡觉'].map((habit, i) => (

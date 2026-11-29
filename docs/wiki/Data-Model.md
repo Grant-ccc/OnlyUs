@@ -30,6 +30,8 @@ messages 不用“文本为空”表示失败。明确区分已提交、等待�
 
 ## 后续逐步增加
 
+2026-11-29 日常陪伴新增并已实际迁移验证三张表：`daily_settings` 保存关系归属、配置版本、作息及下次物品；`daily_days` 按关系和北京时间日期保存固定日计划及完成状态；`daily_events` 保存已发布节点、正文、物品和回应。“关系＋日期＋节点”唯一，已发生事件不会因后来设置变化而改写。详见[日常规则](Daily-Companion.md)。这些表纳入数据库备份，旧版不含日常表的备份仍支持隔离恢复。
+
 | 实体 | 主要字段 | 用途 |
 | --- | --- | --- |
 | memories | relationship_id、content、category、status、source_message_id、source_version、valid_from、invalidated_at | 有效/候选/撤销记忆 |

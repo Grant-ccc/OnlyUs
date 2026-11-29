@@ -20,6 +20,7 @@ IMAGE = 'mysql:8.4'
 TABLES = (
     'schema_migrations', 'users', 'characters', 'relationships', 'conversations',
     'messages', 'budget_periods', 'generation_runs',
+    'daily_settings', 'daily_days', 'daily_events',
 )
 DUMP_OPTIONS = (
     '--single-transaction', '--order-by-primary', '--skip-comments', '--skip-dump-date',
@@ -36,10 +37,18 @@ def docker(*args, data=None, timeout=180):
 
 
 def compose_dump():
+    present = set(docker(
+        'compose', '--env-file', '.env.local', 'exec', '-T', 'mysql', 'sh', '-ec',
+        'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u "$MYSQL_USER" '
+        '--batch --skip-column-names "$MYSQL_DATABASE" -e "SHOW TABLES"',
+    ).decode().splitlines())
+    tables = [name for name in TABLES if name in present]
+    if not all(name in present for name in TABLES[:8]):
+        raise ValueError('数据库基础表不完整，请先核对项目数据库与迁移。')
     return docker(
         'compose', '--env-file', '.env.local', 'exec', '-T', 'mysql', 'sh', '-ec',
         'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -u "$MYSQL_USER" "$@" "$MYSQL_DATABASE" '
-        + ' '.join(TABLES),
+        + ' '.join(tables),
         'bys-backup', *DUMP_OPTIONS,
     )
 
@@ -87,7 +96,10 @@ def mysql(container, sql):
 
 
 def isolated_dump(container):
-    return docker('exec', container, 'mysqldump', '-uroot', *DUMP_OPTIONS, DATABASE, *TABLES)
+    # Older backups predate daily life tables; verify exactly the tables that exist.
+    present = set(mysql(container, b'SHOW TABLES;').decode().splitlines())
+    tables = [name for name in TABLES if name in present]
+    return docker('exec', container, 'mysqldump', '-uroot', *DUMP_OPTIONS, DATABASE, *tables)
 
 
 @contextmanager

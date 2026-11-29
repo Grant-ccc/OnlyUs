@@ -42,7 +42,11 @@ export function aiConfig(): AiConfig {
   return { key: process.env.DEEPSEEK_API_KEY?.trim() || '', baseUrl, model, monthlyLimit };
 }
 export const MAX_OUTPUT = 512;
-export function context(turns: ChatTurn[], now = new Date()): ChatTurn[] {
+export function context(
+  turns: ChatTurn[],
+  now = new Date(),
+  daily?: import('@bys/shared').DailySnapshot,
+): ChatTurn[] {
   const selected: ChatTurn[] = [];
   let bytes = 0;
   for (const turn of [...turns].reverse()) {
@@ -57,7 +61,11 @@ export function context(turns: ChatTurn[], now = new Date()): ChatTurn[] {
   return [
     {
       role: 'system',
-      content: `${CHARACTER_PROMPT}\n当前北京时间：${now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}。\n本次可引用的角色日程与外出事件：无。角色兴趣和背景不等于某件事已经发生。接下来若要主动换话题，请谈一个当下看法、偏好或假设的共同活动；不讲“今天/前几天/刚刚去过、做过、遇到过”的新经历。不必向用户解释这条内部状态。`,
+      content: `${CHARACTER_PROMPT}\n当前北京时间：${now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}。\n${
+        daily
+          ? `本次可引用的角色日程与外出事件（仅为应用中共同想象的生活）：${JSON.stringify({ day: daily.today, current: daily.current.label, events: daily.events.filter((e) => Date.parse(e.occurredAt) <= now.getTime()).map((e) => ({ time: e.occurredAt, text: e.text, item: e.item, reaction: e.reaction })) })}。只引用这些已到时的记录；物品选择不等于出门已发生，不补写未来安排、照片文件、用户行动或其他新经历。按当前话题自然回应，不逐项播报状态。`
+          : '本次可引用的角色日程与外出事件：无。角色兴趣和背景不等于某件事已经发生。接下来若要主动换话题，请谈一个当下看法、偏好或假设的共同活动；不讲“今天/前几天/刚刚去过、做过、遇到过”的新经历。'
+      }不必向用户解释这条内部状态。`,
     },
     ...selected,
   ];

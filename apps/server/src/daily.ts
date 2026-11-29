@@ -1,0 +1,202 @@
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
+import {
+  DEFAULT_DAILY_SCHEDULE,
+  DailySettingsSchema,
+  type DailyEvent,
+  type DailyReaction,
+  type DailySettings,
+  type DailySnapshot,
+} from '@bys/shared';
+import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
+import {
+  currentDailyState,
+  makeDailyPlan,
+  nextDay,
+  outingText,
+  shanghaiDay,
+  type DailyPlan,
+} from './daily-plan.js';
+
+export interface DailyCompanion {
+  advance(): Promise<void>;
+  read(day?: string): Promise<DailySnapshot>;
+  react(id: string, reaction: DailyReaction): Promise<DailySnapshot>;
+  configure(input: DailySettings): Promise<DailySnapshot>;
+}
+function json<T>(value: T | string): T {
+  return typeof value === 'string' ? JSON.parse(value) : value;
+}
+function toEvent(row: RowDataPacket): DailyEvent {
+  return {
+    id: row.id,
+    day: row.day,
+    kind: row.kind,
+    title: row.title,
+    text: row.text,
+    occurredAt: new Date(row.occurred_at).toISOString(),
+    item: row.item,
+    reaction: row.reaction,
+  };
+}
+export class MysqlDailyCompanion implements DailyCompanion {
+  constructor(
+    private pool: Pool,
+    private relationshipId = LOCAL_RELATIONSHIP,
+    private clock: () => Date = () => new Date(),
+  ) {}
+  private async transaction<T>(
+    action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
+  ) {
+    const db = await this.pool.getConnection();
+    try {
+      await db.execute(
+        'INSERT IGNORE INTO daily_settings (relationship_id,next_item,schedule) VALUES (?,?,?)',
+        [this.relationshipId, 'umbrella', JSON.stringify(DEFAULT_DAILY_SCHEDULE)],
+      );
+      // Commit initialization before taking the exclusive lock: INSERT IGNORE in
+      // the same transaction would allow concurrent shared-lock upgrades to deadlock.
+      await db.beginTransaction();
+      // One lock per relationship serializes ticks, reads, item choices and reactions across processes.
+      const [settingsRows] = await db.execute<RowDataPacket[]>(
+        'SELECT * FROM daily_settings WHERE relationship_id=? FOR UPDATE',
+        [this.relationshipId],
+      );
+      const row = settingsRows[0]!;
+      const settings = DailySettingsSchema.parse({
+        version: row.version,
+        nextItem: row.next_item,
+        schedule: json(row.schedule),
+      });
+      const now = this.clock(),
+        today = shanghaiDay(now);
+      const [existing] = await db.execute<RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
+        [this.relationshipId, today],
+      );
+      let todayPlan: DailyPlan;
+      if (existing[0]) todayPlan = json<DailyPlan>(existing[0].plan);
+      else {
+        todayPlan = makeDailyPlan(today, settings);
+        await db.execute('INSERT INTO daily_days (relationship_id,day_key,plan) VALUES (?,?,?)', [
+          this.relationshipId,
+          today,
+          JSON.stringify(todayPlan),
+        ]);
+      }
+      const [unfinished] = await db.execute<RowDataPacket[]>(
+        "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key<=? AND completed=FALSE ORDER BY day_key",
+        [this.relationshipId, today],
+      );
+      for (const day of unfinished) {
+        const plan = json<DailyPlan>(day.plan);
+        const due = plan.events.filter((event) => Date.parse(event.occurredAt) <= now.getTime());
+        for (const event of due) {
+          await db.execute(
+            `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item)
+             VALUES (?,?,?,?,?,?,?,?)`,
+            [
+              event.id,
+              this.relationshipId,
+              event.day,
+              event.kind,
+              event.title,
+              event.text,
+              new Date(event.occurredAt),
+              event.item,
+            ],
+          );
+        }
+        if (due.length === plan.events.length)
+          await db.execute(
+            'UPDATE daily_days SET completed=TRUE WHERE relationship_id=? AND day_key=?',
+            [this.relationshipId, day.day],
+          );
+      }
+      const result = await action(db, now, todayPlan, settings);
+      await db.commit();
+      return result;
+    } catch (error) {
+      await db.rollback();
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+  async advance() {
+    await this.transaction(async () => {});
+  }
+  private async snapshot(
+    db: PoolConnection,
+    now: Date,
+    plan: DailyPlan,
+    settings: DailySettings,
+    day = shanghaiDay(now),
+  ): Promise<DailySnapshot> {
+    const today = shanghaiDay(now);
+    const [events] = await db.execute<RowDataPacket[]>(
+      "SELECT *,DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE relationship_id=? AND day_key=? AND occurred_at<=? ORDER BY occurred_at,id",
+      [this.relationshipId, day, now],
+    );
+    const [days] = await db.execute<RowDataPacket[]>(
+      "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_days WHERE relationship_id=? AND day_key<=? ORDER BY day_key DESC LIMIT 14",
+      [this.relationshipId, today],
+    );
+    return {
+      serverTime: now.toISOString(),
+      today,
+      day,
+      current: currentDailyState(plan, today, now),
+      events: events.map(toEvent),
+      days: days.map((r) => r.day),
+      settings,
+      nextOutingDay:
+        Date.parse(plan.events.find((e) => e.kind === 'outing')!.occurredAt) > now.getTime()
+          ? today
+          : nextDay(today),
+    };
+  }
+  async read(day?: string) {
+    return this.transaction((db, now, plan, settings) =>
+      this.snapshot(db, now, plan, settings, day),
+    );
+  }
+  async react(id: string, reaction: DailyReaction) {
+    return this.transaction(async (db, now, plan, settings) => {
+      const [rows] = await db.execute<RowDataPacket[]>(
+        "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE id=? AND relationship_id=? AND occurred_at<=?",
+        [id, this.relationshipId, now],
+      );
+      if (!rows[0]) throw new StoreError('NOT_FOUND', '这条动态暂时无法回应，请先刷新日常。');
+      await db.execute('UPDATE daily_events SET reaction=? WHERE id=? AND relationship_id=?', [
+        reaction,
+        id,
+        this.relationshipId,
+      ]);
+      return this.snapshot(db, now, plan, settings, rows[0].day);
+    });
+  }
+  async configure(input: DailySettings) {
+    return this.transaction(async (db, now, plan, settings) => {
+      if (settings.version !== input.version)
+        throw new StoreError('REQUEST_CONFLICT', '安排已在别处更新，请刷新日常后再选一次。');
+      const updated = { ...input, version: settings.version + 1 };
+      await db.execute(
+        'UPDATE daily_settings SET version=?,next_item=?,schedule=? WHERE relationship_id=?',
+        [updated.version, updated.nextItem, JSON.stringify(updated.schedule), this.relationshipId],
+      );
+      // Today's timetable is fixed. Only an outing that has not started may take the new item.
+      const outing = plan.events.find((e) => e.kind === 'outing')!;
+      if (Date.parse(outing.occurredAt) > now.getTime()) {
+        const [title, text] = outingText(shanghaiDay(now), input.nextItem);
+        Object.assign(outing, { title, text, item: input.nextItem });
+        plan.item = input.nextItem;
+        await db.execute('UPDATE daily_days SET plan=? WHERE relationship_id=? AND day_key=?', [
+          JSON.stringify(plan),
+          this.relationshipId,
+          shanghaiDay(now),
+        ]);
+      }
+      return this.snapshot(db, now, plan, updated);
+    });
+  }
+}

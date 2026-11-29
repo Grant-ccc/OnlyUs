@@ -4,6 +4,9 @@ import {
   AiInfoSchema,
   HistorySchema,
   MessageSchema,
+  DailySnapshotSchema,
+  type DailyReaction,
+  type DailySettings,
   type Conversation,
   type Message,
   type ReplaceReply,
@@ -67,6 +70,27 @@ export async function sendMessage(id: string, input: SendMessage): Promise<Messa
 }
 export async function aiInfo() {
   return AiInfoSchema.parse(await request('/api/ai'));
+}
+export async function loadDaily(day?: string) {
+  return DailySnapshotSchema.parse(
+    await request(`/api/daily${day ? `?day=${encodeURIComponent(day)}` : ''}`),
+  );
+}
+export async function reactDaily(id: string, reaction: DailyReaction) {
+  return DailySnapshotSchema.parse(
+    await request(`/api/daily/events/${id}/reaction`, {
+      method: 'POST',
+      body: JSON.stringify({ reaction }),
+    }),
+  );
+}
+export async function configureDaily(settings: DailySettings) {
+  return DailySnapshotSchema.parse(
+    await request('/api/daily/settings', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
+  );
 }
 export async function replyStatus(id: string, messageId: string, replacement = false) {
   return ReplyResultSchema.parse(

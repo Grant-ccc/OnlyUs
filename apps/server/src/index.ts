@@ -3,11 +3,16 @@ import { getConfig } from './config.js';
 import { MysqlChatStore } from './store.js';
 import { aiConfig, DeepSeekProvider } from './ai-provider.js';
 import { MysqlChatAi } from './ai-chat.js';
+import { MysqlDailyCompanion } from './daily.js';
 const config = getConfig();
 const store = new MysqlChatStore();
 const modelConfig = aiConfig();
+const daily = new MysqlDailyCompanion(store.pool);
 const app = buildApp(store, {
-  ai: new MysqlChatAi(store.pool, modelConfig, new DeepSeekProvider(modelConfig)),
+  daily,
+  ai: new MysqlChatAi(store.pool, modelConfig, new DeepSeekProvider(modelConfig), undefined, () =>
+    daily.read(),
+  ),
   port: config.port,
   webPort: config.webPort,
   logger: true,

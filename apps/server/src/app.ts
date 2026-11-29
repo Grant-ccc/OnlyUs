@@ -4,6 +4,8 @@ import {
   IdSchema,
   ReplaceReplySchema,
   SendMessageSchema,
+  DailySettingsInputSchema,
+  DailyReactionSchema,
   type ServiceHealth,
 } from '@bys/shared';
 import { StoreError, type ChatStore } from './store.js';
@@ -11,6 +13,8 @@ import { z } from 'zod';
 import { AiError } from './ai-provider.js';
 import type { ChatAi } from './ai-chat.js';
 import { authorized, privateIpv4, validDeviceToken } from './lan-policy.js';
+import type { DailyCompanion } from './daily.js';
+import { shanghaiDay } from './daily-plan.js';
 
 export function buildApp(
   store: ChatStore,
@@ -19,6 +23,8 @@ export function buildApp(
     webPort?: number;
     logger?: boolean;
     ai?: ChatAi;
+    daily?: DailyCompanion;
+    dailyTimer?: boolean;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
   } = {},
 ) {
@@ -31,6 +37,35 @@ export function buildApp(
       ? { https: { cert: options.lan.cert, key: options.lan.key, minVersion: 'TLSv1.2' as const } }
       : {}),
   });
+  let dailyTimer: ReturnType<typeof setInterval> | undefined;
+  let dailyProgress: Promise<void> | undefined;
+  if (options.daily && options.dailyTimer !== false) {
+    const progress = () => {
+      if (dailyProgress) return;
+      dailyProgress = (async () => {
+        try {
+          await store.bootstrap();
+          await options.daily!.advance();
+        } catch {
+          app.log.warn(
+            { code: 'DAILY_DEFERRED' },
+            'Daily progression deferred; check database migrations',
+          );
+        } finally {
+          dailyProgress = undefined;
+        }
+      })();
+    };
+    app.addHook('onReady', async () => {
+      progress();
+      dailyTimer = setInterval(progress, 60000);
+      dailyTimer.unref();
+    });
+    app.addHook('onClose', async () => {
+      clearInterval(dailyTimer);
+      await dailyProgress;
+    });
+  }
   const origins = new Set([
     `http://127.0.0.1:${options.webPort ?? 17400}`,
     `http://localhost:${options.webPort ?? 17400}`,
@@ -46,14 +81,12 @@ export function buildApp(
         .code(403)
         .send({ error: { code: 'LOCAL_ONLY', message: '当前仅支持本机开发访问' } });
     if (options.lan && !authorized(request.headers.authorization, options.lan.token))
-      return reply
-        .code(401)
-        .send({
-          error: {
-            code: 'DEVICE_UNAUTHORIZED',
-            message: '连接凭据不正确，请重新粘贴电脑上的连接配置。',
-          },
-        });
+      return reply.code(401).send({
+        error: {
+          code: 'DEVICE_UNAUTHORIZED',
+          message: '连接凭据不正确，请重新粘贴电脑上的连接配置。',
+        },
+      });
     const origin = request.headers.origin;
     if (origin && !origins.has(origin))
       return reply
@@ -80,6 +113,15 @@ export function buildApp(
         .code(statusCode)
         .send({ error: { code: 'INVALID_REQUEST', message: '请求格式不正确' } });
     request.log.warn({ code: 'DATABASE_UNAVAILABLE' }, 'Local database request failed');
+    if (request.url.startsWith('/api/daily'))
+      return reply
+        .code(503)
+        .send({
+          error: {
+            code: 'DAILY_UNAVAILABLE',
+            message: '日常暂时没能取回来，请稍后重试。电脑更新后需要执行数据库迁移。',
+          },
+        });
     return reply.code(503).send({
       error: {
         code: 'DATABASE_UNAVAILABLE',
@@ -123,6 +165,41 @@ export function buildApp(
     model: 'deepseek-flash',
     budget: options.ai ? await options.ai.budget() : null,
   }));
+  const daily = async () => {
+    if (!options.daily) throw new Error('Daily service unavailable');
+    await store.bootstrap();
+    return options.daily;
+  };
+  app.get<{ Querystring: { day?: string } }>('/api/daily', async (request, reply) => {
+    const day = request.query.day;
+    if (
+      day !== undefined &&
+      (!z.iso.date().safeParse(day).success || day > shanghaiDay(new Date()))
+    )
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_REQUEST', message: '请选择今天或之前的日期。' } });
+    return (await daily()).read(day);
+  });
+  app.post<{ Params: { id: string } }>('/api/daily/events/:id/reaction', async (request, reply) => {
+    const id = IdSchema.safeParse(request.params.id);
+    const input = z.object({ reaction: DailyReactionSchema }).strict().safeParse(request.body);
+    if (!id.success || !input.success)
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_REQUEST', message: '动态回应格式不正确。' } });
+    return (await daily()).react(id.data, input.data.reaction);
+  });
+  app.post('/api/daily/settings', async (request, reply) => {
+    const input = DailySettingsInputSchema.safeParse(request.body);
+    if (!input.success)
+      return reply
+        .code(400)
+        .send({
+          error: { code: 'INVALID_REQUEST', message: '请按先后顺序填写有效作息，并刷新后重试。' },
+        });
+    return (await daily()).configure(input.data);
+  });
   for (const method of ['GET', 'POST'] as const) {
     app.route<{ Params: { id: string; messageId: string }; Querystring: { replacement?: string } }>(
       {

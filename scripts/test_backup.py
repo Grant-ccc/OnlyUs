@@ -25,6 +25,10 @@ def main():
           INSERT INTO messages (id,conversation_id,role,text,reply_to_message_id,version) VALUES ('m2','c1','assistant','替换后的回复','m1',2);
           INSERT INTO budget_periods (id,user_id,period,limit_amount,spent_amount,reserved_amount) VALUES ('b','u','2026-11',20,1.25,0.01);
           INSERT INTO generation_runs (id,conversation_id,request_key,state,source_message_id,budget_period_id,actual_cost) VALUES ('g','c1','fixture','succeeded','m1','b',1.25);
+          INSERT INTO daily_settings (relationship_id,next_item,schedule) VALUES ('r','book','{}');
+          INSERT INTO daily_days (relationship_id,day_key,plan) VALUES ('r','2026-11-29','{"fixture":"pending outing"}');
+          INSERT INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,reaction)
+            VALUES ('d1','r','2026-11-29','outing','书店','合成日常见闻','2026-11-29 09:30:00','book','heart');
         """.encode())
         snapshot = isolated_dump(source)
         archive = pack(snapshot, Path(directory))
@@ -54,7 +58,14 @@ def main():
             assert mysql(target, query).splitlines() == [b'1.250000\t0.010000', b'2']
             assert mysql(target, b"SELECT id,reply_to_message_id,version,text FROM messages WHERE id='m2';").decode().strip() == 'm2\tm1\t2\t替换后的回复'
             assert mysql(source, query).splitlines() == [b'2.500000\t0.010000', b'3']
-    print('PASS: restored rows, message links and revision, ledger snapshot, checksum and network isolation. Source ledger and newer chat were preserved.')
+            assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
+        mysql(source, b'DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
+              b"DELETE FROM schema_migrations WHERE name='003_daily_companion.sql';")
+        legacy_snapshot = isolated_dump(source)
+        with isolated_database() as legacy_target:
+            restore(legacy_target, legacy_snapshot)
+            assert mysql(legacy_target, query).splitlines() == [b'2.500000\t0.010000', b'3']
+    print('PASS: restored chat, daily plans/items/reactions, legacy snapshots, ledger, checksum and network isolation. Source ledger and newer chat were preserved.')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { Message, ReplaceReply } from '@bys/shared';
+import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
 import {
   AiError,
   context,
@@ -63,6 +63,7 @@ export class MysqlChatAi implements ChatAi {
     private config: AiConfig,
     private provider: AiProvider,
     private principal = { userId: LOCAL_USER, relationshipId: LOCAL_RELATIONSHIP },
+    private dailySnapshot?: () => Promise<DailySnapshot>,
   ) {
     this.configured = !!config.key;
   }
@@ -189,7 +190,12 @@ export class MysqlChatAi implements ChatAi {
         'SELECT role,text FROM messages WHERE conversation_id=? AND sequence<=? ORDER BY sequence DESC LIMIT 24',
         [conversationId, source.sequence],
       );
-      const turns = context(history.reverse().map((r) => ({ role: r.role, content: r.text })));
+      const daily = this.dailySnapshot ? await this.dailySnapshot() : undefined;
+      const turns = context(
+        history.reverse().map((r) => ({ role: r.role, content: r.text })),
+        new Date(),
+        daily,
+      );
       const reserve = cost(inputBound(turns), MAX_OUTPUT + 10);
       const runId = randomUUID(),
         budgetId = randomUUID(),

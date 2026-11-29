@@ -7,6 +7,7 @@ import { MysqlChatStore } from './store.js';
 import { aiConfig, DeepSeekProvider } from './ai-provider.js';
 import { MysqlChatAi } from './ai-chat.js';
 import { privateIpv4, validDeviceToken } from './lan-policy.js';
+import { MysqlDailyCompanion } from './daily.js';
 const settings = z.object({
   host: z.string().refine(privateIpv4),
   port: z.number().int().min(1024).max(65535),
@@ -21,11 +22,15 @@ try {
   );
   const store = new MysqlChatStore();
   const model = aiConfig();
+  const daily = new MysqlDailyCompanion(store.pool);
   const app = buildApp(store, {
     port: local.port,
     webPort: getConfig().webPort,
     logger: true,
-    ai: new MysqlChatAi(store.pool, model, new DeepSeekProvider(model)),
+    daily,
+    ai: new MysqlChatAi(store.pool, model, new DeepSeekProvider(model), undefined, () =>
+      daily.read(),
+    ),
     lan: { host: local.host, token: local.token, cert: cert!, key: key! },
   });
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
