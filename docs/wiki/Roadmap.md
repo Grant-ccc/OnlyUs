@@ -88,7 +88,7 @@
 
 ## 本轮验证结果
 
-2026-11-29，安卓 release 构建和 MySQL CI 通过。本机生成固定私有签名，重复初始化确认复用，签署版本 1020 并通过 apksigner 的 v2/v3 验证。私钥和口令留在 `.local/android-signing/`。旧 debug 版首次迁移仍需重新安装，vivo 实际覆盖升级待验收。[构建记录](https://github.com/Grant-ccc/by-your-side/actions/runs/46237984562)
+2026-11-29，安卓 release 构建和 MySQL CI 通过。本机生成固定私有签名，重复初始化确认复用。两次独立构建的版本 1020、1022 均完成签名及 apksigner 的 v2/v3 验证，证书指纹相同，版本号递增。私钥和口令留在 `.local/android-signing/`。旧 debug 版首次迁移仍需重新安装，vivo 实际覆盖升级待验收。[首次构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46237984562) · [更新构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46239939056)
 
 2026-11-11，双人剪贴手账样式接入试用版。浏览器用合成消息核对官方头像在首页拍立得及聊天小圆头像中的裁切、加载失败时的占位和窄屏输入区。类型检查、生产构建、浏览器聊天与 TXT 导出及模拟安卓安全区检查均通过。vivo 上的头像加载和实机界面仍待验证。
 

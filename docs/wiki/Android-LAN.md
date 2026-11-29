@@ -58,6 +58,8 @@ npm run android:sign -- .local/android/替换为解压目录
 
 `android:key` 只在不存在签名文件时生成，重复执行会核对并复用原密钥。任何文件缺失或证书不匹配时都会停止。请将整个 `.local/android-signing/` 私密备份，换电脑时恢复这一目录。`android:sign` 校验构建文件摘要、应用 ID、版本及最终 APK 的证书指纹，成品和收据写入 `.local/android/signed-版本号-提交/`。APK 签名与校验使用无网络的本机 Java 容器，密钥目录只读挂载。[apksigner 文档](https://developer.android.com/tools/apksigner)
 
+2026-11-29 已产出同签名的 1020 和 1022 两版。日常试用安装最新的 1022。若要验收覆盖升级，可先装 1020 并完成配对，保存一条消息，随后直接安装 1022，确认系统接受更新、配对保留、历史可读、TXT 导出可用。此次电脑检查已确认签名相同和版本递增，目标 vivo 上的更新操作待完成。
+
 ## 网络不通如何排查
 
 - 电脑的 `dev:lan` 终端必须保持运行；手机上的 `localhost` 指手机自己，不能填它来连接电脑。
