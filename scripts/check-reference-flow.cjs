@@ -30,6 +30,11 @@ async function main() {
     const back = () => click('返回');
     const shot = (name) =>
       page.locator('.rf-phone').screenshot({ path: `${output}/reference-${name}.png` });
+    assert.equal(
+      await page.getByLabel('返回日常首页', { exact: true }).count(),
+      0,
+      'no redundant home button',
+    );
     await shot('home');
 
     // Both item entry points use staged selection. Cancel must not commit.
@@ -48,6 +53,10 @@ async function main() {
     );
     await click('打开最新动态');
     assert.equal(await page.locator('.rf-activity-list li').count(), 10);
+    assert(
+      (await page.locator('.rf-activity-list > li').first().boundingBox()).height <= 58,
+      'compact status rows',
+    );
     await click('选择下次外出物品');
     await click('湿巾');
     await click('确认携带');
@@ -93,21 +102,25 @@ async function main() {
       .click();
     assert.match(await page.locator('.rf-moment').first().innerText(), /预览回复/);
     assert.equal(await page.locator('.rf-moment').first().getByLabel('你的头像占位').count(), 1);
-    await page.locator('.rf-comment-button').nth(1).click();
-    await page.getByLabel('回复内容', { exact: true }).fill('预览：给自己的补充。');
-    await page
-      .getByRole('region', { name: '回复此时此刻' })
-      .getByRole('button', { name: '发送', exact: true })
-      .click();
     assert.equal(
-      await page
-        .locator('.rf-moment')
-        .nth(1)
-        .locator('.rf-thread-reply')
-        .last()
-        .getByLabel('你的头像占位')
-        .count(),
-      1,
+      await page.locator('.rf-moment').nth(1).locator('.rf-comment-button').count(),
+      0,
+      'own posts have no reply entry',
+    );
+    const beforeMenu = await page.locator('.rf-date-divider').first().boundingBox();
+    await click('发布此时此刻');
+    const afterMenu = await page.locator('.rf-date-divider').first().boundingBox();
+    assert.equal(afterMenu.y, beforeMenu.y, 'floating menu does not move the timeline');
+    assert.equal(
+      await page.locator('.rf-writing-menu').evaluate((e) => getComputedStyle(e).position),
+      'absolute',
+    );
+    await shot('publish-menu');
+    await page.locator('.rf-section-title').click();
+    assert.equal(
+      await page.locator('.rf-writing-menu').count(),
+      0,
+      'outside tap dismisses the menu',
     );
 
     await click('筛选此时此刻');
@@ -158,6 +171,8 @@ async function main() {
     await page.getByRole('tab', { name: '习惯打卡' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
+    assert.equal(await page.locator('.rf-habit.done svg').count(), 1);
+    await shot('habits');
     await page.getByRole('tab', { name: '日常记录' }).click();
     await click('打开最新动态');
     assert.equal(await page.locator('.rf-activity-list li').count(), 11);
@@ -173,6 +188,15 @@ async function main() {
     // Dialogs remain inside the preview device on desktop and narrow phones.
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
+      for (const button of await page.locator('.rf-icon-button').all()) {
+        const b = await button.boundingBox();
+        const icon = await button.locator('svg').boundingBox();
+        assert(
+          Math.abs(b.x + b.width / 2 - (icon.x + icon.width / 2)) < 1 &&
+            Math.abs(b.y + b.height / 2 - (icon.y + icon.height / 2)) < 1,
+          'toolbar icons centered',
+        );
+      }
       await click('选择下次外出物品');
       const box = await page.getByRole('dialog').boundingBox();
       const phone = await page.locator('.rf-phone').boundingBox();

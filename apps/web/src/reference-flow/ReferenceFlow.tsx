@@ -143,26 +143,92 @@ const photos = [
   { title: '把晚安留下', date: '11.18', location: '家中', art: 'moon', owner: 'him' },
 ];
 
-function Icon({ kind }: { kind: 'back' | 'chat' | 'home' | 'edit' | 'filter' | 'album' | 'gear' }) {
+function Icon({
+  kind,
+}: {
+  kind:
+    | 'back'
+    | 'chat'
+    | 'edit'
+    | 'filter'
+    | 'album'
+    | 'gear'
+    | 'help'
+    | 'check'
+    | 'water'
+    | 'sport'
+    | 'moon'
+    | 'comment'
+    | 'pin'
+    | 'device'
+    | 'charge'
+    | 'plus';
+}) {
   const paths: Record<string, ReactNode> = {
-    back: <path d="m15 4-8 8 8 8" />,
+    back: <path d="M14.5 5.5c-2 1.8-4.5 4-6 6.5 1.5 2.5 4 4.7 6 6.5" />,
     chat: (
       <>
         <rect x="3" y="2" width="18" height="20" rx="3" />
         <path d="M8 5h8M10 19h4" />
       </>
     ),
-    home: (
-      <>
-        <path d="m2 11 10-9 10 9M5 9v13h14V9M10 22v-8h4v8" />
-      </>
-    ),
     edit: (
       <>
-        <path d="M13 4H5v17h16v-9M10 14l1-5 8-8 4 4-8 8Z" />
+        <rect x="4" y="5" width="15" height="16" rx="4" />
+        <path d="m10 14 .7-3.5L18 3.2q1-1 2.5.5t.5 2.5l-7.3 7.3Z" />
       </>
     ),
-    filter: <path d="M2 3h20l-8 10v7l-4 2v-9Z" />,
+    filter: (
+      <>
+        <path d="M5 6h14M7 12h10M10 18h4" />
+        <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
+      </>
+    ),
+    help: (
+      <>
+        <path d="M8.5 8a3.5 3.5 0 0 1 7 .5c0 2-3.5 2.5-3.5 5" />
+        <circle cx="12" cy="18" r="1.2" fill="currentColor" stroke="none" />
+      </>
+    ),
+    check: <path d="m6.5 12 3.7 4 7.3-8" />,
+    water: (
+      <>
+        <path d="M6 7h12l-1.2 12q-.2 2-2.3 2h-5q-2 0-2.3-2Z" />
+        <path d="M7 12q3-2 5 0t5 0M10 3h4" />
+      </>
+    ),
+    sport: (
+      <>
+        <path d="M6 10v4m12-4v4M3.5 8v8m17-8v8M6 12h12" />
+      </>
+    ),
+    moon: <path d="M17 4a8.5 8.5 0 1 0 3 12 7.5 7.5 0 0 1-9-11q3-2 6-1Z" />,
+    comment: (
+      <>
+        <path d="M7 4h10q4 0 4 4v7q0 4-4 4h-6l-5 3v-4q-3-.5-3-4V8q0-4 4-4Z" />
+        <path d="M8 9h8M8 13h5" />
+      </>
+    ),
+    pin: (
+      <>
+        <path d="M18 10c0 4-6 10-6 10S6 14 6 10a6 6 0 1 1 12 0Z" />
+        <circle cx="12" cy="10" r="2" />
+      </>
+    ),
+    device: (
+      <>
+        <rect x="4" y="5" width="16" height="14" rx="4" />
+        <path d="M8 10h8m-6 5h4" />
+      </>
+    ),
+    charge: (
+      <>
+        <rect x="5" y="4" width="14" height="17" rx="4" />
+        <path d="m13 7-4 6h6l-4 5M10 2h4" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
     album: (
       <>
         <rect x="3" y="4" width="18" height="17" rx="3" />
@@ -407,6 +473,16 @@ export function ReferenceFlow() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [overlay]);
+  useEffect(() => {
+    if (!writingMenu && !filterOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if ((event.target as Element).closest('.rf-floating-menu, .rf-menu-trigger')) return;
+      setWritingMenu(false);
+      setFilterOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [writingMenu, filterOpen]);
   function navigate(next: Page) {
     if (mainScroll.current) scrollPositions.current[page] = mainScroll.current.scrollTop;
     setPage(next);
@@ -421,7 +497,8 @@ export function ReferenceFlow() {
     setOverlay('items');
   }
   function sendReply(text = replyText) {
-    if (!replyingTo || !text.trim()) return;
+    if (!replyingTo || !text.trim() || moments.find((m) => m.id === replyingTo)?.owner !== 'him')
+      return;
     setMoments((old) =>
       old.map((m) =>
         m.id === replyingTo
@@ -495,24 +572,12 @@ export function ReferenceFlow() {
         >
           <Icon kind={page === 'home' ? 'chat' : 'back'} />
         </button>
-        {page === 'home' && (
-          <button
-            className="rf-icon-button"
-            aria-label="返回日常首页"
-            onClick={() => {
-              setTab('日常记录');
-              navigate('home');
-            }}
-          >
-            <Icon kind="home" />
-          </button>
-        )}
         <button
           className="rf-icon-button"
           aria-label="预览说明"
           onClick={() => setNotice('这是参考动线的交互预览，全部使用示例数据，不写入真实记录。')}
         >
-          ?
+          <Icon kind="help" />
         </button>
       </div>
       {title && <span className="rf-toolbar-title">{title}</span>}
@@ -521,8 +586,9 @@ export function ReferenceFlow() {
       ) : page === 'moments' ? (
         <div>
           <button
-            className={`rf-icon-button rf-dark ${filterOpen ? 'active' : ''}`}
+            className={`rf-icon-button rf-dark rf-menu-trigger ${filterOpen ? 'active' : ''}`}
             aria-label="筛选此时此刻"
+            aria-expanded={filterOpen}
             onClick={() => {
               setFilterOpen((v) => !v);
               setWritingMenu(false);
@@ -531,8 +597,9 @@ export function ReferenceFlow() {
             <Icon kind="filter" />
           </button>
           <button
-            className={`rf-icon-button rf-dark ${writingMenu ? 'active' : ''}`}
+            className={`rf-icon-button rf-dark rf-menu-trigger ${writingMenu ? 'active' : ''}`}
             aria-label="发布此时此刻"
+            aria-expanded={writingMenu}
             onClick={() => {
               setWritingMenu((v) => !v);
               setFilterOpen(false);
@@ -542,6 +609,54 @@ export function ReferenceFlow() {
           </button>
         </div>
       ) : null}
+      {page === 'moments' && (
+        <>
+          {filterOpen && (
+            <div className="rf-filter rf-floating-menu" role="group" aria-label="内容筛选">
+              {(
+                [
+                  ['all', '全部'],
+                  ['him', '他发布的'],
+                  ['you', '我发布的'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  aria-pressed={filter === value}
+                  onClick={() => {
+                    setFilter(value);
+                    setFilterOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {writingMenu && (
+            <div className="rf-writing-menu rf-floating-menu">
+              <button
+                disabled={moodPublished}
+                onClick={() => {
+                  setWritingMenu(false);
+                  setOverlay('mood');
+                }}
+              >
+                {moodPublished ? '今天已记录心情' : '记录心情'}
+              </button>
+              <button
+                onClick={() => {
+                  setWritingMenu(false);
+                  setShareText('');
+                  setOverlay('share');
+                }}
+              >
+                分享见闻
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </header>
   );
   const tripCards = () => (
@@ -604,6 +719,11 @@ export function ReferenceFlow() {
         <div className={`rf-main rf-main-${page}`} ref={mainScroll}>
           {page === 'home' ? (
             <>
+              <div className="rf-journal-heading">
+                <small>我们的手账</small>
+                <h2>今天，也在一起</h2>
+                <time>11·29</time>
+              </div>
               <section className="rf-couple">
                 <div>
                   <Avatar />
@@ -621,7 +741,9 @@ export function ReferenceFlow() {
                     setOverlay('schedule');
                   }}
                 >
-                  日常作息<small>查看与调整</small>
+                  两人的
+                  <br />
+                  日常<small>查看作息</small>
                 </button>
               </section>
               <div className="rf-home-tabs" role="tablist" aria-label="日常分类">
@@ -664,7 +786,19 @@ export function ReferenceFlow() {
                         {activity.slice(-4).map((a) => (
                           <div key={a.id}>
                             <time>{a.time}</time>
-                            <span className="rf-event-glyph">{a.icon}</span>
+                            <span className="rf-event-glyph">
+                              <Icon
+                                kind={
+                                  a.icon === '⌖'
+                                    ? 'pin'
+                                    : a.icon === '↯'
+                                      ? 'charge'
+                                      : a.icon === '✓'
+                                        ? 'check'
+                                        : 'device'
+                                }
+                              />
+                            </span>
                             <span>{a.text}</span>
                           </div>
                         ))}
@@ -683,7 +817,17 @@ export function ReferenceFlow() {
                           aria-pressed={h.done}
                         >
                           <span>
-                            {h.done ? '✓' : h.name === '运动' ? '♧' : h.name === '睡觉' ? '☾' : '◡'}
+                            <Icon
+                              kind={
+                                h.done
+                                  ? 'check'
+                                  : h.name === '运动'
+                                    ? 'sport'
+                                    : h.name === '睡觉'
+                                      ? 'moon'
+                                      : 'water'
+                              }
+                            />
                           </span>
                           <strong>{h.name}</strong>
                           <small>{h.done ? '今天已完成' : '点一下打卡'}</small>
@@ -696,7 +840,9 @@ export function ReferenceFlow() {
                           setOverlay('habit');
                         }}
                       >
-                        <span>＋</span>
+                        <span>
+                          <Icon kind="plus" />
+                        </span>
                         <strong>添加习惯</strong>
                       </button>
                     </div>
@@ -742,7 +888,19 @@ export function ReferenceFlow() {
                     <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
                       <time>11.29 {a.time}</time>
                       <div>
-                        <span className="rf-event-glyph">{a.icon}</span>
+                        <span className="rf-event-glyph">
+                          <Icon
+                            kind={
+                              a.icon === '⌖'
+                                ? 'pin'
+                                : a.icon === '↯'
+                                  ? 'charge'
+                                  : a.icon === '✓'
+                                    ? 'check'
+                                    : 'device'
+                            }
+                          />
+                        </span>
                         <p>{a.text}</p>
                         <button
                           className={`rf-respond ${a.reaction ? 'responded' : ''}`}
@@ -805,50 +963,6 @@ export function ReferenceFlow() {
           {page === 'moments' ? (
             <>
               <h2 className="rf-section-title">♡ 此时此刻</h2>
-              {filterOpen && (
-                <div className="rf-filter" role="group" aria-label="内容筛选">
-                  {(
-                    [
-                      ['all', '全部'],
-                      ['him', '他发布的'],
-                      ['you', '我发布的'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      aria-pressed={filter === value}
-                      onClick={() => {
-                        setFilter(value);
-                        setFilterOpen(false);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {writingMenu && (
-                <div className="rf-writing-menu">
-                  <button
-                    disabled={moodPublished}
-                    onClick={() => {
-                      setWritingMenu(false);
-                      setOverlay('mood');
-                    }}
-                  >
-                    {moodPublished ? '今天已记录心情' : '记录心情'}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setWritingMenu(false);
-                      setShareText('');
-                      setOverlay('share');
-                    }}
-                  >
-                    分享见闻
-                  </button>
-                </div>
-              )}
               <div className="rf-moments">
                 {moments
                   .filter((m) => filter === 'all' || m.owner === filter)
@@ -869,16 +983,18 @@ export function ReferenceFlow() {
                             <Avatar you={reply.owner === 'you'} />
                           </div>
                         ))}
-                        <button
-                          className="rf-comment-button"
-                          aria-label={`回复：${m.text}`}
-                          onClick={() => {
-                            setReplyingTo(m.id);
-                            setReplyText('');
-                          }}
-                        >
-                          ▤
-                        </button>
+                        {m.owner === 'him' && (
+                          <button
+                            className="rf-comment-button"
+                            aria-label={`回复：${m.text}`}
+                            onClick={() => {
+                              setReplyingTo(m.id);
+                              setReplyText('');
+                            }}
+                          >
+                            <Icon kind="comment" />
+                          </button>
+                        )}
                       </article>
                     </div>
                   ))}
@@ -951,7 +1067,7 @@ export function ReferenceFlow() {
             </div>
           ) : null}
         </div>
-        {replyingTo && replyMoment && (
+        {replyingTo && replyMoment?.owner === 'him' && (
           <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">
             <button
               className="rf-sheet-close"
@@ -978,10 +1094,7 @@ export function ReferenceFlow() {
               />
               <button disabled={!replyText.trim()}>发送</button>
             </form>
-            {(replyMoment.owner === 'him'
-              ? ['好，给我留着。', '等你忙完，一起吃。']
-              : ['把这一刻记下来。', '还有一件小事想说。']
-            ).map((text) => (
+            {['好，给我留着。', '等你忙完，一起吃。'].map((text) => (
               <button className="rf-quick-reply" key={text} onClick={() => sendReply(text)}>
                 {text}
               </button>

@@ -98,8 +98,7 @@ a:focus-visible {
   border: 1px solid #cfa58d;
   border-radius: 23px;
   background: #fff1d9;
-  background-image: radial-gradient(#b56d3a13 0.6px, transparent 0.6px);
-  background-size: 9px 9px;
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, #b56d3a0b 27px 28px);
   box-shadow: 0 20px 70px #60442b20;
 }
 .rf-phone button {
@@ -115,6 +114,8 @@ a:focus-visible {
   text-align: center;
 }
 .rf-toolbar {
+  position: relative;
+  z-index: 10;
   flex: none;
   display: flex;
   align-items: center;
@@ -128,12 +129,12 @@ a:focus-visible {
   gap: 7px;
 }
 .rf-icon-button {
-  width: 40px;
-  height: 35px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  padding: 8px;
-  border-radius: 9px;
+  padding: 0;
+  border-radius: 15px;
   border: 1px solid #d5a38a;
   background: #fff8e9;
   box-shadow: 1px 2px 0 #ad735b18;
@@ -143,8 +144,10 @@ a:focus-visible {
     serif;
 }
 .rf-icon-button svg {
-  height: 100%;
-  width: 100%;
+  height: 23px;
+  width: 23px;
+  display: block;
+  flex: none;
 }
 .rf-icon-button.rf-dark {
   border-radius: 50%;
@@ -177,19 +180,70 @@ a:focus-visible {
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+.rf-journal-heading {
+  position: relative;
+  padding: 14px 6px 18px;
+}
+.rf-journal-heading small {
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+.rf-journal-heading h2 {
+  margin: 8px 0 0;
+  color: var(--wine);
+  font:
+    600 29px 'KaiTi',
+    serif;
+}
+.rf-journal-heading time {
+  position: absolute;
+  right: 8px;
+  top: 23px;
+  transform: rotate(7deg);
+  padding: 5px 8px;
+  border: 1px solid #cfa58d;
+  border-radius: 8px;
+  color: var(--wine);
+  font:
+    italic 20px Georgia,
+    serif;
+}
 .rf-couple {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 68px;
   align-items: center;
   gap: 10px;
-  padding: 6px 6px 18px;
+  padding: 8px 8px 26px;
 }
 .rf-couple > div {
+  position: relative;
   display: grid;
-  gap: 7px;
+  gap: 8px;
   justify-items: center;
+  padding: 7px 7px 12px;
+  border: 1px solid #d5a38a;
+  background: #fff9eb;
+  border-radius: 4px;
+  box-shadow: 2px 5px 7px #734a2812;
+  transform: rotate(-6deg);
+}
+.rf-couple > div:nth-of-type(2) {
+  transform: rotate(5deg);
+}
+.rf-couple > div::before {
+  content: '';
+  position: absolute;
+  width: 36px;
+  height: 12px;
+  top: -7px;
+  z-index: 2;
+  background: repeating-linear-gradient(45deg, #d9a08a88 0 4px, #eeb8a788 4px 8px);
+  transform: rotate(-3deg);
 }
 .rf-couple > div > span:last-child {
-  font-size: 12px;
+  font:
+    600 17px 'KaiTi',
+    serif;
   color: var(--wine);
 }
 .rf-avatar {
@@ -231,65 +285,72 @@ a:focus-visible {
   font-size: 23px;
 }
 .rf-couple .rf-avatar {
-  width: 73px;
-  height: 73px;
-  border-width: 4px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+}
+.rf-couple .rf-you {
+  background: repeating-linear-gradient(135deg, #f5dec7 0 7px, #fbe7d2 7px 14px);
 }
 .rf-couple .rf-you > span {
-  font-size: 40px;
+  font-size: 38px;
 }
 .rf-between {
   color: var(--wine);
-  font-size: 25px;
-  padding-bottom: 19px;
+  font-size: 23px;
+  text-align: center;
 }
 .rf-daily-button {
   display: grid;
-  gap: 5px;
-  margin-left: auto;
-  padding: 12px 8px;
-  border: 1px solid #d8a48a;
-  border-radius: 6px;
+  place-content: center;
+  gap: 3px;
+  width: 68px;
+  height: 68px;
+  padding: 4px;
+  border: 3px double #b57762;
+  outline: 1px dashed #b57762;
+  outline-offset: 3px;
+  border-radius: 50%;
+  background: transparent;
   color: var(--wine);
-  background: #f7d9bd;
+  transform: rotate(7deg);
   font:
-    600 16px 'KaiTi',
+    16px 'KaiTi',
     serif;
 }
 .rf-daily-button small {
   font:
-    9px 'Microsoft YaHei',
+    8px 'Microsoft YaHei',
     sans-serif;
-  font-weight: 400;
 }
 .rf-home-tabs {
   display: flex;
-  gap: 3px;
-  padding: 0 7px;
+  gap: 4px;
+  padding: 4px 0;
+  border-block: 1px dashed var(--line);
+  margin-bottom: 12px;
 }
 .rf-home-tabs button {
   width: 33.333%;
   min-height: 41px;
   padding: 7px 3px;
-  border: 1px solid var(--line);
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-  background: #f0ccb0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
   color: var(--wine);
   font-size: 13px;
 }
 .rf-home-tabs .active {
-  background: #fff9eb;
-  box-shadow: inset 0 3px 0 #fff4dd;
+  background: #f0ccb0;
+  border-color: var(--line);
 }
 .rf-home-sheet {
   position: relative;
   min-height: 430px;
-  padding: 14px 9px 22px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff9ebbb;
-  box-shadow: 1px 2px 0 #c5947120;
+  padding: 0 0 22px;
 }
 .rf-panel {
   overflow: hidden;
@@ -305,8 +366,11 @@ a:focus-visible {
   justify-content: space-between;
   align-items: center;
   gap: 7px;
-  background: #583d3b;
-  color: #f6d7c0;
+  background: transparent;
+  color: var(--wine);
+  border-bottom: 1px dashed var(--line);
+  margin: 0 10px;
+  padding: 11px 0;
   font:
     15px 'KaiTi',
     serif;
@@ -315,7 +379,7 @@ a:focus-visible {
   font:
     9px 'Microsoft YaHei',
     sans-serif;
-  color: #fff1de;
+  color: #947363;
 }
 .rf-panel-open {
   display: block;
@@ -443,14 +507,14 @@ a:focus-visible {
 .rf-activity-list > li {
   position: relative;
   border-bottom: 1px dotted #ddc3ac;
-  padding: 7px 0 8px;
+  padding: 4px 0;
 }
 .rf-activity-list > li:last-child {
   border-bottom: none;
 }
 .rf-activity-list time {
   display: block;
-  padding-bottom: 5px;
+  padding-bottom: 1px;
   color: #bb8b6e;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
@@ -464,11 +528,11 @@ a:focus-visible {
   margin: 0;
   flex: 1;
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.6;
 }
 .rf-respond {
   flex: none;
-  min-height: 30px;
+  min-height: 26px;
   padding: 2px 0 2px 5px;
   border: 0;
   background: none;
@@ -546,20 +610,31 @@ a:focus-visible {
   position: relative;
   padding-bottom: 80px;
 }
-.rf-writing-menu,
-.rf-filter {
-  position: sticky;
-  float: right;
-  top: 0;
-  margin-top: -13px;
-  z-index: 3;
+.rf-toolbar > .rf-floating-menu {
+  position: absolute;
+  right: 14px;
+  top: calc(100% - 4px);
+  z-index: 15;
   display: grid;
   gap: 6px;
-  padding: 8px;
-  border: 1px solid #aa7962;
-  border-radius: 6px;
-  background: #7d5a48;
-  box-shadow: 0 4px 9px #6b3d2820;
+  width: 142px;
+  padding: 9px;
+  border: 1px solid #ca9a81;
+  border-radius: 14px 6px 14px 14px;
+  background: #fff9eb;
+  box-shadow: 0 6px 15px #6b3d2826;
+}
+.rf-floating-menu::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 17px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border-top: 1px solid #ca9a81;
+  border-left: 1px solid #ca9a81;
+  background: #fff9eb;
 }
 .rf-writing-menu button,
 .rf-filter button {
@@ -568,7 +643,7 @@ a:focus-visible {
   padding: 6px 14px;
   background: #f6d4b7;
   color: #704a3b;
-  border-radius: 4px;
+  border-radius: 10px;
   font-size: 12px;
 }
 .rf-filter button[aria-pressed='true'] {
@@ -611,7 +686,7 @@ a:focus-visible {
   justify-content: flex-end;
   align-items: flex-end;
   gap: 10px;
-  margin-top: 17px;
+  margin-top: 10px;
   padding-left: 30px;
 }
 .rf-thread-reply p {
@@ -636,9 +711,12 @@ a:focus-visible {
   border: 0;
   background: #775647;
   color: #fff7e4;
-  width: 31px;
-  height: 27px;
-  border-radius: 4px;
+  width: 34px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 12px;
   font-size: 19px;
   line-height: 1;
 }
@@ -1206,7 +1284,7 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 15px;
-  padding-bottom: 5px;
+  padding-bottom: 1px;
 }
 .rf-chat-bubble {
   padding: 9px 13px;
@@ -1292,5 +1370,48 @@ a:focus-visible {
       opacity: 1;
       translate: 0 0;
     }
+  }
+}
+
+.rf-event-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  flex: none;
+}
+.rf-event-glyph svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.rf-comment-button svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+.rf-habit > span svg {
+  width: 29px;
+  height: 29px;
+  display: block;
+}
+.rf-habit.done > span {
+  border: 2px solid #bdc994;
+  box-shadow: inset 0 0 0 4px #fff9eb;
+  transform: rotate(-5deg);
+}
+.rf-habit.done > span svg {
+  stroke-width: 3.2;
+  width: 25px;
+  height: 25px;
+}
+.rf-habit {
+  border-radius: 15px 12px 17px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-icon-button:active,
+  .rf-habit:active {
+    transform: scale(0.96);
   }
 }
