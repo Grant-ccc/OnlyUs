@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def trialBuildVersion = (project.findProperty('trialVersionCode') ?: '2').toInteger()
+
 android {
     namespace = "app.byourside.companion"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +9,8 @@ android {
         applicationId "app.byourside.companion"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (project.findProperty('trialVersionCode') ?: '2').toInteger()
-        versionName "0.1.0-trial.${versionCode}"
+        versionCode trialBuildVersion
+        versionName "0.1.0-trial.${trialBuildVersion}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
