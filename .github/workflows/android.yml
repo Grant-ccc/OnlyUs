@@ -2,7 +2,7 @@ name: Android trial APK
 on:
   push:
     branches: [main]
-    paths: ['apps/web/**', 'packages/shared/**', 'package*.json', '.github/workflows/android.yml']
+    paths: ['apps/web/**', 'packages/shared/**', 'package*.json', 'scripts/android_sign.py', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,11 +24,32 @@ jobs:
       - run: npm run build -w @bys/shared && npm run build -w @bys/web
       - run: npx cap sync android
         working-directory: apps/web
-      - run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
+      - run: bash gradlew --no-daemon testDebugUnitTest assembleRelease -PtrialVersionCode=$((1000 + GITHUB_RUN_NUMBER * 2))
         working-directory: apps/web/android
+      - name: Prepare unsigned APK and verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .local/android-build
+          cp apps/web/android/app/build/outputs/apk/release/app-release-unsigned.apk .local/android-build/app-release-unsigned.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          cp "$tools/lib/apksigner.jar" .local/android-build/apksigner.jar
+          "$tools/aapt" dump badging .local/android-build/app-release-unsigned.apk | sed -n '1p' > .local/android-build/package.txt
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path('.local/android-build')
+          manifest = {
+              'commit': os.environ['GITHUB_SHA'],
+              'versionCode': 1000 + int(os.environ['GITHUB_RUN_NUMBER']) * 2,
+              'sha256': {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+                         for name in ('app-release-unsigned.apk', 'apksigner.jar', 'package.txt')},
+          }
+          (root / 'manifest.json').write_text(json.dumps(manifest, indent=2))
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: by-your-side-android-trial
-          path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+          name: by-your-side-android-unsigned
+          path: .local/android-build/
           retention-days: 14
           if-no-files-found: error

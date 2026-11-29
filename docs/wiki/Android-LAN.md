@@ -43,7 +43,20 @@ npm run setup:lan -- --host 192.168.1.100
 3. 完整粘贴电脑生成的连接配置，点“保存并连接”。配置保存后输入框清空；证书不匹配、凭据错误或服务不可达会显示原因。
 4. 先验证连接和读取，再发送一条简短消息；关闭重开核对记录。只有发送与生成才可能发生模型费用，读取和连接测试不调用模型。
 
-试验包是 debug 签名，不是应用商店或长期正式发布包。不同构建运行可能使用不同 debug 签名，更新时可能需要卸载旧包并重新配对；聊天保存在电脑数据库，但尚未确认的手机输入须自行保留。正式升级签名与交付方式在试用版交付前另行落实。
+后续试用包改用本机保管的固定签名。GitHub Actions 构建未签名 release APK，签名在电脑完成，私钥和口令保存在被 Git 忽略的 `.local/android-signing/`。构建版本号随工作流运行次数增加。相同签名的新版本可覆盖升级，实际安装操作仍需 vivo 验证。[Android 签名说明](https://developer.android.com/studio/publish/app-signing)
+
+从旧 debug 包换到首个固定签名包时，仍需先备好配对配置和未发送草稿，再卸载旧包、安装新版并重新配对。聊天历史保存在电脑数据库。
+
+### 固定签名的构建与保管
+
+```powershell
+docker pull eclipse-temurin:21-jdk
+npm run android:key
+# 下载并解压 GitHub Actions 的 by-your-side-android-unsigned 制品后
+npm run android:sign -- .local/android/替换为解压目录
+```
+
+`android:key` 只在不存在签名文件时生成，重复执行会核对并复用原密钥。任何文件缺失或证书不匹配时都会停止。请将整个 `.local/android-signing/` 私密备份，换电脑时恢复这一目录。`android:sign` 校验构建文件摘要、应用 ID、版本及最终 APK 的证书指纹，成品和收据写入 `.local/android/signed-版本号-提交/`。APK 签名与校验使用无网络的本机 Java 容器，密钥目录只读挂载。[apksigner 文档](https://developer.android.com/tools/apksigner)
 
 ## 网络不通如何排查
 
@@ -67,7 +80,7 @@ cd apps/web/android
 # Windows 使用 gradlew.bat；Linux 使用 bash gradlew
 ```
 
-GitHub Actions 的 `Android trial APK` 工作流执行前端构建、Capacitor 同步、Java 安全规则单元检查和 debug APK 构建，再提供保留14天的安装包制品。工作流不读取本机 `.env.local`、配对文件或模型密钥，包内不包含用户连接配置。
+GitHub Actions 的 `Android trial APK` 工作流执行前端构建、Capacitor 同步、Java 安全规则单元检查和未签名 release APK 构建，提供保留14天的构建制品，其中包含 APK、Google apksigner 工具和校验清单。本机签名后才得到可安装版本。工作流不读取本机 `.env.local`、签名密钥、配对文件或模型密钥。
 
 本机目前未安装 JDK/Android SDK，先使用构建工作流；不因缺少本机 SDK 就虚构本机 APK 编译或设备测试通过。
 

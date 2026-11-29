@@ -24,6 +24,8 @@
     "setup:lan": "node scripts/setup-lan.mjs",
     "dev:lan": "npm run build -w @bys/shared && tsx apps/server/src/lan.ts",
     "android:sync": "npm run build -w @bys/shared && npm run build -w @bys/web && npm exec -w @bys/web -- cap sync android",
+    "android:key": "python scripts/android_sign.py init",
+    "android:sign": "python scripts/android_sign.py sign",
     "db:up": "docker compose --env-file .env.local up -d --wait mysql",
     "db:down": "docker compose --env-file .env.local stop mysql",
     "db:migrate": "tsx apps/server/src/migrate.ts",
