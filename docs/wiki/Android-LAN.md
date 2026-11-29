@@ -58,13 +58,15 @@ npm run android:sign -- .local/android/替换为解压目录
 
 `android:key` 只在不存在签名文件时生成，重复执行会核对并复用原密钥。任何文件缺失或证书不匹配时都会停止。请将整个 `.local/android-signing/` 私密备份，换电脑时恢复这一目录。`android:sign` 校验构建文件摘要、应用 ID、版本及最终 APK 的证书指纹，成品和收据写入 `.local/android/signed-版本号-提交/`。APK 签名与校验使用无网络的本机 Java 容器，密钥目录只读挂载。[apksigner 文档](https://developer.android.com/tools/apksigner)
 
-2026-11-29 已产出同签名的 1020 和 1022 两版。日常试用安装最新的 1022。若要验收覆盖升级，可先装 1020 并完成配对，保存一条消息，随后直接安装 1022，确认系统接受更新、配对保留、历史可读、TXT 导出可用。此次电脑检查已确认签名相同和版本递增，目标 vivo 上的更新操作待完成。
+2026-11-29 已产出同签名的 1020、1022 和键盘修复版 1024。日常试用安装最新的 1024。若已装 1020 或 1022，可直接安装 1024，确认系统接受更新、配对保留、历史可读、TXT 导出可用。此次电脑检查已确认签名相同和版本递增，目标 vivo 上的更新操作待完成。
 
 ## 键盘与底部导航
 
 2026-11-29，vivo 截图确认键盘弹出时底部导航被顶到输入区下方。本轮改为监听 Android 的 IME 可见状态：键盘打开时隐藏底部导航并移除底部安全区占位，输入栏留在可用视口底部；键盘收起后恢复导航和安全区。仅聚焦输入框不会隐藏导航，按系统返回键收起键盘后，即使输入框仍有焦点也会恢复。Activity 明确使用 `adjustResize`。
 
 `node scripts/check-phone-ui.cjs` 已用模拟安卓桥检查两次键盘开合、返回键收起但保留焦点、草稿保留、输入区位置与安全区恢复；网页聊天和 TXT 导出回归通过。这些是模拟验证，更新 APK 后仍需在 vivo 上确认实际键盘表现。[Android 键盘可见状态](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
+
+[修复版 Android 构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46250593268)和[常规 CI](https://github.com/Grant-ccc/by-your-side/actions/runs/46250593272)均通过。制品摘要核对后，本机签名得到版本 1024，证书与 1022 相同；APK SHA-256 为 `430ed292482a5e63ee36d91be84cdf0ed4f3da4d57b770a0ed997fd583f06b42`。成品留在 `.local/android/signed-1024-4d88569/`，无需卸载上一固定签名版。
 
 ## 网络不通如何排查
 
