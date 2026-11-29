@@ -58,7 +58,7 @@ npm run android:sign -- .local/android/替换为解压目录
 
 `android:key` 只在不存在签名文件时生成，重复执行会核对并复用原密钥。任何文件缺失或证书不匹配时都会停止。请将整个 `.local/android-signing/` 私密备份，换电脑时恢复这一目录。`android:sign` 校验构建文件摘要、应用 ID、版本及最终 APK 的证书指纹，成品和收据写入 `.local/android/signed-版本号-提交/`。APK 签名与校验使用无网络的本机 Java 容器，密钥目录只读挂载。[apksigner 文档](https://developer.android.com/tools/apksigner)
 
-2026-11-29 已产出同签名的 1020、1022、键盘修复版 1024 和[日常陪伴版 1026](Daily-Companion.md#本轮交付记录)。日常试用安装最新的 1026；电脑端也须更新并执行新增迁移。若已装固定签名版，可直接覆盖安装，确认系统接受更新、配对保留、历史可读、TXT 导出可用。此次电脑检查已确认签名相同和版本递增，目标 vivo 上的更新操作与日常体验待完成。
+2026-11-29 已产出同签名的 1020、1022、键盘修复版 1024、[日常陪伴版 1026](Daily-Companion.md#本轮交付记录)和图标版 1028。日常试用安装最新的 1028；日常后端仍须更新并执行新增迁移。若已装固定签名版，可直接覆盖安装，确认系统接受更新、配对保留、历史可读、TXT 导出可用。此次电脑检查已确认签名相同和版本递增，目标 vivo 上的更新操作与日常体验待完成。
 
 ## 桌面图标
 
@@ -67,6 +67,8 @@ npm run android:sign -- .local/android/替换为解压目录
 安卓提供标准和圆形旧版 PNG、五种密度的 108dp 透明前景、独立背景及主题单色层，主要图案控制在中心安全范围。网页也增加标签页和收藏图标。启动背景使用奶油色及同一图案。[Android 自适应图标要求](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive)
 
 构建通过与手机实际显示分开记录；不同启动器会按各自形状裁切，主题图标是否启用取决于手机设置和启动器支持，vivo 实际效果待更新验证。
+
+图标源码 `bd03230` 的[安卓构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46259964675)与[常规 CI](https://github.com/Grant-ccc/by-your-side/actions/runs/46259964658)均通过。本机核对五种密度尺寸、66dp 安全圆形范围、方圆形／圆形／主题预览，并在编译后的 APK 中比对全部 15 张 launcher PNG 的透明度与可见像素；网页 favicon 也已入包。固定签名成品为 `.local/android/signed-1028-bd03230/在你身边.apk`，证书与 1026 相同，APK SHA-256 为 `09476718f37ccd08588908da8e6292cb72bfb9d35a9c40aadaf0f1dd27c53558`。无需卸载上一固定签名版。
 
 ## 键盘与底部导航
 
