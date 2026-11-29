@@ -71,10 +71,10 @@ def verify_key():
 
 
 def fingerprint(report):
-    match = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})', report)
-    if not match or 'Signer #2 certificate' in report:
+    matches = re.findall(r'^.*certificate SHA-256 digest: ([0-9a-f]{64})\s*$', report, re.M)
+    if not re.search(r'^Number of signers: 1\s*$', report, re.M) or len(set(matches)) != 1:
         raise ValueError('安装包签名校验结果不受支持。')
-    return match[1]
+    return matches[0]
 
 
 def sign(bundle):
