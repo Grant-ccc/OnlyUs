@@ -1,0 +1,210 @@
+// Fixture-only interaction checks. Run against Vite; no API or database is needed.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const { chromium } = require('playwright');
+
+const base = process.env.REFERENCE_FLOW_URL || 'http://127.0.0.1:17410/reference-flow.html';
+const output = '.local/screenshots';
+
+async function main() {
+  await fs.mkdir(output, { recursive: true });
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    const apiRequests = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (/^\/(api(?:\/|$)|health(?:\/|$))/.test(url.pathname)) {
+        apiRequests.push(url.pathname);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.goto(base);
+    await page.locator('.rf-phone').waitFor();
+    await page.locator('.rf-avatar img').first().waitFor({ state: 'attached' });
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+    const click = (name) => page.getByRole('button', { name, exact: true }).click();
+    const back = () => click('返回');
+    const shot = (name) =>
+      page.locator('.rf-phone').screenshot({ path: `${output}/reference-${name}.png` });
+    await shot('home');
+
+    // Both item entry points use staged selection. Cancel must not commit.
+    await click('选择下次外出物品');
+    assert.equal(
+      await page.getByRole('button', { name: '确认携带', exact: true }).isDisabled(),
+      true,
+    );
+    await click('相机');
+    assert.match(await page.locator('.rf-item-description').innerText(), /沿途/);
+    await shot('items');
+    await click('关闭弹窗');
+    assert.match(
+      await page.getByRole('button', { name: '选择下次外出物品' }).innerText(),
+      /选择物品/,
+    );
+    await click('打开最新动态');
+    assert.equal(await page.locator('.rf-activity-list li').count(), 10);
+    await click('选择下次外出物品');
+    await click('湿巾');
+    await click('确认携带');
+    assert.match(await page.getByRole('button', { name: '选择下次外出物品' }).innerText(), /湿巾/);
+    assert.equal(await page.getByLabel('本次携带折叠伞').count(), 1);
+    await back();
+    assert.match(await page.getByRole('button', { name: '选择下次外出物品' }).innerText(), /湿巾/);
+    await click('选择下次外出物品');
+    await click('钢笔');
+    await page.keyboard.press('Escape');
+    assert.match(await page.getByRole('button', { name: '选择下次外出物品' }).innerText(), /湿巾/);
+
+    // A single popup belongs to the clicked status row, including first/last rows.
+    await click('打开最新动态');
+    for (const index of [9, 0]) {
+      const row = page.locator('.rf-activity-list > li').nth(index);
+      await row.getByRole('button').click();
+      assert.equal(await page.locator('.rf-reaction-picker').count(), 1);
+      const picker = page.locator('.rf-reaction-picker');
+      const bounds = await picker.boundingBox();
+      const viewport = await page.locator('.rf-main').boundingBox();
+      assert(
+        bounds.y >= viewport.y && bounds.y + bounds.height <= viewport.y + viewport.height,
+        'reaction popup is visible',
+      );
+      await picker.getByRole('button', { name: '抱抱', exact: true }).click();
+      assert.equal(await row.getByRole('button').innerText(), '抱抱');
+    }
+    await page.locator('.rf-activity-list > li').last().getByRole('button').click();
+    await shot('activity');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.rf-reaction-picker').count(), 0);
+    await back();
+
+    // Content comments remain attached to their source; the user never impersonates him.
+    await click('打开此时此刻');
+    assert.equal(await page.locator('.rf-activity-list').count(), 0);
+    await page.locator('.rf-comment-button').first().click();
+    await page.getByLabel('回复内容', { exact: true }).fill('预览回复：给我留一份。');
+    await page
+      .getByRole('region', { name: '回复此时此刻' })
+      .getByRole('button', { name: '发送', exact: true })
+      .click();
+    assert.match(await page.locator('.rf-moment').first().innerText(), /预览回复/);
+    assert.equal(await page.locator('.rf-moment').first().getByLabel('你的头像占位').count(), 1);
+    await page.locator('.rf-comment-button').nth(1).click();
+    await page.getByLabel('回复内容', { exact: true }).fill('预览：给自己的补充。');
+    await page
+      .getByRole('region', { name: '回复此时此刻' })
+      .getByRole('button', { name: '发送', exact: true })
+      .click();
+    assert.equal(
+      await page
+        .locator('.rf-moment')
+        .nth(1)
+        .locator('.rf-thread-reply')
+        .last()
+        .getByLabel('你的头像占位')
+        .count(),
+      1,
+    );
+
+    await click('筛选此时此刻');
+    await click('他发布的');
+    assert.equal(await page.locator('.rf-moment').count(), 2);
+    await click('发布此时此刻');
+    await click('记录心情');
+    assert.equal(await page.locator('.rf-mood-grid > button').count(), 12);
+    await click('想你');
+    await shot('mood');
+    await click('发布心情');
+    assert.match(await page.locator('.rf-moment').first().innerText(), /有点想你/);
+    assert.equal(await page.locator('.rf-moment').count(), 4, 'posting resets the author filter');
+    assert.equal(
+      await page.locator('.rf-moment').first().locator('.rf-thread-reply').count(),
+      0,
+      'no invented AI reply',
+    );
+    await click('发布此时此刻');
+    assert.equal(await page.getByRole('button', { name: '今天已记录心情' }).isDisabled(), true);
+    await click('分享见闻');
+    await page.getByLabel('今天的小事').fill('预览见闻：沿途看到了落叶。');
+    await click('发布见闻');
+    assert.match(await page.locator('.rf-moment').first().innerText(), /预览见闻/);
+    await shot('moments');
+
+    // Album detail is nested under the content timeline and restores scroll on return.
+    await page.locator('.rf-main').evaluate((e) => {
+      e.scrollTop = 200;
+    });
+    await click('共享相册');
+    assert.equal(await page.locator('.rf-photo-card').count(), 6);
+    await shot('album');
+    await page.locator('.rf-photo-card').first().click();
+    assert.equal(await page.locator('.rf-photo-detail').count(), 1);
+    await back();
+    assert.equal(await page.locator('.rf-photo-card').count(), 6);
+    await back();
+    assert.equal(await page.locator('.rf-moment').count(), 5);
+    assert(
+      (await page.locator('.rf-main').evaluate((e) => e.scrollTop)) > 0,
+      'timeline scroll restored',
+    );
+    await back();
+    assert.match(await page.getByRole('button', { name: '打开此时此刻' }).innerText(), /预览见闻/);
+
+    // Habits use their own tab and produce exactly one status entry.
+    await page.getByRole('tab', { name: '习惯打卡' }).click();
+    await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
+    await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
+    await page.getByRole('tab', { name: '日常记录' }).click();
+    await click('打开最新动态');
+    assert.equal(await page.locator('.rf-activity-list li').count(), 11);
+    assert.equal(
+      await page.locator('.rf-activity-list li').filter({ hasText: '我的喝水打卡已完成' }).count(),
+      1,
+    );
+    await back();
+    await click('进入聊天');
+    assert.equal(await page.locator('.rf-chat-preview').count(), 1);
+    await back();
+
+    // Dialogs remain inside the preview device on desktop and narrow phones.
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await click('选择下次外出物品');
+      const box = await page.getByRole('dialog').boundingBox();
+      const phone = await page.locator('.rf-phone').boundingBox();
+      assert(
+        box.x >= phone.x - 1 && box.x + box.width <= phone.x + phone.width + 1,
+        `dialog within phone at ${width}`,
+      );
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+        `no horizontal overflow at ${width}`,
+      );
+      await page.keyboard.press('Escape');
+      assert.equal(
+        await page
+          .getByRole('button', { name: '选择下次外出物品' })
+          .evaluate((e) => e === document.activeElement),
+        true,
+        'dialog focus restored',
+      );
+    }
+    assert.deepEqual(apiRequests, [], 'the preview must not call a backend');
+    assert.deepEqual(errors, [], 'no browser runtime errors');
+    console.log(
+      'Reference flow passed: separate routes, staged packing, row reactions, threaded replies, mood/share, album return, habits, layout and no API calls.',
+    );
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

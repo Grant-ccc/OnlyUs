@@ -17,6 +17,14 @@ export default defineConfig(({ mode }) => {
       proxy: { '/api': `http://127.0.0.1:${apiPort}`, '/health': `http://127.0.0.1:${apiPort}` },
     },
     preview: { host: '127.0.0.1' },
-    build: { outDir: 'dist' },
+    build: {
+      outDir: 'dist',
+      rollupOptions: {
+        input: {
+          app: fileURLToPath(new URL('./index.html', import.meta.url)),
+          referenceFlow: fileURLToPath(new URL('./reference-flow.html', import.meta.url)),
+        },
+      },
+    },
   };
 });
