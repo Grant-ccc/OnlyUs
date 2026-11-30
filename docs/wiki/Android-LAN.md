@@ -162,3 +162,12 @@ T04 试用包基于 `1bfe272`。已核对 GitHub 制品摘要，本地 APK 的 S
 2026-11-09 恢复验证：电脑改连手机个人热点，更新了本地证书与配对配置。Docker Desktop 启动先后在 Inference manager、Secrets Engine 的临时 socket 处失败；经所有者明确授权，停止 Docker，将两个运行目录改名保留后重启，未恢复出厂设置、未删除数据库卷。Docker 引擎恢复响应，原有 MySQL 容器健康，`npm run test:lan` 的真实 HTTPS、访问凭据、证书拒绝与数据库读写去重检查通过，未调用模型。目标手机需重新粘贴当前配对文件；手机聊天与重开读取仍待验收。临时目录备份仅留在本机，不上传日志、凭据或数据。
 
 2026-11-10：真机连接排查暂缓。已修改原生界面，使用 Capacitor 提供的安全区留白，移除与系统栏重复的网页装饰。模拟安卓桥检查了顶部和底部留白；是否适配目标设备的系统栏和键盘仍待真机验收。
+
+
+### 当前客户端排障与 1052 适配包
+
+源码 `bee41b4` 的[安卓 Java 单元检查与构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46453380604)及[常规与 MySQL CI](https://github.com/Grant-ccc/by-your-side/actions/runs/46453380158)通过。17 项常规测试通过（真库项目在 CI 中另跑），覆盖 Tailscale 地址上下界、错误地址拒绝及该接口的凭据／来源校验。`scripts/start-tailscale.ps1` 已通过语法检查；自启动注册尚未执行。
+
+1052 已核对制品摘要和原固定签名，可覆盖 1050；本地成品 `.local/android/signed-1052-bee41b4/在你身边.apk`，4,007,267 字节，SHA-256 `e209c716363bd9d71b4f81ab4cd5229e0c76667862dddecda4c9f65007b2eb61`。程序、连接提示及 Tailscale 地址支持已入包，配对凭据、密钥和私人配置未入包。
+
+Windows 安装服务路径已核对为 `D:\Apps\Tailscale\tailscaled.exe`，原 C 盘程序已卸载。无登录窗口的排查先发现安装同步等待的 GUI，重开后后台日志进一步明确虚拟网卡创建失败（`CM_PROB_FAILED_ADD`／`0xC00002F0`），CLI 因而不能取得正常后台或登录入口。已使用官方 MSI 在 D 盘执行修复，未自动重启电脑、未删除其他 VPN 或改动其路由。本状态不等于账号已登录，尚未生成实际私人网络配对或通过手机跨网验收。旧热点配置及服务继续保留。
