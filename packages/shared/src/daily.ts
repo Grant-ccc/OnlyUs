@@ -53,10 +53,26 @@ export const DAILY_ITEMS = [
   { id: 'umbrella', name: '折叠伞', note: '出门时多带一份从容' },
   { id: 'book', name: '一本书', note: '等候时，翻几页也不错' },
   { id: 'camera', name: '相机', note: '把沿途的一点小事留下' },
+  { id: 'pen', name: '钢笔', note: '随手记下想到的事' },
+  { id: 'earphones', name: '耳机', note: '听一段喜欢的旋律' },
+  { id: 'bag', name: '折叠袋', note: '装下顺路带回的小东西' },
+  { id: 'wipes', name: '湿巾', note: '出门随手带上' },
+  { id: 'scarf', name: '围巾', note: '风起时照顾好领口' },
 ] as const;
-export const DailyItemSchema = z.enum(['umbrella', 'book', 'camera']);
+export const DailyItemSchema = z.enum([
+  'umbrella',
+  'book',
+  'camera',
+  'pen',
+  'earphones',
+  'bag',
+  'wipes',
+  'scarf',
+]);
 export type DailyItem = z.infer<typeof DailyItemSchema>;
-export const DailyReactionSchema = z.enum(['heart', 'wave', 'hug']).nullable();
+export const DailyReactionSchema = z
+  .enum(['heart', 'wave', 'hug', 'like', 'highfive', 'cheer', 'nice', 'wow'])
+  .nullable();
 export type DailyReaction = z.infer<typeof DailyReactionSchema>;
 export const DailySettingsSchema = z.object({
   version: z.number().int().positive(),

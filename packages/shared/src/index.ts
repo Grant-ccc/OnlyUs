@@ -61,3 +61,5 @@ export interface ServiceHealth {
 export interface ApiError {
   error: { code: string; message: string };
 }
+
+export * from './journal.js';

@@ -1,0 +1,1377 @@
+import { useLiveJournal, projectJournal, reactionIds } from './live-journal';
+import { DEFAULT_DAILY_SCHEDULE, DAILY_SLOTS } from '@bys/shared';
+import { isAndroid } from './lan';
+import { useKeyboardVisible } from './useKeyboardVisible';
+import { Avatar, AvatarPairContext, avatarPairs, avatarSource } from './reference-flow/AvatarPair';
+import {
+  ItemSticker,
+  ReactionSticker,
+  NavigationSticker,
+  JournalVignette,
+} from './reference-flow/StickerArt';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+
+type Page = 'home' | 'moments' | 'activity' | 'album' | 'photo' | 'chat';
+type HomeTab = '日常记录' | '习惯打卡' | '备忘录';
+type Overlay =
+  'items' | 'mood' | 'share' | 'habit' | 'manage' | 'memo' | 'schedule' | 'avatars' | null;
+type Activity = {
+  id: string;
+  time: string;
+  text: string;
+  icon: string;
+  owner?: 'you';
+  reaction?: string;
+};
+type Moment = {
+  id: string;
+  date: string;
+  owner: 'him' | 'you';
+  text: string;
+  mood?: number;
+  replies: { owner: 'him' | 'you'; text: string }[];
+  unread?: boolean;
+};
+function canReply(moment?: Moment) {
+  return moment?.owner === 'him' && !moment.replies.some((reply) => reply.owner === 'you');
+}
+const moods = [
+  '开心',
+  '酷',
+  '幸运',
+  '平静',
+  '忙碌',
+  '悠闲',
+  '累',
+  '生气',
+  '难过',
+  '幸福',
+  '想你',
+  '爱你',
+];
+const moodColors = [
+  '#f6d66d',
+  '#f1c566',
+  '#b5d880',
+  '#96cfb2',
+  '#efab86',
+  '#b2d898',
+  '#bcc0d7',
+  '#ec9caa',
+  '#acd3df',
+  '#f1c692',
+  '#edb0bd',
+  '#f1b3a3',
+];
+const items = [
+  {
+    id: 'umbrella',
+    name: '折叠伞',
+    note: '放进包里，为沿途的天气留一点余地。',
+    color: '#d9b5a0',
+  },
+  {
+    id: 'book',
+    name: '一本书',
+    note: '等候的空隙，可以接着读上次折角的那一页。',
+    color: '#e8cc9c',
+  },
+  {
+    id: 'camera',
+    name: '相机',
+    note: '沿途遇到喜欢的画面，就停下来留个影。',
+    color: '#d8b8ad',
+  },
+  { id: 'pen', name: '钢笔', note: '偶尔想到什么，随手写在纸上。', color: '#bf8b7b' },
+  {
+    id: 'earphones',
+    name: '耳机',
+    note: '挑一段喜欢的旋律，陪他走一小段路。',
+    color: '#d5c1b4',
+  },
+  {
+    id: 'bag',
+    name: '折叠袋',
+    note: '顺路带回来的小东西，都有地方放。',
+    color: '#bec6a6',
+  },
+  {
+    id: 'wipes',
+    name: '湿巾',
+    note: '放在随手能拿到的地方，出门时用得上。',
+    color: '#e9b7b0',
+  },
+  { id: 'scarf', name: '围巾', note: '风起的时候，把领口也照顾好。', color: '#bb8279' },
+];
+const photos: { title: string; date: string; location: string; art: string; owner: string }[] = [];
+
+function Icon({
+  kind,
+}: {
+  kind:
+    | 'back'
+    | 'chat'
+    | 'edit'
+    | 'filter'
+    | 'album'
+    | 'gear'
+    | 'help'
+    | 'check'
+    | 'water'
+    | 'sport'
+    | 'moon'
+    | 'comment'
+    | 'pin'
+    | 'device'
+    | 'charge'
+    | 'plus';
+}) {
+  const paths: Record<string, ReactNode> = {
+    back: <path d="M14.5 5.5c-2 1.8-4.5 4-6 6.5 1.5 2.5 4 4.7 6 6.5" />,
+    chat: (
+      <>
+        <rect x="3" y="2" width="18" height="20" rx="3" />
+        <path d="M8 5h8M10 19h4" />
+      </>
+    ),
+    edit: (
+      <>
+        <rect x="4" y="5" width="15" height="16" rx="4" />
+        <path d="m10 14 .7-3.5L18 3.2q1-1 2.5.5t.5 2.5l-7.3 7.3Z" />
+      </>
+    ),
+    filter: (
+      <>
+        <path d="M5 6h14M7 12h10M10 18h4" />
+        <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
+      </>
+    ),
+    help: (
+      <>
+        <path d="M8.5 8a3.5 3.5 0 0 1 7 .5c0 2-3.5 2.5-3.5 5" />
+        <circle cx="12" cy="18" r="1.2" fill="currentColor" stroke="none" />
+      </>
+    ),
+    check: <path d="m6.5 12 3.7 4 7.3-8" />,
+    water: (
+      <>
+        <path d="M6 7h12l-1.2 12q-.2 2-2.3 2h-5q-2 0-2.3-2Z" />
+        <path d="M7 12q3-2 5 0t5 0M10 3h4" />
+      </>
+    ),
+    sport: (
+      <>
+        <path d="M6 10v4m12-4v4M3.5 8v8m17-8v8M6 12h12" />
+      </>
+    ),
+    moon: <path d="M17 4a8.5 8.5 0 1 0 3 12 7.5 7.5 0 0 1-9-11q3-2 6-1Z" />,
+    comment: (
+      <>
+        <path d="M7 4h10q4 0 4 4v7q0 4-4 4h-6l-5 3v-4q-3-.5-3-4V8q0-4 4-4Z" />
+        <path d="M8 9h8M8 13h5" />
+      </>
+    ),
+    pin: (
+      <>
+        <path d="M18 10c0 4-6 10-6 10S6 14 6 10a6 6 0 1 1 12 0Z" />
+        <circle cx="12" cy="10" r="2" />
+      </>
+    ),
+    device: (
+      <>
+        <rect x="4" y="5" width="16" height="14" rx="4" />
+        <path d="M8 10h8m-6 5h4" />
+      </>
+    ),
+    charge: (
+      <>
+        <rect x="5" y="4" width="14" height="17" rx="4" />
+        <path d="m13 7-4 6h6l-4 5M10 2h4" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
+    album: (
+      <>
+        <rect x="3" y="4" width="18" height="17" rx="3" />
+        <path d="m4 17 6-7 5 5 3-4 3 4M7 1h12" />
+      </>
+    ),
+    gear: (
+      <>
+        <circle cx="12" cy="12" r="7" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[kind]}
+    </svg>
+  );
+}
+function MoodToken({ index }: { index: number }) {
+  return (
+    <svg className="rf-mood-token" viewBox="0 0 100 90" aria-hidden="true">
+      <path
+        d="M15 44Q8 12 47 13Q88 8 87 47Q94 80 50 80Q9 83 15 44Z"
+        fill={moodColors[index]}
+        stroke="#97634a"
+        strokeOpacity=".2"
+        strokeWidth="1.5"
+      />
+      <ellipse cx="29" cy="53" rx="8" ry="4" fill="#e99c84" opacity=".6" />
+      <ellipse cx="72" cy="53" rx="8" ry="4" fill="#e99c84" opacity=".6" />
+      {index === 1 ? (
+        <>
+          <path d="M27 37h23l-3 12H30ZM52 37h23l-3 12H55Z" fill="#745349" />
+          <path d="M46 40h10" stroke="#745349" />
+        </>
+      ) : index === 8 || index === 6 ? (
+        <>
+          <path d="m30 40 9 4m26-4-9 4" stroke="#745349" strokeWidth="3" strokeLinecap="round" />
+          <path d="M70 51q-9 10 0 13 9-3 0-13" fill="#f8f3e8" />
+        </>
+      ) : index === 7 ? (
+        <path d="m29 38 10 5m31-5-10 5" stroke="#745349" strokeWidth="3" strokeLinecap="round" />
+      ) : (
+        <>
+          <path
+            d="M31 43q4-6 8 0m21 0q4-6 8 0"
+            stroke="#745349"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {index === 7 ? (
+        <path d="M44 59q7-6 14 0" fill="none" stroke="#745349" strokeWidth="2.5" />
+      ) : (
+        <path
+          d="M44 54q7 8 14 0"
+          fill="none"
+          stroke="#745349"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      )}
+      {index === 10 || index === 11 ? (
+        <path d="M79 8c-8-8-17 1 0 13 17-12 8-21 0-13" fill="#bd6064" />
+      ) : index === 2 ? (
+        <path d="m79 6 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff8d7" />
+      ) : null}
+    </svg>
+  );
+}
+function Panel({
+  title,
+  right,
+  children,
+  onClick,
+}: {
+  title: string;
+  right?: ReactNode;
+  children: ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <section className="rf-panel">
+      {onClick ? (
+        <button className="rf-panel-open" onClick={onClick} aria-label={`打开${title}`}>
+          <span className="rf-panel-heading">
+            <span>◆ {title}</span>
+            {right}
+          </span>
+          {children}
+        </button>
+      ) : (
+        <>
+          <div className="rf-panel-heading">
+            <span>◆ {title}</span>
+            {right}
+          </div>
+          {children}
+        </>
+      )}
+    </section>
+  );
+}
+function PhotoArt({ art }: { art: string }) {
+  return (
+    <div className={`rf-photo-art rf-photo-art-${art}`}>
+      {art === 'pudding' ? (
+        <img src="/app-icon.png" alt="布丁插画示例" />
+      ) : art === 'cups' ? (
+        <svg viewBox="0 0 120 90" aria-hidden="true">
+          <path
+            d="M17 33h31v28q0 12-15 12T17 61Z M66 29h31v28q0 12-15 12T66 57Z"
+            fill="#fff5e3"
+            stroke="#a97560"
+            strokeWidth="2"
+          />
+          <path
+            d="M48 38q20-1 2 17M97 34q20-1 2 17M28 19q-6-7 1-12m47 11q-6-7 1-12"
+            fill="none"
+            stroke="#a97560"
+            strokeWidth="2"
+          />
+        </svg>
+      ) : (
+        <span aria-hidden="true">
+          {({ window: '✧', book: '▤', ticket: '▱', moon: '☾' } as Record<string, string>)[art]}
+        </span>
+      )}
+      <small>插画占位</small>
+    </div>
+  );
+}
+
+export function JournalApp() {
+  const [page, setPage] = useState<Page>('home');
+  const live = useLiveJournal();
+  const { day, dateLabel, moments, activity, habits, moodPublished } = projectJournal(live.data);
+  const avatarPair = avatarPairs.find((p) => p.id === live.data?.state.avatar) ?? avatarPairs[0]!;
+  const carried = live.data?.daily.settings.nextItem ?? null;
+  const keyboardVisible = useKeyboardVisible();
+  const [memoText, setMemoText] = useState('');
+  const [memoId, setMemoId] = useState<string | null>(null);
+  const memos = live.data?.state.memos ?? [];
+  const memo = memos.find((m) => m.id === memoId);
+  const memoDone = memo?.done ?? false;
+  const schedule = live.data?.daily.settings.schedule ?? DEFAULT_DAILY_SCHEDULE;
+  const [tab, setTab] = useState<HomeTab>('日常记录');
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [selectedItem, setSelectedItem] = useState<string | null>(null);
+  const [selectedMood, setSelectedMood] = useState(0);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [reactingTo, setReactingTo] = useState<string | null>(null);
+  const [pickerAbove, setPickerAbove] = useState(false);
+  const [writingMenu, setWritingMenu] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'you' | 'him'>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [shareText, setShareText] = useState('');
+  const [habitName, setHabitName] = useState('');
+  const [selectedPhoto, setSelectedPhoto] = useState(0);
+  const [albumOrigin, setAlbumOrigin] = useState<Page>('moments');
+  const [notice, setNotice] = useState('');
+  const [scheduleDraft, setScheduleDraft] = useState(schedule);
+  const mainScroll = useRef<HTMLDivElement>(null);
+  const scrollPositions = useRef<Partial<Record<Page, number>>>({});
+  const dialog = useRef<HTMLDialogElement>(null);
+  const item = items.find((i) => i.id === selectedItem);
+  const packing = items.find((i) => i.id === carried);
+  const latestMoment = moments[0];
+  const replyMoment = moments.find((m) => m.id === replyingTo);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!overlay || !element) return;
+    const previous = document.activeElement as HTMLElement | null;
+    element.showModal();
+    return () => {
+      element.close();
+      previous?.focus();
+    };
+  }, [overlay]);
+  useEffect(() => {
+    const element = mainScroll.current;
+    if (element)
+      element.scrollTop =
+        scrollPositions.current[page] ?? (page === 'activity' ? element.scrollHeight : 0);
+  }, [page]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || overlay) return;
+      setReplyingTo(null);
+      setReactingTo(null);
+      setWritingMenu(false);
+      setFilterOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [overlay]);
+  useEffect(() => {
+    if (!writingMenu && !filterOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if ((event.target as Element).closest('.rf-floating-menu, .rf-menu-trigger')) return;
+      setWritingMenu(false);
+      setFilterOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [writingMenu, filterOpen]);
+  function navigate(next: Page) {
+    if (next === 'chat') {
+      window.location.assign('/legacy.html#chat');
+      return;
+    }
+    if (mainScroll.current) scrollPositions.current[page] = mainScroll.current.scrollTop;
+    setPage(next);
+    setReplyingTo(null);
+    setReactingTo(null);
+    setWritingMenu(false);
+    setFilterOpen(false);
+  }
+  function chooseItem() {
+    setSelectedItem(carried);
+    setOverlay('items');
+  }
+  async function sendReply(text = replyText) {
+    if (!replyingTo || !text.trim() || !canReply(moments.find((m) => m.id === replyingTo))) return;
+    if (await live.mutate({ type: 'reply', eventId: replyingTo, text: text.trim() })) {
+      setReplyingTo(null);
+      setReplyText('');
+      setNotice('回复已保存');
+    }
+  }
+  async function postMood() {
+    if (moodPublished) return;
+    const text = `今天${selectedMood === 10 ? '有点想你' : selectedMood === 11 ? '也很爱你' : `很${moods[selectedMood]}`}`;
+    if (await live.mutate({ type: 'post', text, mood: selectedMood })) {
+      setFilter('all');
+      setOverlay(null);
+      setNotice('心情已保存');
+      if (mainScroll.current) mainScroll.current.scrollTop = 0;
+    }
+  }
+  async function checkHabit(id: string) {
+    if (await live.mutate({ type: 'habit-check', id })) setNotice('打卡已保存，可在最新动态查看');
+  }
+  function openAlbum() {
+    setAlbumOrigin(page);
+    navigate('album');
+  }
+  async function retrySave() {
+    const action = live.pending?.action;
+    if (await live.retry()) {
+      setOverlay(null);
+      setReplyingTo(null);
+      if (action?.type === 'post') setShareText('');
+      if (action?.type === 'memo-add') setMemoText('');
+      if (action?.type === 'habit-add') setHabitName('');
+      setNotice('已确认保存');
+    }
+  }
+  const toolbar = (title?: string) => (
+    <header className="rf-toolbar">
+      <div>
+        <button
+          aria-label={page === 'home' ? '进入聊天' : '返回'}
+          className="rf-icon-button"
+          onClick={() =>
+            navigate(
+              page === 'home'
+                ? 'chat'
+                : page === 'photo'
+                  ? 'album'
+                  : page === 'album'
+                    ? albumOrigin
+                    : 'home',
+            )
+          }
+        >
+          <Icon kind={page === 'home' ? 'chat' : 'back'} />
+        </button>
+        <button
+          className="rf-icon-button"
+          aria-label="连接与设置"
+          onClick={() => window.location.assign('/legacy.html#settings')}
+        >
+          <Icon kind="gear" />
+        </button>
+      </div>
+      {title && <span className="rf-toolbar-title">{title}</span>}
+      {page === 'home' ? (
+        <span className="rf-stamp">两人的日常</span>
+      ) : page === 'moments' ? (
+        <div>
+          <button
+            className={`rf-icon-button rf-dark rf-menu-trigger ${filterOpen ? 'active' : ''}`}
+            aria-label="筛选此时此刻"
+            aria-expanded={filterOpen}
+            onClick={() => {
+              setFilterOpen((v) => !v);
+              setWritingMenu(false);
+            }}
+          >
+            <Icon kind="filter" />
+          </button>
+          <button
+            className={`rf-icon-button rf-dark rf-menu-trigger ${writingMenu ? 'active' : ''}`}
+            aria-label="发布此时此刻"
+            aria-expanded={writingMenu}
+            onClick={() => {
+              setWritingMenu((v) => !v);
+              setFilterOpen(false);
+            }}
+          >
+            <Icon kind="edit" />
+          </button>
+        </div>
+      ) : null}
+      {page === 'moments' && (
+        <>
+          {filterOpen && (
+            <div className="rf-filter rf-floating-menu" role="group" aria-label="内容筛选">
+              {(
+                [
+                  ['all', '全部'],
+                  ['him', '他发布的'],
+                  ['you', '我发布的'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  aria-pressed={filter === value}
+                  onClick={() => {
+                    setFilter(value);
+                    setFilterOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {writingMenu && (
+            <div className="rf-writing-menu rf-floating-menu">
+              <button
+                disabled={moodPublished || live.busy || !live.data}
+                onClick={() => {
+                  setWritingMenu(false);
+                  setOverlay('mood');
+                }}
+              >
+                {moodPublished ? '今天已记录心情' : '记录心情'}
+              </button>
+              <button
+                onClick={() => {
+                  setWritingMenu(false);
+                  setShareText('');
+                  setOverlay('share');
+                }}
+              >
+                分享见闻
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </header>
+  );
+  const outing = live.data?.daily.events.filter((e) => e.kind === 'outing').at(-1);
+  const tripCards = () => (
+    <div className="rf-trips">
+      <div className="rf-trip">
+        <span>本次外出</span>
+        <div>
+          <small>{outing ? `已记录 · ${outing.day.slice(5)}` : '今天尚无出行记录'}</small>
+          {outing?.item && (
+            <span className="rf-packed-item">
+              <ItemSticker id={outing.item} />
+            </span>
+          )}
+        </div>
+      </div>
+      <button className="rf-trip" onClick={chooseItem} aria-label="选择下次外出物品">
+        <span>下次外出</span>
+        <div>
+          <small>{live.data?.daily.nextOutingDay ?? '待连接'}</small>
+          <span className={`rf-packed-item ${packing ? '' : 'empty'}`}>
+            {packing ? <ItemSticker id={packing.id} /> : <Icon kind="plus" />}
+            <small>{packing?.name ?? '选择物品'}</small>
+          </span>
+        </div>
+      </button>
+    </div>
+  );
+
+  return (
+    <AvatarPairContext.Provider value={avatarPair}>
+      <main className="rf-stage">
+        <aside className="rf-review">
+          <span className="rf-eyebrow">在你身边 / JOURNAL</span>
+          <h1>我们的日常</h1>
+          <p>日常随北京时间推进。心情、见闻、打卡与约定保存在电脑上的手账中。</p>
+          <p>{live.error || '电脑服务需保持运行，手机需与电脑连通。'}</p>
+          <button disabled={live.busy} onClick={() => void live.refresh()}>
+            重新读取手账
+          </button>
+          <a href="/legacy.html#settings">连接与设置</a>
+          <a href="/legacy.html#chat">打开聊天</a>
+        </aside>
+        <section
+          className={`rf-phone${isAndroid() ? ' rf-native' : ''}${keyboardVisible ? ' rf-keyboard' : ''}`}
+          aria-label="日常手账"
+        >
+          <div className="rf-preview-ribbon">
+            {live.loading ? '正在读取手账' : live.error ? '连接需要检查' : '我们的日常'}
+          </div>
+          {toolbar(
+            page === 'album' || page === 'photo'
+              ? '共享相册'
+              : page === 'chat'
+                ? '李泽言'
+                : page === 'home' && tab !== '日常记录'
+                  ? tab
+                  : undefined,
+          )}
+          {(live.error || live.pending) && (
+            <div className="rf-connection-note" role="status">
+              <p>{live.error || '上次保存结果尚未确认。'}</p>
+              <button
+                disabled={live.busy}
+                onClick={() => void (live.pending ? retrySave() : live.refresh())}
+              >
+                {live.pending ? '重试上次保存' : '重新读取'}
+              </button>
+              <a href="/legacy.html#settings">连接设置</a>
+            </div>
+          )}
+          <div
+            className={`rf-main rf-main-${page} ${page === 'home' && tab !== '日常记录' ? 'rf-main-notebook' : ''}`}
+            ref={mainScroll}
+          >
+            {page === 'home' ? (
+              <>
+                {tab === '日常记录' && (
+                  <>
+                    {' '}
+                    <div className="rf-journal-heading">
+                      <small>我们的手账</small>
+                      <h2>今天，也在一起</h2>
+                      <time>{dateLabel.replace('.', '·')}</time>
+                    </div>
+                    <section className="rf-couple">
+                      <div>
+                        <Avatar you />
+                        <span>你</span>
+                      </div>
+                      <span className="rf-between">♡</span>
+                      <div>
+                        <Avatar />
+                        <span>李泽言</span>
+                      </div>
+                      <button
+                        className="rf-daily-button"
+                        onClick={() => {
+                          setScheduleDraft(schedule);
+                          setOverlay('schedule');
+                        }}
+                      >
+                        两人的
+                        <br />
+                        日常<small>查看作息</small>
+                      </button>
+                    </section>
+                    <button className="rf-pair-switch" onClick={() => setOverlay('avatars')}>
+                      换一对头像 <span aria-hidden="true">↗</span>
+                    </button>
+                  </>
+                )}
+                <div className="rf-home-sheet">
+                  {tab === '日常记录' ? (
+                    <>
+                      <Panel
+                        title="此时此刻"
+
+                        onClick={() => navigate('moments')}
+                      >
+                        <div className="rf-moment-summary">
+                          <time>{latestMoment?.date ?? dateLabel}</time>
+                          {latestMoment?.mood !== undefined && (
+                            <MoodToken index={latestMoment!.mood!} />
+                          )}
+                          <span>
+                            {latestMoment?.text ?? '这里还没有内容。先记录今天的心情吧。'}
+                          </span>
+                        </div>
+                      </Panel>
+                      <Panel
+                        title="最新动态"
+                        right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
+                        onClick={() => navigate('activity')}
+                      >
+                        <div className="rf-latest">
+                          {activity.slice(-4).map((a) => (
+                            <div key={a.id}>
+                              <time>{a.time}</time>
+                              <span className="rf-event-glyph">
+                                <Icon
+                                  kind={
+                                    a.icon === '⌖'
+                                      ? 'pin'
+                                      : a.icon === '↯'
+                                        ? 'charge'
+                                        : a.icon === '✓'
+                                          ? 'check'
+                                          : 'device'
+                                  }
+                                />
+                              </span>
+                              <span>{a.text}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </Panel>
+                      {tripCards()}
+                    </>
+                  ) : tab === '习惯打卡' ? (
+                    <section className="rf-notebook rf-habit-notebook" aria-label="习惯手账页">
+                      <header className="rf-page-heading">
+                        <span className="rf-paper-tag">DAILY NOTES</span>
+                        <time>{dateLabel.replace('.', ' / ')}</time>
+                        <h3>日常小习惯</h3>
+                        <p>今天的打卡，盖在这一页。</p>
+                      </header>
+                      <div className="rf-habit-summary">
+                        <span>今日留痕</span>
+                        <strong>
+                          {habits.filter((h) => h.done).length}
+                          <small> / {habits.length}</small>
+                        </strong>
+                        <span>项已完成</span>
+                      </div>
+                      <div className="rf-habits">
+                        {habits.map((h) => (
+                          <button
+                            className={`rf-habit ${h.done ? 'done' : ''}`}
+                            key={h.id}
+                            onClick={() => checkHabit(h.id)}
+                            aria-pressed={h.done}
+                          >
+                            <span>
+                              <Icon
+                                kind={
+                                  h.done
+                                    ? 'check'
+                                    : h.name === '运动'
+                                      ? 'sport'
+                                      : h.name === '睡觉'
+                                        ? 'moon'
+                                        : 'water'
+                                }
+                              />
+                            </span>
+                            <strong>{h.name}</strong>
+                            <small>{h.done ? '今天已完成' : '点一下打卡'}</small>
+                          </button>
+                        ))}
+                        <button
+                          className="rf-habit rf-add"
+                          onClick={() => {
+                            setHabitName('');
+                            setOverlay('habit');
+                          }}
+                        >
+                          <span>
+                            <Icon kind="plus" />
+                          </span>
+                          <strong>添加习惯</strong>
+                        </button>
+                      </div>
+                      <button
+                        className="rf-manage"
+                        aria-label="管理习惯"
+                        onClick={() => setOverlay('manage')}
+                      >
+                        ☷
+                      </button>
+                      <footer className="rf-notebook-foot">
+                        <div className="rf-page-seal">
+                          日常
+                          <br />
+                          印记
+                        </div>
+                        <JournalVignette />
+                        <span className="rf-page-number">— 01 —</span>
+                      </footer>
+                    </section>
+                  ) : (
+                    <section className="rf-notebook rf-memo-notebook" aria-label="两人备忘手账页">
+                      <header className="rf-page-heading">
+                        <span className="rf-paper-tag">OUR LITTLE PLANS</span>
+                        <time>{dateLabel.replace('.', ' / ')}</time>
+                        <h3>留给我们的小事</h3>
+                        <p>有些事，想和你一起做。</p>
+                      </header>
+                      <div className="rf-memo-caption">
+                        <span>两人的约定</span>
+                        <span>{memos.filter((m) => !m.done).length} 件待完成</span>
+                      </div>
+                      {memos.map((m) => (
+                        <button
+                          key={m.id}
+                          className={`rf-memo-note ${m.done ? 'done' : ''}`}
+                          onClick={() => {
+                            setMemoId(m.id);
+                            setOverlay('memo');
+                          }}
+                        >
+                          <span className="rf-note-tape" aria-hidden="true" />
+                          <span className="rf-note-author">
+                            <Avatar />
+                            <span>和李泽言一起</span>
+                          </span>
+                          <strong>{m.text}</strong>
+                          <span className="rf-note-bottom">
+                            <span>{m.done ? '已完成' : '待完成'}</span>
+                            <span>翻开便签 ↗</span>
+                          </span>
+                        </button>
+                      ))}
+                      {!memos.length && (
+                        <p className="rf-empty-note">还没有约定，把想一起做的小事留在这里。</p>
+                      )}
+                      <form
+                        className="rf-memo-create"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (memoText.trim())
+                            void live
+                              .mutate({ type: 'memo-add', text: memoText.trim() })
+                              .then((ok) => {
+                                if (ok) setMemoText('');
+                              });
+                        }}
+                      >
+                        <input
+                          aria-label="新约定"
+                          maxLength={300}
+                          value={memoText}
+                          onChange={(e) => setMemoText(e.target.value)}
+                          placeholder="想一起做的事…"
+                        />
+                        <button disabled={live.busy || !memoText.trim()}>记下来</button>
+                      </form>
+                      <footer className="rf-notebook-foot">
+                        <span className="rf-margin-note">两杯热饮，一页约定。</span>
+                        <JournalVignette />
+                        <span className="rf-page-number">— 02 —</span>
+                      </footer>
+                    </section>
+                  )}
+                </div>
+              </>
+            ) : null}
+            {page === 'activity' ? (
+              <>
+                <Panel
+                  title="李泽言"
+                  right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
+                >
+                  <ol className="rf-activity-list">
+                    {activity.map((a) => (
+                      <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
+                        <time>
+                          {a.day.slice(5).replace('-', '.')} {a.time}
+                        </time>
+                        <div>
+                          <span className="rf-event-glyph">
+                            <Icon
+                              kind={
+                                a.icon === '⌖'
+                                  ? 'pin'
+                                  : a.icon === '↯'
+                                    ? 'charge'
+                                    : a.icon === '✓'
+                                      ? 'check'
+                                      : 'device'
+                              }
+                            />
+                          </span>
+                          <p>{a.text}</p>
+                          {a.owner === 'you' ? (
+                            <small>已打卡</small>
+                          ) : (
+                            <button
+                              className={`rf-respond ${a.reaction ? 'responded' : ''}`}
+                              disabled={live.busy || a.owner === 'you'}
+                              aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
+                              title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
+                              onClick={(event) => {
+                                const row = event.currentTarget
+                                  .closest('li')!
+                                  .getBoundingClientRect();
+                                const viewport = mainScroll.current!.getBoundingClientRect();
+                                setPickerAbove(row.top - viewport.top > 95);
+                                setReactingTo(reactingTo === a.id ? null : a.id);
+                              }}
+                            >
+                              {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
+                            </button>
+                          )}
+                        </div>
+                        {reactingTo === a.id && (
+                          <div
+                            className={`rf-reaction-picker ${pickerAbove ? 'above' : 'below'}`}
+                            role="group"
+                            aria-label={`给${a.text}选择回应`}
+                          >
+                            {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
+                              <button
+                                aria-label={r}
+                                key={r}
+                                onClick={() => {
+                                  void live.react(a.id, reactionIds[r] ?? null).then((ok) => {
+                                    if (ok) setReactingTo(null);
+                                  });
+                                }}
+                              >
+                                <ReactionSticker name={r} />
+                                <small>{r}</small>
+                              </button>
+                            ))}
+                            {a.reaction && (
+                              <button
+                                aria-label="收回回应"
+                                onClick={() => {
+                                  void live.react(a.id, null).then((ok) => {
+                                    if (ok) setReactingTo(null);
+                                  });
+                                }}
+                              >
+                                ↶
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </Panel>
+                <Panel title="出行准备">{tripCards()}</Panel>
+              </>
+            ) : null}
+            {page === 'moments' ? (
+              <>
+                <h2 className="rf-section-title">♡ 此时此刻</h2>
+                <div className="rf-moments">
+                  {moments
+                    .filter((m) => filter === 'all' || m.owner === filter)
+                    .map((m, index, visible) => (
+                      <div key={m.id} className="rf-moment-group">
+                        {(index === 0 || visible[index - 1]!.date !== m.date) && (
+                          <div className="rf-date-divider">◆ {m.date}</div>
+                        )}
+                        <article className="rf-moment">
+                          <div className="rf-moment-post">
+                            <Avatar you={m.owner === 'you'} />
+                            {m.mood !== undefined && <MoodToken index={m.mood} />}
+                            <p>{m.text}</p>
+                          </div>
+                          {m.replies.map((reply, i) => (
+                            <div className="rf-thread-reply" key={i}>
+                              <p>{reply.text}</p>
+                              <Avatar you={reply.owner === 'you'} />
+                            </div>
+                          ))}
+                          {canReply(m) && (
+                            <button
+                              className="rf-comment-button"
+                              aria-label={`回复：${m.text}`}
+                              onClick={() => {
+                                setReplyingTo(m.id);
+                                setReplyText('');
+                              }}
+                            >
+                              <Icon kind="comment" />
+                            </button>
+                          )}
+                        </article>
+                      </div>
+                    ))}
+                </div>
+                <button className="rf-album-link" onClick={openAlbum}>
+                  <Icon kind="album" />
+                  共享相册
+                </button>
+              </>
+            ) : null}
+            {page === 'album' ? (
+              <div className="rf-photo-grid">
+                {photos.length === 0 && (
+                  <p className="rf-empty-note">还没有共同照片。照片生成与上传尚未接入。</p>
+                )}
+                {photos.map((photo, index) => (
+                  <button
+                    className="rf-photo-card"
+                    key={photo.title}
+                    onClick={() => {
+                      setSelectedPhoto(index);
+                      navigate('photo');
+                    }}
+                  >
+                    <PhotoArt art={photo.art} />
+                    <strong>{photo.title}</strong>
+                    <small>▦ {photo.date}</small>
+                    <small>⌖ {photo.location}</small>
+                    <span className="rf-photo-owner">
+                      <Avatar you={photo.owner === 'you'} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {page === 'photo' ? (
+              <article className="rf-photo-detail">
+                <PhotoArt art={photos[selectedPhoto]!.art} />
+                <h2>{photos[selectedPhoto]!.title}</h2>
+                <p>
+                  {photos[selectedPhoto]!.date} · {photos[selectedPhoto]!.location}
+                </p>
+                <small>这一轮核对相册动线，图片为插画占位；没有生成或上传照片。</small>
+                <button onClick={() => navigate('album')}>返回共享相册</button>
+              </article>
+            ) : null}
+          </div>
+          {page === 'home' && !keyboardVisible && (
+            <div className="rf-home-tabs" role="tablist" aria-label="日常分类">
+              {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-label={t}
+                  title={t}
+                  aria-selected={tab === t}
+                  className={tab === t ? 'active' : ''}
+                  onClick={() => {
+                    setTab(t);
+                    if (mainScroll.current) mainScroll.current.scrollTop = 0;
+                  }}
+                >
+                  <NavigationSticker section={t} />
+                  <span className="rf-nav-dot" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+          {replyingTo && replyMoment && canReply(replyMoment) && (
+            <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">
+              <button
+                className="rf-sheet-close"
+                aria-label="关闭回复"
+                onClick={() => setReplyingTo(null)}
+              >
+                ×
+              </button>
+              <small>回复这条内容</small>
+              <p className="rf-reply-context">{replyMoment.text}</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendReply();
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label="回复内容"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="写一句回复……"
+                  maxLength={200}
+                />
+                <button disabled={!replyText.trim() || live.busy || !live.data}>发送</button>
+              </form>
+              {['好，给我留着。', '等你忙完，一起吃。'].map((text) => (
+                <button
+                  disabled={live.busy || !live.data}
+                  className="rf-quick-reply"
+                  key={text}
+                  onClick={() => sendReply(text)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+          {notice && (
+            <div className="rf-toast" role="status">
+              {notice}
+            </div>
+          )}
+          {overlay && (
+            <dialog
+              ref={dialog}
+              className={`rf-dialog rf-dialog-${overlay}`}
+              aria-labelledby="rf-dialog-title"
+              onCancel={(e) => {
+                e.preventDefault();
+                setOverlay(null);
+              }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setOverlay(null);
+              }}
+            >
+              <header>
+                <h2 id="rf-dialog-title">
+                  {
+                    (
+                      {
+                        items: '下次出行物品',
+                        mood: '记录心情',
+                        share: '分享见闻',
+                        habit: '添加习惯',
+                        manage: '管理习惯',
+                        memo: '共同约定',
+                        schedule: '日常作息',
+                        avatars: '选一对头像',
+                      } as const
+                    )[overlay]
+                  }
+                </h2>
+                <button aria-label="关闭弹窗" onClick={() => setOverlay(null)}>
+                  ×
+                </button>
+              </header>
+              <div className="rf-dialog-body">
+                {overlay === 'avatars' && (
+                  <>
+                    <p className="rf-pair-note">你和李泽言，一起换。</p>
+                    <div className="rf-pair-options">
+                      {avatarPairs.map((pair) => (
+                        <button
+                          key={pair.id}
+                          aria-label={`使用${pair.label}头像`}
+                          aria-pressed={avatarPair.id === pair.id}
+                          onClick={async () => {
+                            if (await live.mutate({ type: 'avatar', theme: pair.id as 'forest' }))
+                              setOverlay(null);
+                          }}
+                        >
+                          <span>
+                            {[true, false].map((you) => (
+                              <img key={String(you)} src={avatarSource(pair.id, you)} alt="" />
+                            ))}
+                          </span>
+                          <strong>{pair.label}</strong>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {overlay === 'items' ? (
+                  <>
+                    <div className="rf-item-grid" role="group" aria-label="下次携带的物品">
+                      {items.map((i) => (
+                        <button
+                          className={selectedItem === i.id ? 'selected' : ''}
+                          aria-label={i.name}
+                          aria-pressed={selectedItem === i.id}
+                          key={i.id}
+                          onClick={() => setSelectedItem(i.id)}
+                        >
+                          <span style={{ backgroundColor: `${i.color}35` }}>
+                            <ItemSticker id={i.id} />
+                          </span>
+                          <small>{i.name}</small>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="rf-item-description">
+                      <strong>{item?.name ?? '请选择一件物品'}</strong>
+                      <p>{item?.note ?? '点击物品后查看说明，确认后才会放进下次出行。'}</p>
+                    </div>
+                    <footer>
+                      <button className="rf-secondary" onClick={() => setNotice('商城尚未接入。')}>
+                        物品收藏 · 待接入
+                      </button>
+                      <button
+                        className="rf-primary"
+                        disabled={!selectedItem || live.busy || !live.data}
+                        onClick={() => {
+                          if (selectedItem && live.data)
+                            void live
+                              .configure({
+                                ...live.data.daily.settings,
+                                nextItem: selectedItem as 'umbrella',
+                              })
+                              .then((ok) => {
+                                if (ok) {
+                                  setOverlay(null);
+                                  setNotice('下次携带已保存');
+                                }
+                              });
+                        }}
+                      >
+                        确认携带
+                      </button>
+                    </footer>
+                  </>
+                ) : null}
+                {overlay === 'mood' ? (
+                  <>
+                    <div className="rf-mood-grid" role="group" aria-label="选择今天的心情">
+                      {moods.map((name, i) => (
+                        <button
+                          key={name}
+                          aria-label={name}
+                          className={selectedMood === i ? 'selected' : ''}
+                          aria-pressed={selectedMood === i}
+                          onClick={() => setSelectedMood(i)}
+                        >
+                          <MoodToken index={i} />
+                          <small>{name}</small>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="rf-once-note">每天记录一次 · 按北京时间</p>
+                    <button
+                      className="rf-primary rf-full"
+                      disabled={moodPublished || live.busy || !live.data}
+                      onClick={postMood}
+                    >
+                      发布心情
+                    </button>
+                  </>
+                ) : null}
+                {overlay === 'share' ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!shareText.trim()) return;
+                      void live.mutate({ type: 'post', text: shareText.trim() }).then((ok) => {
+                        if (ok) {
+                          setFilter('all');
+                          setShareText('');
+                          setOverlay(null);
+                          setNotice('见闻已保存');
+                        }
+                      });
+                    }}
+                  >
+                    <label className="rf-field">
+                      今天的小事
+                      <textarea
+                        maxLength={300}
+                        value={shareText}
+                        onChange={(e) => setShareText(e.target.value)}
+                        placeholder="想把哪一刻留在这里？"
+                      />
+                    </label>
+                    <button
+                      className="rf-primary rf-full"
+                      disabled={!shareText.trim() || live.busy || !live.data}
+                    >
+                      发布见闻
+                    </button>
+                  </form>
+                ) : null}
+                {overlay === 'habit' ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!habitName.trim()) return;
+                      void live.mutate({ type: 'habit-add', name: habitName.trim() }).then((ok) => {
+                        if (ok) setOverlay(null);
+                      });
+                    }}
+                  >
+                    <label className="rf-field">
+                      习惯名称
+                      <input
+                        maxLength={12}
+                        value={habitName}
+                        onChange={(e) => setHabitName(e.target.value)}
+                        placeholder="按你自己的方式设置"
+                      />
+                    </label>
+                    <button
+                      className="rf-primary rf-full"
+                      disabled={!habitName.trim() || live.busy || !live.data}
+                    >
+                      添加
+                    </button>
+                  </form>
+                ) : null}
+                {overlay === 'manage' ? (
+                  <div className="rf-management">
+                    {habits.map((h) => (
+                      <div key={h.id}>
+                        <span>{h.name}</span>
+                        <button
+                          aria-label={`删除习惯${h.name}`}
+                          onClick={() => void live.mutate({ type: 'habit-remove', id: h.id })}
+                        >
+                          移除
+                        </button>
+                      </div>
+                    ))}
+                    <p className="rf-empty-note">移除习惯不会删除已有的打卡记录。</p>
+                  </div>
+                ) : null}
+                {overlay === 'memo' ? (
+                  <>
+                    <p className="rf-memo-title">{memo?.text}</p>
+                    <p className="rf-empty-note">约定保存在手账中，尚不执行系统提醒。</p>
+                    <button
+                      className="rf-primary rf-full"
+                      onClick={() => {
+                        if (memo)
+                          void live
+                            .mutate({ type: 'memo-check', id: memo.id, done: !memo.done })
+                            .then((ok) => {
+                              if (ok) setOverlay(null);
+                            });
+                      }}
+                    >
+                      {memoDone ? '设为待完成' : '记为已完成'}
+                    </button>
+                  </>
+                ) : null}
+                {overlay === 'schedule' ? (
+                  <form
+                    onSubmit={(e: FormEvent) => {
+                      e.preventDefault();
+                      if (live.data)
+                        void live
+                          .configure({ ...live.data.daily.settings, schedule: scheduleDraft })
+                          .then((ok) => {
+                            if (ok) {
+                              setOverlay(null);
+                              setNotice('作息已保存，明天生效');
+                            }
+                          });
+                    }}
+                  >
+                    <p className="rf-empty-note">作息放在独立入口，不占据此时此刻的内容位置。</p>
+                    <div className="rf-schedule-fields">
+                      {DAILY_SLOTS.map(([key, name]) => (
+                        <label key={key}>
+                          {name}
+                          <input
+                            type="time"
+                            value={scheduleDraft[key]}
+                            onChange={(e) =>
+                              setScheduleDraft((old) => ({ ...old, [key]: e.target.value }))
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <button className="rf-primary rf-full">保存作息</button>
+                  </form>
+                ) : null}
+              </div>
+            </dialog>
+          )}
+        </section>
+      </main>
+    </AvatarPairContext.Provider>
+  );
+}

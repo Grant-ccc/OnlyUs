@@ -8,6 +8,7 @@ const child = spawn(
     'apps/server/test/mysql.test.ts',
     'apps/server/test/ai-mysql.test.ts',
     'apps/server/test/daily-mysql.test.ts',
+    'apps/server/test/journal-mysql.test.ts',
   ],
   { stdio: 'inherit', env: { ...process.env, TEST_MYSQL: '1' }, windowsHide: true },
 );

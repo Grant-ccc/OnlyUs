@@ -30,6 +30,8 @@ def main():
           INSERT INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,reaction)
             VALUES ('d1','r','2026-11-29','outing','书店','合成日常见闻','2026-11-29 09:30:00','book','heart');
         """.encode())
+        mysql(source, b"INSERT INTO journal_states (relationship_id,state) VALUES ('r','{\"avatar\":\"ears\",\"posts\":[]}');"
+              b"INSERT INTO journal_requests (relationship_id,request_id,body_hash) VALUES ('r','test-request','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');")
         snapshot = isolated_dump(source)
         archive = pack(snapshot, Path(directory))
         corrupt = Path(directory) / 'corrupt.zip'
@@ -59,8 +61,9 @@ def main():
             assert mysql(target, b"SELECT id,reply_to_message_id,version,text FROM messages WHERE id='m2';").decode().strip() == 'm2\tm1\t2\t替换后的回复'
             assert mysql(source, query).splitlines() == [b'2.500000\t0.010000', b'3']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
-        mysql(source, b'DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
-              b"DELETE FROM schema_migrations WHERE name='003_daily_companion.sql';")
+            assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']
+        mysql(source, b'DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
+              b"DELETE FROM schema_migrations WHERE name IN ('003_daily_companion.sql','004_journal.sql');")
         legacy_snapshot = isolated_dump(source)
         with isolated_database() as legacy_target:
             restore(legacy_target, legacy_snapshot)

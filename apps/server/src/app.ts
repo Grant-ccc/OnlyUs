@@ -1,6 +1,8 @@
+import type { MysqlJournal } from './journal.js';
 import Fastify from 'fastify';
 import {
   CreateConversationSchema,
+  JournalCommandSchema,
   IdSchema,
   ReplaceReplySchema,
   SendMessageSchema,
@@ -24,6 +26,7 @@ export function buildApp(
     logger?: boolean;
     ai?: ChatAi;
     daily?: DailyCompanion;
+    journal?: MysqlJournal;
     dailyTimer?: boolean;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
   } = {},
@@ -114,14 +117,12 @@ export function buildApp(
         .send({ error: { code: 'INVALID_REQUEST', message: '请求格式不正确' } });
     request.log.warn({ code: 'DATABASE_UNAVAILABLE' }, 'Local database request failed');
     if (request.url.startsWith('/api/daily'))
-      return reply
-        .code(503)
-        .send({
-          error: {
-            code: 'DAILY_UNAVAILABLE',
-            message: '日常暂时没能取回来，请稍后重试。电脑更新后需要执行数据库迁移。',
-          },
-        });
+      return reply.code(503).send({
+        error: {
+          code: 'DAILY_UNAVAILABLE',
+          message: '日常暂时没能取回来，请稍后重试。电脑更新后需要执行数据库迁移。',
+        },
+      });
     return reply.code(503).send({
       error: {
         code: 'DATABASE_UNAVAILABLE',
@@ -170,6 +171,21 @@ export function buildApp(
     await store.bootstrap();
     return options.daily;
   };
+  app.get('/api/journal', async () => {
+    await store.bootstrap();
+    if (!options.journal) throw new Error('Journal unavailable');
+    return options.journal.read();
+  });
+  app.post('/api/journal', async (request, reply) => {
+    const input = JournalCommandSchema.safeParse(request.body);
+    if (!input.success)
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_REQUEST', message: '手账内容格式不正确。' } });
+    await store.bootstrap();
+    if (!options.journal) throw new Error('Journal unavailable');
+    return options.journal.act(input.data);
+  });
   app.get<{ Querystring: { day?: string } }>('/api/daily', async (request, reply) => {
     const day = request.query.day;
     if (
@@ -193,11 +209,9 @@ export function buildApp(
   app.post('/api/daily/settings', async (request, reply) => {
     const input = DailySettingsInputSchema.safeParse(request.body);
     if (!input.success)
-      return reply
-        .code(400)
-        .send({
-          error: { code: 'INVALID_REQUEST', message: '请按先后顺序填写有效作息，并刷新后重试。' },
-        });
+      return reply.code(400).send({
+        error: { code: 'INVALID_REQUEST', message: '请按先后顺序填写有效作息，并刷新后重试。' },
+      });
     return (await daily()).configure(input.data);
   });
   for (const method of ['GET', 'POST'] as const) {

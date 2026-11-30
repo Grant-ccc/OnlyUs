@@ -1,3 +1,4 @@
+import { MysqlJournal } from './journal.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -28,6 +29,7 @@ try {
     webPort: getConfig().webPort,
     logger: true,
     daily,
+    journal: new MysqlJournal(store.pool, daily),
     ai: new MysqlChatAi(store.pool, model, new DeepSeekProvider(model), undefined, () =>
       daily.read(),
     ),

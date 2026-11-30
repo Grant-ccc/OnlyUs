@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           app: fileURLToPath(new URL('./index.html', import.meta.url)),
+          legacy: fileURLToPath(new URL('./legacy.html', import.meta.url)),
           referenceFlow: fileURLToPath(new URL('./reference-flow.html', import.meta.url)),
         },
       },

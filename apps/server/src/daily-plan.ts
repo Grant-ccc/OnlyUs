@@ -27,7 +27,7 @@ export function nextDay(day: string) {
 export function atTime(day: string, time: string) {
   return new Date(`${day}T${time}:00+08:00`).toISOString();
 }
-const outings: Record<DailyItem, [string, string][]> = {
+const outings: Record<string, [string, string][]> = {
   umbrella: [
     ['带着伞出门', '你选的伞放在包里了。沿着街走了一段，买到了晚餐要用的蘑菇。'],
     ['路过花店', '带着你选的伞出门，路过花店时停了一会儿。那束白色的花开得不错。'],
@@ -46,7 +46,15 @@ const outings: Record<DailyItem, [string, string][]> = {
 };
 export function outingText(day: string, item: DailyItem) {
   const variant = Number(day.replaceAll('-', '')) % 3;
-  return outings[item][variant]!;
+  if (outings[item]) return outings[item]![variant]!;
+  const extras: Record<string, [string, string]> = {
+    pen: ['带上钢笔', '你选的钢笔带上了。路上想到一件事，顺手写在纸上。'],
+    earphones: ['听一段音乐', '耳机带上了。等候时听完了上次那首曲子。'],
+    bag: ['顺路带些东西', '你准备的折叠袋用上了，顺路买了些晚餐要用的东西。'],
+    wipes: ['沿途坐一会儿', '湿巾放在包里了。沿着街走了一段，在路边坐了一会儿。'],
+    scarf: ['带着围巾出门', '围巾带上了。外面有些风，走到街角再回来。'],
+  };
+  return extras[item]!;
 }
 export interface DailyPlan {
   schedule: DailySettings['schedule'];

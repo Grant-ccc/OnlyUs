@@ -21,6 +21,7 @@ TABLES = (
     'schema_migrations', 'users', 'characters', 'relationships', 'conversations',
     'messages', 'budget_periods', 'generation_runs',
     'daily_settings', 'daily_days', 'daily_events',
+    'journal_states', 'journal_requests',
 )
 DUMP_OPTIONS = (
     '--single-transaction', '--order-by-primary', '--skip-comments', '--skip-dump-date',

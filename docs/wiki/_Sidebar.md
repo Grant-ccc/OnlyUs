@@ -4,6 +4,7 @@
 - [产品与范围](Product.md)
 - [日常陪伴：当前主线](Daily-Companion.md)
 - [日常交互动线校正](Interaction-Flow.md)
+- [真实手账与安卓更新](Journal-Release.md)
 - [v0.1 手机聊天试用版](Trial-Scope.md)
 - [安卓局域网连接](Android-LAN.md)
 - [技术架构](Architecture.md)

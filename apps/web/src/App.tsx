@@ -1,3 +1,4 @@
+import { avatarSource, avatarPairs } from './reference-flow/AvatarPair';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   SendMessageSchema,
@@ -75,33 +76,15 @@ function Icon({ name }: { name: string }) {
   );
 }
 function Avatar({ you = false }: { you?: boolean }) {
-  if (you)
-    return (
-      <span className="avatar you" role="img" aria-label="你的头像占位">
-        <Icon name="heart" />
-      </span>
-    );
+  const cached = localStorage.getItem('bys:avatar-pair');
+  const pair = avatarPairs.find((p) => p.id === cached) ?? avatarPairs[0]!;
   return (
-    <span className="avatar" role="img" aria-label="李泽言的头像">
-      <svg viewBox="0 0 80 80" aria-hidden="true">
-        <circle cx="40" cy="35" r="24" fill="#3d3338" />
-        <circle cx="40" cy="39" r="19" fill="#f2d8c6" />
-        <path d="M15 33 23 14 48 11 65 33 44 24 33 31Z" fill="#3d3338" />
-        <rect x="19" y="59" width="42" height="28" rx="16" fill="#5d4241" />
-        <circle cx="33" cy="40" r="1.5" fill="#60443b" />
-        <circle cx="47" cy="40" r="1.5" fill="#60443b" />
-        <path d="M37 48h6" stroke="#b77c71" strokeWidth="1.2" />
-      </svg>
-      <img
-        className="official-portrait"
-        src={liZeyanCard}
-        alt=""
-        referrerPolicy="no-referrer"
-        decoding="async"
-        onError={(event) => {
-          event.currentTarget.hidden = true;
-        }}
-      />
+    <span
+      className={`avatar ${you ? 'you' : ''}`}
+      role="img"
+      aria-label={you ? '你的头像' : '李泽言的头像'}
+    >
+      <img className="paired-portrait" src={avatarSource(pair.id, you)} alt="" />
     </span>
   );
 }
@@ -195,7 +178,9 @@ export function App() {
   const [replyError, setReplyError] = useState('');
   const [replacement, setReplacement] = useState<ReplacementStatus | null>(null);
   const replyRef = useRef(false);
-  const [page, setPage] = useState<Page>('home'),
+  const [page, setPage] = useState<Page>(() =>
+      location.hash === '#settings' ? 'settings' : 'chat',
+    ),
     [tab, setTab] = useState<Tab>('日常记录');
   const [service, setService] = useState<ServiceHealth | null>(null),
     [conversations, setConversations] = useState<Conversation[]>([]),
@@ -418,6 +403,10 @@ export function App() {
             : '尚未连接电脑'
           : '本地服务连接需要检查';
   const go = (next: Page) => {
+    if (next === 'home') {
+      window.location.assign('/');
+      return;
+    }
     setPage(next);
   };
   async function exportChat() {
