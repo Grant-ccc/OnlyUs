@@ -74,7 +74,7 @@ export function useLiveJournal() {
     void refresh();
     const tick = setInterval(() => {
       if (!document.hidden) void refresh();
-    }, 60000);
+    }, 10000);
     const focus = () => {
       if (!document.hidden) void refresh();
     };
@@ -196,7 +196,7 @@ export function projectJournal(data: JournalSnapshot | null) {
       ...p,
       date: short(p.day),
       owner: 'you' as const,
-      replies: [] as { owner: 'him' | 'you'; text: string }[],
+      replies: p.characterReply ? [{ owner: 'him' as const, text: p.characterReply.text }] : [],
     })),
     ...(data?.published ?? []).map((p) => ({
       ...p,

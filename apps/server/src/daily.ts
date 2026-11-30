@@ -10,9 +10,10 @@ import {
 import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
 import {
   currentDailyState,
+  enrichDailyPlan,
+  departureText,
   makeDailyPlan,
   nextDay,
-  outingText,
   shanghaiDay,
   type DailyPlan,
 } from './daily-plan.js';
@@ -36,6 +37,7 @@ function toEvent(row: RowDataPacket): DailyEvent {
     occurredAt: new Date(row.occurred_at).toISOString(),
     item: row.item,
     reaction: row.reaction,
+    detail: !!row.is_detail,
   };
 }
 export class MysqlDailyCompanion implements DailyCompanion {
@@ -44,7 +46,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
     private relationshipId = LOCAL_RELATIONSHIP,
     private clock: () => Date = () => new Date(),
   ) {}
-  private async transaction<T>(
+  private async transactionOnce<T>(
     action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
   ) {
     const db = await this.pool.getConnection();
@@ -74,8 +76,16 @@ export class MysqlDailyCompanion implements DailyCompanion {
         [this.relationshipId, today],
       );
       let todayPlan: DailyPlan;
-      if (existing[0]) todayPlan = json<DailyPlan>(existing[0].plan);
-      else {
+      if (existing[0]) {
+        todayPlan = json<DailyPlan>(existing[0].plan);
+        if (!todayPlan.detailsVersion) {
+          enrichDailyPlan(todayPlan, now.getTime());
+          await db.execute(
+            'UPDATE daily_days SET plan=?,completed=FALSE WHERE relationship_id=? AND day_key=?',
+            [JSON.stringify(todayPlan), this.relationshipId, today],
+          );
+        }
+      } else {
         todayPlan = makeDailyPlan(today, settings);
         await db.execute('INSERT INTO daily_days (relationship_id,day_key,plan) VALUES (?,?,?)', [
           this.relationshipId,
@@ -92,8 +102,8 @@ export class MysqlDailyCompanion implements DailyCompanion {
         const due = plan.events.filter((event) => Date.parse(event.occurredAt) <= now.getTime());
         for (const event of due) {
           await db.execute(
-            `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item)
-             VALUES (?,?,?,?,?,?,?,?)`,
+            `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,is_detail)
+             VALUES (?,?,?,?,?,?,?,?,?)`,
             [
               event.id,
               this.relationshipId,
@@ -103,6 +113,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
               event.text,
               new Date(event.occurredAt),
               event.item,
+              event.detail ?? false,
             ],
           );
         }
@@ -120,6 +131,19 @@ export class MysqlDailyCompanion implements DailyCompanion {
       throw error;
     } finally {
       db.release();
+    }
+  }
+  private async transaction<T>(
+    action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
+  ): Promise<T> {
+    // MySQL can deadlock when independent relationships insert nearby secondary-index keys.
+    // Only retry fully rolled-back database work; this path never calls a model.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.transactionOnce(action);
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'ER_LOCK_DEADLOCK' || attempt >= 2) throw e;
+      }
     }
   }
   async advance() {
@@ -187,9 +211,11 @@ export class MysqlDailyCompanion implements DailyCompanion {
       // Today's timetable is fixed. Only an outing that has not started may take the new item.
       const outing = plan.events.find((e) => e.kind === 'outing')!;
       if (Date.parse(outing.occurredAt) > now.getTime()) {
-        const [title, text] = outingText(shanghaiDay(now), input.nextItem);
-        Object.assign(outing, { title, text, item: input.nextItem });
+        const text = departureText(input.nextItem);
+        Object.assign(outing, { title: '出门走走', text, item: input.nextItem });
+        plan.events = plan.events.filter((e) => !(e.kind === 'outing' && e.detail));
         plan.item = input.nextItem;
+        enrichDailyPlan(plan, now.getTime(), Math.random, 'outing');
         await db.execute('UPDATE daily_days SET plan=? WHERE relationship_id=? AND day_key=?', [
           JSON.stringify(plan),
           this.relationshipId,

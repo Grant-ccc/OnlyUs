@@ -50,11 +50,13 @@ test('chat receives saved daily facts and reactions but excludes future events',
     days: ['2026-11-29'],
     nextOutingDay: '2026-11-29',
   };
-  daily.events[2]!.reaction = 'heart';
+  const lunch = plan.events.find((e) => e.kind === 'lunch' && !e.detail)!;
+  const outing = plan.events.find((e) => e.kind === 'outing' && !e.detail)!;
+  lunch.reaction = 'heart';
   const prompt = context([{ role: 'user', content: '午饭吃了什么' }], now, daily)[0]!.content;
-  assert.ok(prompt.includes(plan.events[2]!.text));
+  assert.ok(prompt.includes(lunch.text));
   assert.ok(prompt.includes('heart'));
-  assert.ok(!prompt.includes(plan.events[4]!.text));
+  assert.ok(!prompt.includes(outing.text));
   assert.ok(!prompt.includes('本次可引用的角色日程与外出事件：无'));
 });
 test('daily endpoints reject invalid dates, items and reactions before touching the service', async () => {
@@ -148,4 +150,30 @@ test('daily endpoints reject invalid dates, items and reactions before touching 
   } finally {
     await app.close();
   }
+});
+
+test('fine daily route is ordered, bounded by the next slot and varies without rewriting a saved plan', () => {
+  const plans = Array.from({ length: 12 }, () => makeDailyPlan('2026-11-30', settings));
+  assert(plans.every((p) => p.events.filter((e) => !e.detail).length === 8));
+  assert(plans.every((p) => p.events.filter((e) => e.detail).length >= 12));
+  for (const p of plans) {
+    assert.deepEqual(
+      p.events.map((e) => e.occurredAt),
+      [...p.events.map((e) => e.occurredAt)].sort(),
+    );
+    const trip = p.events.filter((e) => e.kind === 'outing' && e.detail);
+    assert.match(trip[0]!.title, /走进/);
+    assert.match(trip.at(-2)!.title, /离开/);
+    assert.equal(trip.at(-1)!.title, '回到家');
+    assert(
+      trip.every(
+        (e) =>
+          e.occurredAt > atTime('2026-11-30', settings.schedule.outing) &&
+          e.occurredAt < atTime('2026-11-30', settings.schedule.dinner),
+      ),
+    );
+    assert.equal(trip[0]!.title.slice(2), trip.at(-2)!.title.slice(2));
+    assert.deepEqual(JSON.parse(JSON.stringify(p)), p);
+  }
+  assert(new Set(plans.map((p) => p.events.find((e) => e.detail)!.occurredAt)).size > 1);
 });

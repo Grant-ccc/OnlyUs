@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID, createHash, randomInt } from 'node:crypto';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import {
   JournalStateSchema,
@@ -40,11 +40,27 @@ export class MysqlJournal {
       "SELECT id,text,occurred_at,DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE relationship_id=? AND occurred_at<=? ORDER BY occurred_at DESC,id DESC LIMIT 200",
       [this.relationship, this.clock()],
     );
+    const state = JournalStateSchema.parse(
+      typeof row.state === 'string' ? JSON.parse(row.state) : row.state,
+    );
+    const [jobs] = await this.pool.execute<RowDataPacket[]>(
+      'SELECT post_id,state,reply_text,finished_at FROM journal_reply_jobs WHERE relationship_id=?',
+      [this.relationship],
+    );
+    for (const post of state.posts) {
+      const job = jobs.find((j) => j.post_id === post.id);
+      if (job) {
+        post.replyStatus = job.state;
+        if (job.state === 'succeeded' && job.reply_text)
+          post.characterReply = {
+            text: job.reply_text,
+            createdAt: new Date(job.finished_at).toISOString(),
+          };
+      }
+    }
     return {
       version: row.version,
-      state: JournalStateSchema.parse(
-        typeof row.state === 'string' ? JSON.parse(row.state) : row.state,
-      ),
+      state,
       daily,
       published: events.map((e) => ({
         id: e.id,
@@ -89,21 +105,27 @@ export class MysqlJournal {
           case 'avatar':
             state.avatar = a.theme;
             break;
-          case 'post':
+          case 'post': {
             if (state.posts.length >= 5000) conflict('记录较多，请先导出整理后再新增。');
             if (
               a.mood !== undefined &&
               state.posts.some((p) => p.day === day && p.mood !== undefined)
             )
               conflict('今天已经记录过心情。');
+            const postId = randomUUID();
             state.posts.unshift({
-              id: randomUUID(),
+              id: postId,
               text: a.text,
               ...(a.mood === undefined ? {} : { mood: a.mood }),
               createdAt,
               day,
             });
+            await db.execute(
+              'INSERT INTO journal_reply_jobs (post_id,relationship_id,due_at) VALUES (?,?,?)',
+              [postId, this.relationship, new Date(now.getTime() + randomInt(30, 91) * 1000)],
+            );
             break;
+          }
           case 'reply': {
             const [events] = await db.execute<RowDataPacket[]>(
               'SELECT id FROM daily_events WHERE id=? AND relationship_id=? AND occurred_at<=?',

@@ -112,6 +112,7 @@ test(
       await app.close();
     } finally {
       for (const table of [
+        'journal_reply_jobs',
         'journal_requests',
         'journal_states',
         'daily_events',

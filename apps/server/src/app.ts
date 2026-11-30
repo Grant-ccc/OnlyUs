@@ -1,3 +1,4 @@
+import type { MysqlJournalReplies } from './journal-replies.js';
 import type { MysqlJournal } from './journal.js';
 import Fastify from 'fastify';
 import {
@@ -27,6 +28,7 @@ export function buildApp(
     ai?: ChatAi;
     daily?: DailyCompanion;
     journal?: MysqlJournal;
+    journalReplies?: MysqlJournalReplies;
     dailyTimer?: boolean;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
   } = {},
@@ -49,6 +51,7 @@ export function buildApp(
         try {
           await store.bootstrap();
           await options.daily!.advance();
+          await options.journalReplies?.advance();
         } catch {
           app.log.warn(
             { code: 'DAILY_DEFERRED' },
@@ -61,7 +64,7 @@ export function buildApp(
     };
     app.addHook('onReady', async () => {
       progress();
-      dailyTimer = setInterval(progress, 60000);
+      dailyTimer = setInterval(progress, options.journalReplies ? 10000 : 60000);
       dailyTimer.unref();
     });
     app.addHook('onClose', async () => {

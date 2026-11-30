@@ -30,7 +30,7 @@ test(
       );
       const daily = new MysqlDailyCompanion(store.pool, relationship, () => instant);
       const concurrent = await Promise.all(Array.from({ length: 4 }, () => daily.read()));
-      assert.equal(concurrent[0]!.events.length, 4);
+      assert.equal(concurrent[0]!.events.filter((e) => !e.detail).length, 4);
       assert.equal(new Set(concurrent.map((r) => r.events[0]!.id)).size, 1);
       assert.equal(concurrent[0]!.current.kind, 'afternoon');
       const before = concurrent[0]!;
@@ -38,15 +38,21 @@ test(
       await assert.rejects(() => daily.configure({ ...before.settings, nextItem: 'camera' }), {
         code: 'REQUEST_CONFLICT',
       });
-      assert.equal(selected.events.length, 4);
+      assert(selected.events.some((e) => e.detail));
+      assert.equal(selected.events.filter((e) => !e.detail).length, 4);
       instant = new Date('2026-11-29T17:30:00+08:00');
       await Promise.all([daily.advance(), daily.advance(), daily.read()]);
       const out = await daily.read();
       const outing = out.events.find((e) => e.kind === 'outing')!;
-      assert.equal(out.events.length, 5);
+      assert.equal(out.events.filter((e) => !e.detail).length, 5);
       assert.equal(outing.item, 'book');
       assert.match(outing.text, /书/);
       assert.equal(out.nextOutingDay, '2026-11-30');
+      const routeBefore = out.events.map((e) => e.id);
+      assert.deepEqual(
+        (await daily.read()).events.map((e) => e.id),
+        routeBefore,
+      );
       const changed = await daily.configure({
         ...out.settings,
         nextItem: 'camera',
@@ -82,7 +88,7 @@ test(
       assert.equal(tomorrow.settings.schedule.work, '09:30');
       assert.equal(tomorrow.settings.nextItem, 'camera');
       const yesterday = await daily.read('2026-11-29');
-      assert.equal(yesterday.events.length, 8);
+      assert.equal(yesterday.events.filter((e) => !e.detail).length, 8);
       assert.equal(yesterday.events.find((e) => e.kind === 'outing')!.item, 'book');
       assert.equal(
         yesterday.events.find((e) => e.kind === 'work')!.occurredAt,
@@ -93,7 +99,7 @@ test(
       const afterDowntime = await daily.read();
       assert.deepEqual(afterDowntime.days, ['2026-12-03', '2026-11-30', '2026-11-29']);
       assert.equal(afterDowntime.events.find((e) => e.kind === 'outing')!.item, 'camera');
-      assert.equal((await daily.read('2026-11-30')).events.length, 8);
+      assert.equal((await daily.read('2026-11-30')).events.filter((e) => !e.detail).length, 8);
     } finally {
       for (const table of ['daily_events', 'daily_days', 'daily_settings'])
         await store.pool.execute(`DELETE FROM ${table} WHERE relationship_id IN (?,?)`, [

@@ -40,6 +40,7 @@ type Moment = {
   mood?: number;
   replies: { owner: 'him' | 'you'; text: string }[];
   unread?: boolean;
+  replyStatus?: 'queued' | 'running' | 'succeeded' | 'failed' | 'uncertain';
 };
 function canReply(moment?: Moment) {
   return moment?.owner === 'him' && !moment.replies.some((reply) => reply.owner === 'you');
@@ -415,14 +416,29 @@ export function JournalApp() {
   const [habitIcon, setHabitIcon] = useState<(typeof habitIcons)[number][0]>('water');
   const [memoPage, setMemoPage] = useState(0);
   const [pageSize, setPageSize] = useState(2);
+  useEffect(() => {
+    if (page === 'home' && tab === '备忘录') setMemoPage(0);
+  }, [page, tab]);
   const memoArea = useRef<HTMLDivElement>(null);
-  const sortedMemos = [...memos].sort(
+  // Freeze placement for this visit, while rendering the latest saved status and reflection.
+  const memoVisit = useRef<{ active: boolean; ids: string[] }>({ active: false, ids: [] });
+  const isMemoVisit = page === 'home' && tab === '备忘录';
+  if (!isMemoVisit) memoVisit.current.active = false;
+  const byTime = [...memos].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
       (a.done
         ? (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt)
         : b.createdAt.localeCompare(a.createdAt)),
   );
+  if (isMemoVisit && live.data && !memoVisit.current.active)
+    memoVisit.current = { active: true, ids: byTime.map((m) => m.id) };
+  const newMemos = byTime.filter((m) => !memoVisit.current.ids.includes(m.id));
+  if (isMemoVisit && newMemos.length) memoVisit.current.ids.unshift(...newMemos.map((m) => m.id));
+  const sortedMemos = memoVisit.current.ids.flatMap((id) => {
+    const m = memos.find((m) => m.id === id);
+    return m ? [m] : [];
+  });
   const pageCount = Math.max(1, Math.ceil(memos.length / pageSize));
   const currentMemoPage = Math.min(memoPage, pageCount - 1);
   useEffect(() => {
@@ -821,7 +837,12 @@ export function JournalApp() {
                       <header className="rf-page-heading">
                         <span className="rf-paper-tag">DAILY NOTES</span>
                         <time>{dateLabel.replace('.', ' / ')}</time>
-                        <h3>日常小习惯</h3>
+                        <h3 className="rf-title-action">
+                          日常小习惯
+                          <button aria-label="编辑习惯" onClick={() => setOverlay('manage')}>
+                            <Icon kind="edit" />
+                          </button>
+                        </h3>
                         <p>今天的打卡，盖在这一页。</p>
                       </header>
                       <div className="rf-habit-summary">
@@ -874,13 +895,6 @@ export function JournalApp() {
                             <strong>添加习惯</strong>
                           </button>
                         </div>
-                        <button
-                          className="rf-manage"
-                          aria-label="管理习惯"
-                          onClick={() => setOverlay('manage')}
-                        >
-                          ☷
-                        </button>
                       </div>
                       <footer className="rf-notebook-foot">
                         <div className="rf-page-seal">
@@ -946,6 +960,9 @@ export function JournalApp() {
                                 </button>
                               </div>
                               <strong>{m.text}</strong>
+                              {m.done && m.reflection && (
+                                <p className="rf-note-reflection">{m.reflection}</p>
+                              )}
                               <div className="rf-note-bottom">
                                 <span>
                                   {m.done
@@ -974,19 +991,21 @@ export function JournalApp() {
                       </div>
                       <nav className="rf-pagination" aria-label="备忘录翻页">
                         <button
+                          aria-label="上一页"
                           disabled={currentMemoPage === 0}
                           onClick={() => setMemoPage(currentMemoPage - 1)}
                         >
-                          上一页
+                          <span aria-hidden="true">←</span>
                         </button>
                         <span>
                           {currentMemoPage + 1} / {pageCount}
                         </span>
                         <button
+                          aria-label="下一页"
                           disabled={currentMemoPage + 1 >= pageCount}
                           onClick={() => setMemoPage(currentMemoPage + 1)}
                         >
-                          下一页
+                          <span aria-hidden="true">→</span>
                         </button>
                       </nav>
                       <footer className="rf-notebook-foot">
@@ -1006,106 +1025,95 @@ export function JournalApp() {
             ) : null}
             {page === 'activity' ? (
               <>
-                <div className="rf-activity-scroll">
+                <div className="rf-activity-fixed">
                   <Panel
                     title="李泽言"
                     right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
                   >
-                    <p className="rf-activity-explanation">
-                      一天有 8 个作息节点，这里随时间记录已发生的动态。下一项：
-                      {live.data?.daily.current.nextAt
-                        ? new Date(live.data.daily.current.nextAt).toLocaleTimeString('zh-CN', {
-                            timeZone: 'Asia/Shanghai',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '待安排'}{' '}
-                      · 未到时间的安排可在首页“查看作息”中查看。
-                    </p>
-                    <ol className="rf-activity-list">
-                      {activity.map((a) => (
-                        <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
-                          <time>
-                            {a.day.slice(5).replace('-', '.')} {a.time}
-                          </time>
-                          <div>
-                            <span className="rf-event-glyph">
-                              <Icon
-                                kind={
-                                  a.icon === '⌖'
-                                    ? 'pin'
-                                    : a.icon === '↯'
-                                      ? 'charge'
-                                      : a.icon === '✓'
-                                        ? 'check'
-                                        : 'device'
-                                }
-                              />
-                            </span>
-                            <p>{a.text}</p>
-                            {a.owner === 'you' ? (
-                              <small>已打卡</small>
-                            ) : (
-                              <button
-                                className={`rf-respond ${a.reaction ? 'responded' : ''}`}
-                                disabled={live.busy || a.owner === 'you'}
-                                aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
-                                title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
-                                onClick={(event) => {
-                                  const row = event.currentTarget
-                                    .closest('li')!
-                                    .getBoundingClientRect();
-                                  const viewport = mainScroll.current!.getBoundingClientRect();
-                                  setPickerAbove(row.top - viewport.top > 95);
-                                  setReactingTo(reactingTo === a.id ? null : a.id);
-                                }}
-                              >
-                                {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
-                              </button>
-                            )}
-                          </div>
-                          {reactingTo === a.id && (
-                            <div
-                              className={`rf-reaction-picker ${pickerAbove ? 'above' : 'below'}`}
-                              role="group"
-                              aria-label={`给${a.text}选择回应`}
-                            >
-                              {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
+                    <div className="rf-activity-scroll">
+                      <ol className="rf-activity-list">
+                        {activity.map((a) => (
+                          <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
+                            <time>
+                              {a.day.slice(5).replace('-', '.')} {a.time}
+                            </time>
+                            <div>
+                              <span className="rf-event-glyph">
+                                <Icon
+                                  kind={
+                                    a.icon === '⌖'
+                                      ? 'pin'
+                                      : a.icon === '↯'
+                                        ? 'charge'
+                                        : a.icon === '✓'
+                                          ? 'check'
+                                          : 'device'
+                                  }
+                                />
+                              </span>
+                              <p>{a.text}</p>
+                              {a.owner === 'you' ? (
+                                <small>已打卡</small>
+                              ) : (
                                 <button
-                                  aria-label={r}
-                                  key={r}
-                                  onClick={() => {
-                                    void live.react(a.id, reactionIds[r] ?? null).then((ok) => {
-                                      if (ok) setReactingTo(null);
-                                    });
+                                  className={`rf-respond ${a.reaction ? 'responded' : ''}`}
+                                  disabled={live.busy || a.owner === 'you'}
+                                  aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
+                                  title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
+                                  onClick={(event) => {
+                                    const row = event.currentTarget
+                                      .closest('li')!
+                                      .getBoundingClientRect();
+                                    const viewport = mainScroll.current!.getBoundingClientRect();
+                                    setPickerAbove(row.top - viewport.top > 95);
+                                    setReactingTo(reactingTo === a.id ? null : a.id);
                                   }}
                                 >
-                                  <ReactionSticker name={r} />
-                                  <small>{r}</small>
-                                </button>
-                              ))}
-                              {a.reaction && (
-                                <button
-                                  aria-label="收回回应"
-                                  onClick={() => {
-                                    void live.react(a.id, null).then((ok) => {
-                                      if (ok) setReactingTo(null);
-                                    });
-                                  }}
-                                >
-                                  ↶
+                                  {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
                                 </button>
                               )}
                             </div>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
+                            {reactingTo === a.id && (
+                              <div
+                                className={`rf-reaction-picker ${pickerAbove ? 'above' : 'below'}`}
+                                role="group"
+                                aria-label={`给${a.text}选择回应`}
+                              >
+                                {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
+                                  <button
+                                    aria-label={r}
+                                    key={r}
+                                    onClick={() => {
+                                      void live.react(a.id, reactionIds[r] ?? null).then((ok) => {
+                                        if (ok) setReactingTo(null);
+                                      });
+                                    }}
+                                  >
+                                    <ReactionSticker name={r} />
+                                    <small>{r}</small>
+                                  </button>
+                                ))}
+                                {a.reaction && (
+                                  <button
+                                    aria-label="收回回应"
+                                    onClick={() => {
+                                      void live.react(a.id, null).then((ok) => {
+                                        if (ok) setReactingTo(null);
+                                      });
+                                    }}
+                                  >
+                                    ↶
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
                   </Panel>
                 </div>
-                <div className="rf-trip-dock">
-                  <Panel title="出行准备">{tripCards()}</Panel>
-                </div>
+                <div className="rf-trip-dock">{tripCards()}</div>
               </>
             ) : null}
             {page === 'moments' ? (
@@ -1126,11 +1134,21 @@ export function JournalApp() {
                             <p>{m.text}</p>
                           </div>
                           {m.replies.map((reply, i) => (
-                            <div className="rf-thread-reply" key={i}>
+                            <div
+                              className={`rf-thread-reply ${reply.owner === 'him' ? 'rf-character-reply' : ''}`}
+                              key={i}
+                            >
                               <p>{reply.text}</p>
                               <Avatar you={reply.owner === 'you'} />
                             </div>
                           ))}
+                          {m.owner === 'you' && m.replyStatus && m.replyStatus !== 'succeeded' && (
+                            <p className="rf-ai-reply-state">
+                              {m.replyStatus === 'queued' || m.replyStatus === 'running'
+                                ? '等他留句话…'
+                                : '这条回复暂时没能送达'}
+                            </p>
+                          )}
                           {canReply(m) && (
                             <button
                               className="rf-comment-button"

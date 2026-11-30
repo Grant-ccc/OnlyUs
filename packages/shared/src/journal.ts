@@ -55,6 +55,10 @@ export const JournalStateSchema = z.object({
       id: z.uuid(),
       text,
       mood: z.number().int().min(0).max(11).optional(),
+      characterReply: z
+        .object({ text: z.string().min(1).max(8000), createdAt: z.iso.datetime() })
+        .optional(),
+      replyStatus: z.enum(['queued', 'running', 'succeeded', 'failed', 'uncertain']).optional(),
       createdAt: z.iso.datetime(),
       day: z.iso.date(),
     }),

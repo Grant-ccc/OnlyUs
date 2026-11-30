@@ -89,6 +89,7 @@ export const DailyEventSchema = z.object({
   occurredAt: z.iso.datetime(),
   item: DailyItemSchema.nullable(),
   reaction: DailyReactionSchema,
+  detail: z.boolean().optional(),
 });
 export type DailyEvent = z.infer<typeof DailyEventSchema>;
 export const DailySnapshotSchema = z.object({

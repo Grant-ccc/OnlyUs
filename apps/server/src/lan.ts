@@ -1,3 +1,4 @@
+import { MysqlJournalReplies } from './journal-replies.js';
 import { MysqlJournal } from './journal.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -30,6 +31,7 @@ try {
     logger: true,
     daily,
     journal: new MysqlJournal(store.pool, daily),
+    journalReplies: new MysqlJournalReplies(store.pool, daily, model, new DeepSeekProvider(model)),
     ai: new MysqlChatAi(store.pool, model, new DeepSeekProvider(model), undefined, () =>
       daily.read(),
     ),

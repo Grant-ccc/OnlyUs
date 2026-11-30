@@ -1,3 +1,4 @@
+import { MysqlJournalReplies } from './journal-replies.js';
 import { MysqlJournal } from './journal.js';
 import { buildApp } from './app.js';
 import { getConfig } from './config.js';
@@ -12,6 +13,12 @@ const daily = new MysqlDailyCompanion(store.pool);
 const app = buildApp(store, {
   daily,
   journal: new MysqlJournal(store.pool, daily),
+  journalReplies: new MysqlJournalReplies(
+    store.pool,
+    daily,
+    modelConfig,
+    new DeepSeekProvider(modelConfig),
+  ),
   ai: new MysqlChatAi(store.pool, modelConfig, new DeepSeekProvider(modelConfig), undefined, () =>
     daily.read(),
   ),
