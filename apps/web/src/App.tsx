@@ -749,8 +749,8 @@ export function App() {
               {statusText}
               <br />
               {isAndroid()
-                ? '同一 Wi-Fi 连接电脑，电脑需要保持服务运行。'
-                : '电脑开发预览；手机版使用独立的 HTTPS 局域网接口。'}
+                ? '可用 Tailscale 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
+                : '电脑开发预览；手机版使用独立的 HTTPS 私人连接。'}
             </p>
             {loadError && <p className="connection-error">{loadError}</p>}
             <button

@@ -8,19 +8,24 @@ import { getConfig, projectRoot } from './config.js';
 import { MysqlChatStore } from './store.js';
 import { aiConfig, DeepSeekProvider } from './ai-provider.js';
 import { MysqlChatAi } from './ai-chat.js';
-import { privateIpv4, validDeviceToken } from './lan-policy.js';
+import { deviceIpv4, tailscaleIpv4, validDeviceToken } from './lan-policy.js';
 import { MysqlDailyCompanion } from './daily.js';
 const settings = z.object({
-  host: z.string().refine(privateIpv4),
+  host: z.string().refine(deviceIpv4),
   port: z.number().int().min(1024).max(65535),
   token: z.string().refine(validDeviceToken),
 });
+const profile = process.argv.includes('--tailscale') ? 'tailscale' : 'lan';
 try {
   const local = settings.parse(
-    JSON.parse(await readFile(resolve(projectRoot, '.local/lan/server.json'), 'utf8')),
+    JSON.parse(await readFile(resolve(projectRoot, `.local/${profile}/server.json`), 'utf8')),
   );
+  if (profile === 'tailscale' && !tailscaleIpv4(local.host))
+    throw new Error('Tailscale address required');
   const [cert, key] = await Promise.all(
-    ['cert.pem', 'key.pem'].map((name) => readFile(resolve(projectRoot, '.local/lan', name))),
+    ['cert.pem', 'key.pem'].map((name) =>
+      readFile(resolve(projectRoot, `.local/${profile}`, name)),
+    ),
   );
   const store = new MysqlChatStore();
   const model = aiConfig();
@@ -43,11 +48,11 @@ try {
     });
   await app.listen({ host: local.host, port: local.port });
   console.log(
-    `Phone HTTPS API ready at https://${local.host}:${local.port}; pairing configuration stays in .local/lan/手机连接配置.txt`,
+    `Phone HTTPS API ready at https://${local.host}:${local.port}; pairing configuration stays in .local/${profile}/手机连接配置.txt`,
   );
 } catch {
   console.error(
-    'Phone API could not start. Run npm run setup:lan and check the chosen LAN address, port, certificate and MySQL. No secret values were printed.',
+    'Phone API could not start. Run the matching setup:lan or setup:tailscale and check the chosen LAN address, port, certificate and MySQL. No secret values were printed.',
   );
   process.exitCode = 1;
 }

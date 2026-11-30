@@ -15,7 +15,7 @@ import { StoreError, type ChatStore } from './store.js';
 import { z } from 'zod';
 import { AiError } from './ai-provider.js';
 import type { ChatAi } from './ai-chat.js';
-import { authorized, privateIpv4, validDeviceToken } from './lan-policy.js';
+import { authorized, deviceIpv4, validDeviceToken } from './lan-policy.js';
 import type { DailyCompanion } from './daily.js';
 import { shanghaiDay } from './daily-plan.js';
 
@@ -33,8 +33,10 @@ export function buildApp(
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
   } = {},
 ) {
-  if (options.lan && (!privateIpv4(options.lan.host) || !validDeviceToken(options.lan.token)))
-    throw new Error('LAN requires a private IPv4 host and a generated device token');
+  if (options.lan && (!deviceIpv4(options.lan.host) || !validDeviceToken(options.lan.token)))
+    throw new Error(
+      'Phone API requires a private or Tailscale IPv4 host and a generated device token',
+    );
   const app = Fastify({
     logger: options.logger ? { redact: ['req.headers.authorization'] } : false,
     bodyLimit: 16 * 1024,

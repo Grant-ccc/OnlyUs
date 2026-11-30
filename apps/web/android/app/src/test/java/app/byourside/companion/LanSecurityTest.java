@@ -9,6 +9,13 @@ public class LanSecurityTest {
             try { LanSecurity.server(value); fail("Must reject " + value); } catch (IllegalArgumentException expected) {}
         }
     }
+    @Test public void supportsOnlyTheTailscaleIpv4Pool() throws Exception {
+        assertEquals("https://100.64.0.1:17403", LanSecurity.server("https://100.64.0.1:17403"));
+        assertEquals("https://100.127.255.255:17403", LanSecurity.server("https://100.127.255.255:17403/"));
+        for (String value : new String[]{"https://100.63.255.255:17403", "https://100.128.0.0:17403", "https://100.064.0.1:17403", "https://100.64.0.999:17403", "http://100.64.0.1:17403", "https://100.64.0.1:17403/path", "https://100.64.0.1:17403@8.8.8.8:17403"}) {
+            try { LanSecurity.server(value); fail("Must reject " + value); } catch (IllegalArgumentException expected) {}
+        }
+    }
     @Test public void pinsExactlyThePairedCertificateDigest() throws Exception {
         String sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assertTrue(LanSecurity.matches("abc".getBytes(StandardCharsets.UTF_8), sha));

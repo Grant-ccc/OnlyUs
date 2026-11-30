@@ -6,13 +6,14 @@ import { checkServerIdentity } from 'node:tls';
 import { X509Certificate, randomUUID } from 'node:crypto';
 import { MysqlChatStore } from '../apps/server/src/store.ts';
 const args = process.argv.slice(2);
-if (args.some((arg) => arg !== '--health'))
-  throw new Error('Usage: npm run test:lan -- [--health]');
+if (args.some((arg) => !['--health', '--tailscale'].includes(arg)))
+  throw new Error('Usage: npm run test:lan -- [--health] [--tailscale]');
+const profile = args.includes('--tailscale') ? 'tailscale' : 'lan';
 const healthOnly = args.includes('--health');
 const local = JSON.parse(
-  await readFile(new URL('../.local/lan/server.json', import.meta.url), 'utf8'),
+  await readFile(new URL(`../.local/${profile}/server.json`, import.meta.url), 'utf8'),
 );
-const cert = await readFile(new URL('../.local/lan/cert.pem', import.meta.url));
+const cert = await readFile(new URL(`../.local/${profile}/cert.pem`, import.meta.url));
 const fingerprint = new X509Certificate(cert).fingerprint256;
 function request(path, data, token = local.token, expectedPin = fingerprint, origin) {
   return new Promise((resolve, reject) => {

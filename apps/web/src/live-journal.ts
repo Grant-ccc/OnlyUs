@@ -63,7 +63,7 @@ export function useLiveJournal() {
         setError(
           e instanceof Error && /[\u3400-\u9fff]/.test(e.message)
             ? e.message
-            : '暂时无法连接电脑，请在设置里检查连接。',
+            : '暂时无法连接电脑，请检查两端组网和电脑服务，或在设置里核对连接。',
         );
     } finally {
       if (mounted.current) setLoading(false);

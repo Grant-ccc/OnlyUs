@@ -88,8 +88,8 @@ public class LanApiPlugin extends Plugin {
                 }
                 JSObject result = new JSObject(); result.put("status", status); result.put("data", new JSONObject(content)); call.resolve(result);
             } catch (SSLException error) { call.reject("电脑证书验证失败，请核对时间，或重新粘贴电脑当前生成的配置。", "TLS_VERIFICATION_FAILED"); }
-            catch (SocketTimeoutException error) { call.reject("连接超时，请检查同一 Wi-Fi、电脑服务和防火墙。若刚发送过消息，请先检查记录。", "CONNECTION_TIMEOUT"); }
-            catch (Exception error) { call.reject("无法连接电脑，请检查 Wi-Fi、电脑服务、地址和防火墙。", "CONNECTION_FAILED"); }
+            catch (SocketTimeoutException error) { call.reject("连接超时，请检查两端 Tailscale（或同一 Wi-Fi）与电脑服务。若刚发送过消息，请先检查记录。", "CONNECTION_TIMEOUT"); }
+            catch (Exception error) { call.reject("无法连接电脑，请检查两端 Tailscale（或同一 Wi-Fi）、电脑服务与连接配置。", "CONNECTION_FAILED"); }
             finally { if (connection != null) connection.disconnect(); }
         });
     }

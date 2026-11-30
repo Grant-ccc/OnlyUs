@@ -100,7 +100,7 @@ test('LAN API requires device credentials before reads/writes and still rejects 
     app = buildApp(new TestStore(), {
       port: 17402,
       lan: {
-        host: '192.168.1.2',
+        host: '100.64.0.2',
         token,
         cert: await readFile(certFile),
         key: await readFile(keyFile),
@@ -108,14 +108,14 @@ test('LAN API requires device credentials before reads/writes and still rejects 
     });
     for (const url of ['/health', '/api/bootstrap', '/api/ai', '/api/conversations']) {
       assert.equal(
-        (await app.inject({ url, headers: { host: '192.168.1.2:17402' } })).statusCode,
+        (await app.inject({ url, headers: { host: '100.64.0.2:17402' } })).statusCode,
         401,
       );
       assert.equal(
         (
           await app.inject({
             url,
-            headers: { host: '192.168.1.2:17402', authorization: 'Bearer wrong' },
+            headers: { host: '100.64.0.2:17402', authorization: 'Bearer wrong' },
           })
         ).statusCode,
         401,
@@ -127,12 +127,12 @@ test('LAN API requires device credentials before reads/writes and still rejects 
           method: 'POST',
           url: '/api/conversations',
           payload: { title: 'test' },
-          headers: { host: '192.168.1.2:17402' },
+          headers: { host: '100.64.0.2:17402' },
         })
       ).statusCode,
       401,
     );
-    const headers = { host: '192.168.1.2:17402', authorization: `Bearer ${token}` };
+    const headers = { host: '100.64.0.2:17402', authorization: `Bearer ${token}` };
     assert.equal((await app.inject({ url: '/health', headers })).statusCode, 200);
     assert.equal(
       (await app.inject({ url: '/api/bootstrap', headers })).json().capabilities.authentication,
