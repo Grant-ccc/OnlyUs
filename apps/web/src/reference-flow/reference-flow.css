@@ -467,14 +467,14 @@ a:focus-visible {
 .rf-trips {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 10px;
 }
 .rf-trip {
-  padding: 7px 8px;
+  padding: 12px;
   border: 1px solid #d3a78c;
-  border-top: 4px solid #775343;
-  border-radius: 6px;
+  border-radius: 20px;
   background: #fff6e6;
+  box-shadow: 0 3px 8px #9868480b;
   text-align: left;
   color: inherit;
 }
@@ -589,6 +589,9 @@ a:focus-visible {
 }
 .rf-packed-item.empty {
   border: 1px dashed #ba8370;
+  border-radius: 14px;
+  min-width: 54px;
+  padding: 6px;
   background: transparent;
 }
 .rf-reaction-picker button {

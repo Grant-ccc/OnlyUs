@@ -710,13 +710,13 @@ export function ReferenceFlow() {
                     </div>
                     <section className="rf-couple">
                       <div>
-                        <Avatar />
-                        <span>李泽言</span>
+                        <Avatar you />
+                        <span>你</span>
                       </div>
                       <span className="rf-between">♡</span>
                       <div>
-                        <Avatar you />
-                        <span>你</span>
+                        <Avatar />
+                        <span>李泽言</span>
                       </div>
                       <button
                         className="rf-daily-button"
@@ -1203,7 +1203,7 @@ export function ReferenceFlow() {
                           }}
                         >
                           <span>
-                            {[false, true].map((you) => (
+                            {[true, false].map((you) => (
                               <img key={String(you)} src={avatarSource(pair.id, you)} alt="" />
                             ))}
                           </span>
