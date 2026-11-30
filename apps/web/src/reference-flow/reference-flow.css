@@ -262,11 +262,10 @@ a:focus-visible {
 }
 .rf-avatar img {
   position: absolute;
-  width: 365.3%;
-  height: auto;
-  max-width: none;
-  top: -70.3%;
-  left: -10%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .rf-avatar img[hidden] {
   display: none;
@@ -1708,4 +1707,58 @@ a:focus-visible {
   .rf-memo-note > strong {
     font-size: 22px;
   }
+}
+
+.rf-pair-switch {
+  display: block;
+  margin: -14px 4px 16px auto;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px dashed #cda98b;
+  color: #a07f69;
+  background: transparent;
+  font:
+    10px 'Microsoft YaHei',
+    sans-serif;
+}
+.rf-pair-note {
+  font:
+    17px 'KaiTi',
+    serif;
+  color: #91574a;
+  margin: 0 0 20px;
+}
+.rf-pair-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 10px;
+}
+.rf-pair-options button {
+  padding: 10px 7px;
+  border: 1px solid #e0c3a6;
+  border-radius: 9px;
+  background: #fff6e7;
+  color: #91574a;
+}
+.rf-pair-options button[aria-pressed='true'] {
+  border-color: #a86a56;
+  box-shadow: 0 0 0 1px #a86a56;
+}
+.rf-pair-options button > span {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.rf-pair-options img {
+  width: calc(50% - 4px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 2px solid #fff9eb;
+  border-radius: 6px;
+}
+.rf-pair-options strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 400;
 }

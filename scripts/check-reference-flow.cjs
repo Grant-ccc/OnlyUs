@@ -61,6 +61,46 @@ async function main() {
     assert.equal(await page.locator('.rf-couple').count(), 1);
     await shot('home');
 
+    // Theme selection owns both faces across every preview surface.
+    const pairs = [
+      ['forest', '动物园日常'],
+      ['break', '休息时光'],
+      ['winter', '冬日同行'],
+      ['summer', '夏日游玩'],
+      ['ears', '兔耳与猫耳'],
+    ];
+    for (const [id, label] of pairs) {
+      await click('换一对头像');
+      assert.equal(await page.locator('.rf-pair-options > button').count(), 5);
+      if (id === 'forest')
+        await page
+          .getByRole('dialog')
+          .screenshot({ path: `${output}/reference-avatar-picker.png` });
+      await click(`使用${label}头像`);
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('.rf-avatar img')].every(
+          (i) => i.complete && i.naturalWidth > 0,
+        ),
+      );
+      for (const avatar of await page.locator('[data-avatar-pair]').all()) {
+        assert.equal(await avatar.getAttribute('data-avatar-pair'), id);
+        const owner = await avatar.getAttribute('data-avatar-owner');
+        assert((await avatar.locator('img').getAttribute('src')).endsWith(`${id}-${owner}.webp`));
+      }
+      await click('打开此时此刻');
+      assert.deepEqual(
+        await page
+          .locator('[data-avatar-pair]')
+          .evaluateAll((els) => [...new Set(els.map((e) => e.dataset.avatarPair))]),
+        [id],
+        'all thread avatars use the selected pair',
+      );
+      await back();
+    }
+    await click('换一对头像');
+    await click('使用动物园日常头像');
+    await shot('paired-home');
+
     // Both item entry points use staged selection. Cancel must not commit.
     await click('选择下次外出物品');
     assert.equal(
@@ -135,7 +175,7 @@ async function main() {
       .getByRole('button', { name: '发送', exact: true })
       .click();
     assert.match(await page.locator('.rf-moment').first().innerText(), /预览回复/);
-    assert.equal(await page.locator('.rf-moment').first().getByLabel('你的头像占位').count(), 1);
+    assert.equal(await page.locator('.rf-moment').first().getByLabel('你的头像').count(), 1);
     assert.equal(
       await page.locator('.rf-moment').nth(1).locator('.rf-comment-button').count(),
       0,
