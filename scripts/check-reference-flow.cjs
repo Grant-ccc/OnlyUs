@@ -35,6 +35,20 @@ async function main() {
       0,
       'no redundant home button',
     );
+    const footer = page.locator('.rf-home-tabs');
+    const footerY = (await footer.boundingBox()).y;
+    await page.locator('.rf-main').evaluate((e) => {
+      e.scrollTop = e.scrollHeight;
+    });
+    assert.equal(
+      (await footer.boundingBox()).y,
+      footerY,
+      'bottom navigation stays in place when content scrolls',
+    );
+    await page.locator('.rf-main').evaluate((e) => {
+      e.scrollTop = 0;
+    });
+    assert.equal(await page.locator('.rf-couple').count(), 1);
     await shot('home');
 
     // Both item entry points use staged selection. Cancel must not commit.
@@ -42,6 +56,11 @@ async function main() {
     assert.equal(
       await page.getByRole('button', { name: '确认携带', exact: true }).isDisabled(),
       true,
+    );
+    assert.equal(
+      await page.locator('.rf-item-grid [data-sticker]').count(),
+      8,
+      'all packing items are illustrated',
     );
     await click('相机');
     assert.match(await page.locator('.rf-item-description').innerText(), /沿途/);
@@ -76,6 +95,11 @@ async function main() {
       await row.getByRole('button').click();
       assert.equal(await page.locator('.rf-reaction-picker').count(), 1);
       const picker = page.locator('.rf-reaction-picker');
+      assert.equal(
+        await picker.locator('[data-sticker]').count(),
+        7,
+        'all reaction choices are drawn stickers',
+      );
       const bounds = await picker.boundingBox();
       const viewport = await page.locator('.rf-main').boundingBox();
       assert(
@@ -168,6 +192,15 @@ async function main() {
     assert.match(await page.getByRole('button', { name: '打开此时此刻' }).innerText(), /预览见闻/);
 
     // Habits use their own tab and produce exactly one status entry.
+    await page.getByRole('tab', { name: '习惯打卡' }).click();
+    assert.equal(
+      await page.locator('.rf-couple').count(),
+      0,
+      'polaroids only appear on the home journal',
+    );
+    assert.equal(await page.locator('.rf-home-tabs').count(), 1);
+    await page.getByRole('tab', { name: '备忘录' }).click();
+    assert.equal(await page.locator('.rf-couple').count(), 0);
     await page.getByRole('tab', { name: '习惯打卡' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();

@@ -328,14 +328,17 @@ a:focus-visible {
 }
 .rf-home-tabs {
   display: flex;
-  gap: 4px;
-  padding: 4px 0;
-  border-block: 1px dashed var(--line);
-  margin-bottom: 12px;
+  flex: none;
+  gap: 5px;
+  margin: 5px 10px 10px;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 17px;
+  background: #fff6e6;
 }
 .rf-home-tabs button {
   width: 33.333%;
-  min-height: 41px;
+  min-height: 46px;
   padding: 7px 3px;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -582,16 +585,6 @@ a:focus-visible {
   border: 0;
   background: none;
   color: #ae654a;
-}
-.rf-reaction-picker button span {
-  font-size: 21px;
-  font-weight: 600;
-}
-.rf-reaction-picker button:nth-child(5) span,
-.rf-reaction-picker button:nth-child(6) span {
-  font:
-    700 11px Georgia,
-    serif;
 }
 .rf-reaction-picker small {
   font-size: 7px;
@@ -1413,5 +1406,41 @@ a:focus-visible {
   .rf-icon-button:active,
   .rf-habit:active {
     transform: scale(0.96);
+  }
+}
+
+.rf-sticker {
+  display: block;
+  flex: none;
+}
+.rf-phone:has(> .rf-home-tabs) > .rf-toast {
+  bottom: 80px;
+}
+.rf-item-grid button > span .rf-sticker {
+  width: 88%;
+  height: 88%;
+}
+.rf-packed-item .rf-sticker {
+  width: 48px;
+  height: 48px;
+}
+.rf-packed-item.empty > svg {
+  width: 30px;
+  height: 36px;
+  display: block;
+}
+.rf-reaction-picker button > .rf-sticker {
+  width: 33px;
+  height: 33px;
+}
+.rf-reaction-picker button {
+  gap: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-item-grid button:hover .rf-sticker {
+    transform: rotate(-5deg);
+  }
+  .rf-reaction-picker button:active .rf-sticker {
+    transform: scale(0.9) rotate(-6deg);
   }
 }

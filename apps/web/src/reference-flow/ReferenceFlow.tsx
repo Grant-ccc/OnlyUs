@@ -1,3 +1,4 @@
+import { ItemSticker, ReactionSticker } from './StickerArt';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type Page = 'home' | 'moments' | 'activity' | 'album' | 'photo' | 'chat';
@@ -54,47 +55,41 @@ const items = [
   {
     id: 'umbrella',
     name: '折叠伞',
-    glyph: '☂',
     note: '放进包里，为沿途的天气留一点余地。',
     color: '#d9b5a0',
   },
   {
     id: 'book',
     name: '一本书',
-    glyph: '▤',
     note: '等候的空隙，可以接着读上次折角的那一页。',
     color: '#e8cc9c',
   },
   {
     id: 'camera',
     name: '相机',
-    glyph: '▣',
     note: '沿途遇到喜欢的画面，就停下来留个影。',
     color: '#d8b8ad',
   },
-  { id: 'pen', name: '钢笔', glyph: '✎', note: '偶尔想到什么，随手写在纸上。', color: '#bf8b7b' },
+  { id: 'pen', name: '钢笔', note: '偶尔想到什么，随手写在纸上。', color: '#bf8b7b' },
   {
     id: 'earphones',
     name: '耳机',
-    glyph: '♫',
     note: '挑一段喜欢的旋律，陪他走一小段路。',
     color: '#d5c1b4',
   },
   {
     id: 'bag',
     name: '折叠袋',
-    glyph: '♧',
     note: '顺路带回来的小东西，都有地方放。',
     color: '#bec6a6',
   },
   {
     id: 'wipes',
     name: '湿巾',
-    glyph: '▱',
     note: '放在随手能拿到的地方，出门时用得上。',
     color: '#e9b7b0',
   },
-  { id: 'scarf', name: '围巾', glyph: '≈', note: '风起的时候，把领口也照顾好。', color: '#bb8279' },
+  { id: 'scarf', name: '围巾', note: '风起的时候，把领口也照顾好。', color: '#bb8279' },
 ];
 const initialActivity: Activity[] = [
   { id: 'a1', time: '18:35', icon: '⌖', text: '李泽言回到了家中' },
@@ -666,7 +661,8 @@ export function ReferenceFlow() {
         <div>
           <small>已经回家</small>
           <span className="rf-packed-item" aria-label="本次携带折叠伞">
-            ☂<small>已回家</small>
+            <ItemSticker id="umbrella" />
+            <small>已回家</small>
           </span>
         </div>
       </div>
@@ -675,7 +671,7 @@ export function ReferenceFlow() {
         <div>
           <small>给下一次留点准备</small>
           <span className={`rf-packed-item ${packing ? '' : 'empty'}`}>
-            {packing?.glyph ?? '＋'}
+            {packing ? <ItemSticker id={packing.id} /> : <Icon kind="plus" />}
             <small>{packing?.name ?? '选择物品'}</small>
           </span>
         </div>
@@ -714,51 +710,45 @@ export function ReferenceFlow() {
             ? '共享相册'
             : page === 'chat'
               ? '李泽言'
-              : undefined,
+              : page === 'home' && tab !== '日常记录'
+                ? tab
+                : undefined,
         )}
         <div className={`rf-main rf-main-${page}`} ref={mainScroll}>
           {page === 'home' ? (
             <>
-              <div className="rf-journal-heading">
-                <small>我们的手账</small>
-                <h2>今天，也在一起</h2>
-                <time>11·29</time>
-              </div>
-              <section className="rf-couple">
-                <div>
-                  <Avatar />
-                  <span>李泽言</span>
-                </div>
-                <span className="rf-between">♡</span>
-                <div>
-                  <Avatar you />
-                  <span>你</span>
-                </div>
-                <button
-                  className="rf-daily-button"
-                  onClick={() => {
-                    setScheduleDraft(schedule);
-                    setOverlay('schedule');
-                  }}
-                >
-                  两人的
-                  <br />
-                  日常<small>查看作息</small>
-                </button>
-              </section>
-              <div className="rf-home-tabs" role="tablist" aria-label="日常分类">
-                {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
-                  <button
-                    key={t}
-                    role="tab"
-                    aria-selected={tab === t}
-                    className={tab === t ? 'active' : ''}
-                    onClick={() => setTab(t)}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              {tab === '日常记录' && (
+                <>
+                  {' '}
+                  <div className="rf-journal-heading">
+                    <small>我们的手账</small>
+                    <h2>今天，也在一起</h2>
+                    <time>11·29</time>
+                  </div>
+                  <section className="rf-couple">
+                    <div>
+                      <Avatar />
+                      <span>李泽言</span>
+                    </div>
+                    <span className="rf-between">♡</span>
+                    <div>
+                      <Avatar you />
+                      <span>你</span>
+                    </div>
+                    <button
+                      className="rf-daily-button"
+                      onClick={() => {
+                        setScheduleDraft(schedule);
+                        setOverlay('schedule');
+                      }}
+                    >
+                      两人的
+                      <br />
+                      日常<small>查看作息</small>
+                    </button>
+                  </section>
+                </>
+              )}
               <div className="rf-home-sheet">
                 {tab === '日常记录' ? (
                   <>
@@ -921,7 +911,7 @@ export function ReferenceFlow() {
                           role="group"
                           aria-label={`给${a.text}选择回应`}
                         >
-                          {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r, i) => (
+                          {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
                             <button
                               aria-label={r}
                               key={r}
@@ -932,7 +922,7 @@ export function ReferenceFlow() {
                                 setReactingTo(null);
                               }}
                             >
-                              <span>{['♡', '☝', '✋', '✧', 'NICE', 'WOW', '♥'][i]}</span>
+                              <ReactionSticker name={r} />
                               <small>{r}</small>
                             </button>
                           ))}
@@ -1067,6 +1057,24 @@ export function ReferenceFlow() {
             </div>
           ) : null}
         </div>
+        {page === 'home' && (
+          <div className="rf-home-tabs" role="tablist" aria-label="日常分类">
+            {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                className={tab === t ? 'active' : ''}
+                onClick={() => {
+                  setTab(t);
+                  if (mainScroll.current) mainScroll.current.scrollTop = 0;
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
         {replyingTo && replyMoment?.owner === 'him' && (
           <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">
             <button
@@ -1151,7 +1159,9 @@ export function ReferenceFlow() {
                         key={i.id}
                         onClick={() => setSelectedItem(i.id)}
                       >
-                        <span style={{ backgroundColor: i.color }}>{i.glyph}</span>
+                        <span style={{ backgroundColor: `${i.color}35` }}>
+                          <ItemSticker id={i.id} />
+                        </span>
                         <small>{i.name}</small>
                       </button>
                     ))}
