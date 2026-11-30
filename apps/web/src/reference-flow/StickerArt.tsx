@@ -4,28 +4,20 @@ export function NavigationSticker({ section }: { section: string }) {
   const drawings: Record<string, ReactNode> = {
     日常记录: (
       <>
-        <path d="M18 12h37q8 0 8 8v47H24q-9 0-9-9V21q0-9 3-9Z" fill="#d2a68e" />
-        <path d="M25 14v45m0 0h38M25 59q-10 0-10 8" />
-        <rect x="32" y="23" width="23" height="25" rx="5" fill="#fff4df" />
-        <path d="M43 31c-10-10-17 3 0 13 17-10 10-23 0-13Z" fill="#c88980" />
-        <path d="M58 65v9l-5-3-5 3v-9" fill="#b4c5ad" />
+        <rect x="18" y="14" width="44" height="52" rx="9" fill="#ead8c4" />
+        <path d="M29 15v50M38 31h15" strokeWidth="3" />
       </>
     ),
     习惯打卡: (
       <>
-        <path d="M22 17h37q7 0 7 7v39q0 7-7 7H22q-7 0-7-7V24q0-7 7-7Z" fill="#c2cbae" />
-        <path d="M16 32h49M27 10v15m26-15v15" strokeWidth="4" />
-        <rect x="25" y="40" width="31" height="23" rx="5" fill="#fff4df" />
-        <path d="m32 51 6 6 12-12" stroke="#8f9c79" strokeWidth="4" />
+        <circle cx="40" cy="40" r="25" fill="#d8dfcc" />
+        <path d="m28 40 8 9 16-19" strokeWidth="4" />
       </>
     ),
     备忘录: (
       <>
-        <path d="M20 14h43v47L49 74H20q-5 0-5-6V20q0-6 5-6Z" fill="#ead5aa" />
-        <path d="M49 74V62q0-5 5-5h9" fill="#fff4df" />
-        <path d="m29 9 24 4-2 10-24-4Z" fill="#d9a08a" stroke="none" />
-        <path d="M26 34h26M26 44h22M26 54h12" />
-        <path d="m61 7 3 5m5 1 4-2" stroke="#b4c5ad" />
+        <rect x="19" y="14" width="42" height="52" rx="8" fill="#eee0c7" />
+        <path d="M29 30h22M29 40h22M29 50h13" strokeWidth="3" />
       </>
     ),
   };

@@ -157,7 +157,12 @@ async function main() {
         'reaction popup is visible',
       );
       await picker.getByRole('button', { name: '抱抱', exact: true }).click();
-      assert.equal(await row.getByRole('button').innerText(), '抱抱');
+      assert.equal(await row.locator('.rf-respond [data-sticker="reaction-抱抱"]').count(), 1);
+      assert.equal(
+        await row.getByRole('button').innerText(),
+        '',
+        'selected reaction is the sticker, not text',
+      );
     }
     await page.locator('.rf-activity-list > li').last().getByRole('button').click();
     await shot('activity');
@@ -175,6 +180,21 @@ async function main() {
       .getByRole('button', { name: '发送', exact: true })
       .click();
     assert.match(await page.locator('.rf-moment').first().innerText(), /预览回复/);
+    assert.equal(
+      await page.getByRole('region', { name: '回复此时此刻' }).count(),
+      0,
+      'reply sheet closes after sending',
+    );
+    assert.equal(
+      await page.locator('.rf-moment').first().locator('.rf-comment-button').count(),
+      0,
+      'replied post cannot be replied to again',
+    );
+    assert.equal(
+      await page.locator('.rf-moment').nth(2).locator('.rf-comment-button').count(),
+      0,
+      'existing user reply also hides the entry',
+    );
     assert.equal(await page.locator('.rf-moment').first().getByLabel('你的头像').count(), 1);
     assert.equal(
       await page.locator('.rf-moment').nth(1).locator('.rf-comment-button').count(),

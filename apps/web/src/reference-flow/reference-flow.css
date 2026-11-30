@@ -1765,3 +1765,14 @@ a:focus-visible {
   font-size: 11px;
   font-weight: 400;
 }
+
+.rf-respond.responded {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  padding: 0 2px;
+}
+.rf-respond > .rf-sticker {
+  width: 30px;
+  height: 30px;
+}

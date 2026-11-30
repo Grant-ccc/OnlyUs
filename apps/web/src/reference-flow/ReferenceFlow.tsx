@@ -23,6 +23,9 @@ type Moment = {
   replies: { owner: 'him' | 'you'; text: string }[];
   unread?: boolean;
 };
+function canReply(moment?: Moment) {
+  return moment?.owner === 'him' && !moment.replies.some((reply) => reply.owner === 'you');
+}
 const moods = [
   '开心',
   '酷',
@@ -469,11 +472,10 @@ export function ReferenceFlow() {
     setOverlay('items');
   }
   function sendReply(text = replyText) {
-    if (!replyingTo || !text.trim() || moments.find((m) => m.id === replyingTo)?.owner !== 'him')
-      return;
+    if (!replyingTo || !text.trim() || !canReply(moments.find((m) => m.id === replyingTo))) return;
     setMoments((old) =>
       old.map((m) =>
-        m.id === replyingTo
+        m.id === replyingTo && canReply(m)
           ? { ...m, replies: [...m.replies, { owner: 'you', text: text.trim() }] }
           : m,
       ),
@@ -928,7 +930,8 @@ export function ReferenceFlow() {
                           <p>{a.text}</p>
                           <button
                             className={`rf-respond ${a.reaction ? 'responded' : ''}`}
-                            aria-label={`回应：${a.text}`}
+                            aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
+                            title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
                             onClick={(event) => {
                               const row = event.currentTarget
                                 .closest('li')!
@@ -938,7 +941,7 @@ export function ReferenceFlow() {
                               setReactingTo(reactingTo === a.id ? null : a.id);
                             }}
                           >
-                            {a.reaction ?? '点此回应'}
+                            {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
                           </button>
                         </div>
                         {reactingTo === a.id && (
@@ -1009,7 +1012,7 @@ export function ReferenceFlow() {
                               <Avatar you={reply.owner === 'you'} />
                             </div>
                           ))}
-                          {m.owner === 'him' && (
+                          {canReply(m) && (
                             <button
                               className="rf-comment-button"
                               aria-label={`回复：${m.text}`}
@@ -1114,7 +1117,7 @@ export function ReferenceFlow() {
               ))}
             </div>
           )}
-          {replyingTo && replyMoment?.owner === 'him' && (
+          {replyingTo && replyMoment && canReply(replyMoment) && (
             <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">
               <button
                 className="rf-sheet-close"
