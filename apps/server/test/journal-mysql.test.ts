@@ -62,10 +62,11 @@ test(
       await act({ type: 'habit-check', id: data.state.habits[0]!.id });
       await act({ type: 'habit-check', id: data.state.habits[0]!.id });
       assert.equal(data.state.checks.length, 1);
-      await act({ type: 'habit-add', name: '阅读' });
+      await act({ type: 'habit-add', name: '阅读', icon: 'book' });
       assert.equal(data.state.habits.length, 4);
-      await act({ type: 'memo-add', text: '合成约定' });
+      await act({ type: 'memo-add', text: '合成约定', dueDate: '2026-12-10' });
       await act({ type: 'memo-check', id: data.state.memos[0]!.id, done: true });
+      await act({ type: 'memo-reflection', id: data.state.memos[0]!.id, reflection: '合成心得' });
       await act({ type: 'avatar', theme: 'ears' });
       const event = data.published[0]!;
       await act({ type: 'reply', eventId: event.id, text: '一次回复' });
@@ -81,6 +82,10 @@ test(
       const restarted = await new MysqlJournal(store.pool, daily, relationship, () => now).read();
       assert.equal(restarted.state.avatar, 'ears');
       assert.equal(restarted.state.memos[0]!.done, true);
+      assert.equal(restarted.state.memos[0]!.dueDate, '2026-12-10');
+      assert.equal(restarted.state.memos[0]!.reflection, '合成心得');
+      assert.equal(restarted.state.memos[0]!.completedAt, now.toISOString());
+      assert.equal(restarted.state.habits.find((h) => h.name === '阅读')!.icon, 'book');
       assert.equal(restarted.state.replies[event.id]!.text, '一次回复');
       assert.equal(restarted.daily.settings.nextItem, 'scarf');
       assert(restarted.published.every((p) => Date.parse(p.createdAt) <= now.getTime()));

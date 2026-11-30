@@ -117,7 +117,7 @@ export class MysqlJournal {
           case 'habit-add':
             if (state.habits.length >= 30) conflict('最多保留 30 项习惯。');
             if (state.habits.some((h) => h.name === a.name)) conflict('已经有这项习惯了。');
-            state.habits.push({ id: randomUUID(), name: a.name });
+            state.habits.push({ id: randomUUID(), name: a.name, icon: a.icon });
             break;
           case 'habit-remove':
             state.habits = state.habits.filter((h) => h.id !== a.id);
@@ -137,12 +137,27 @@ export class MysqlJournal {
           }
           case 'memo-add':
             if (state.memos.length >= 1000) conflict('约定较多，请先整理。');
-            state.memos.unshift({ id: randomUUID(), text: a.text, done: false, createdAt });
+            state.memos.unshift({
+              id: randomUUID(),
+              text: a.text,
+              done: false,
+              createdAt,
+              dueDate: a.dueDate,
+            });
             break;
           case 'memo-check': {
             const memo = state.memos.find((m) => m.id === a.id);
             if (!memo) throw new StoreError('NOT_FOUND', '这条约定已不存在。');
+            if (a.done && !memo.done) memo.completedAt = createdAt;
+            if (!a.done) delete memo.completedAt;
             memo.done = a.done;
+            break;
+          }
+          case 'memo-reflection': {
+            const memo = state.memos.find((m) => m.id === a.id);
+            if (!memo) throw new StoreError('NOT_FOUND', '这条约定已不存在。');
+            if (!memo.done) conflict('完成约定后再写心得。');
+            memo.reflection = a.reflection;
             break;
           }
         }

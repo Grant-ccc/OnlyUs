@@ -14,7 +14,16 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 type Page = 'home' | 'moments' | 'activity' | 'album' | 'photo' | 'chat';
 type HomeTab = '日常记录' | '习惯打卡' | '备忘录';
 type Overlay =
-  'items' | 'mood' | 'share' | 'habit' | 'manage' | 'memo' | 'schedule' | 'avatars' | null;
+  | 'items'
+  | 'mood'
+  | 'share'
+  | 'habit'
+  | 'manage'
+  | 'memo'
+  | 'memo-add'
+  | 'schedule'
+  | 'avatars'
+  | null;
 type Activity = {
   id: string;
   time: string;
@@ -35,6 +44,18 @@ type Moment = {
 function canReply(moment?: Moment) {
   return moment?.owner === 'him' && !moment.replies.some((reply) => reply.owner === 'you');
 }
+const habitIcons = [
+  ['water', '喝水'],
+  ['sport', '运动'],
+  ['moon', '睡眠'],
+  ['book', '阅读'],
+  ['meal', '用餐'],
+  ['study', '学习'],
+  ['walk', '散步'],
+  ['music', '音乐'],
+  ['leaf', '照料'],
+  ['heart', '关怀'],
+] as const;
 const moods = [
   '开心',
   '酷',
@@ -117,6 +138,13 @@ function Icon({
     | 'gear'
     | 'help'
     | 'check'
+    | 'book'
+    | 'meal'
+    | 'study'
+    | 'walk'
+    | 'music'
+    | 'leaf'
+    | 'heart'
     | 'water'
     | 'sport'
     | 'moon'
@@ -154,6 +182,40 @@ function Icon({
       </>
     ),
     check: <path d="m6.5 12 3.7 4 7.3-8" />,
+    book: (
+      <>
+        <path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 0-4-2-9 0ZM12 6v14" />
+      </>
+    ),
+    meal: (
+      <>
+        <path d="M4 3v6q0 3 4 3V3M6 12v9M18 3q-5 4-3 10h3V3v18" />
+      </>
+    ),
+    study: (
+      <>
+        <path d="m4 16 12-12 4 4L8 20H4ZM14 6l4 4M3 23h18" />
+      </>
+    ),
+    walk: (
+      <>
+        <path d="m7 9 4-2 4 5 4 1M11 7l-2 7-4 6m4-6 5 2 1 5" />
+        <circle cx="13" cy="3" r="2" />
+      </>
+    ),
+    music: (
+      <>
+        <path d="M9 18V5l11-2v13M9 8l11-2" />
+        <ellipse cx="6" cy="18" rx="3" ry="2" />
+        <ellipse cx="17" cy="16" rx="3" ry="2" />
+      </>
+    ),
+    leaf: (
+      <>
+        <path d="M5 18Q1 5 21 3q1 17-14 16M4 21 16 9" />
+      </>
+    ),
+    heart: <path d="M12 21C-5 10 4-3 12 6c8-9 17 4 0 15Z" />,
     water: (
       <>
         <path d="M6 7h12l-1.2 12q-.2 2-2.3 2h-5q-2 0-2.3-2Z" />
@@ -342,13 +404,37 @@ export function JournalApp() {
   const avatarPair = avatarPairs.find((p) => p.id === live.data?.state.avatar) ?? avatarPairs[0]!;
   const carried = live.data?.daily.settings.nextItem ?? null;
   const keyboardVisible = useKeyboardVisible();
+  const [tab, setTab] = useState<HomeTab>('日常记录');
   const [memoText, setMemoText] = useState('');
   const [memoId, setMemoId] = useState<string | null>(null);
   const memos = live.data?.state.memos ?? [];
   const memo = memos.find((m) => m.id === memoId);
-  const memoDone = memo?.done ?? false;
+  const [dueDate, setDueDate] = useState('');
+  const [hasDeadline, setHasDeadline] = useState(false);
+  const [reflection, setReflection] = useState('');
+  const [habitIcon, setHabitIcon] = useState<(typeof habitIcons)[number][0]>('water');
+  const [memoPage, setMemoPage] = useState(0);
+  const [pageSize, setPageSize] = useState(2);
+  const memoArea = useRef<HTMLDivElement>(null);
+  const sortedMemos = [...memos].sort(
+    (a, b) =>
+      Number(a.done) - Number(b.done) ||
+      (a.done
+        ? (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt)
+        : b.createdAt.localeCompare(a.createdAt)),
+  );
+  const pageCount = Math.max(1, Math.ceil(memos.length / pageSize));
+  const currentMemoPage = Math.min(memoPage, pageCount - 1);
+  useEffect(() => {
+    if (!memoArea.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setPageSize(Math.max(1, Math.floor((entry!.contentRect.height + 12) / 154))),
+    );
+    observer.observe(memoArea.current);
+    return () => observer.disconnect();
+  }, [tab, page]);
   const schedule = live.data?.daily.settings.schedule ?? DEFAULT_DAILY_SCHEDULE;
-  const [tab, setTab] = useState<HomeTab>('日常记录');
+
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [selectedMood, setSelectedMood] = useState(0);
@@ -496,7 +582,7 @@ export function JournalApp() {
       </div>
       {title && <span className="rf-toolbar-title">{title}</span>}
       {page === 'home' ? (
-        <span className="rf-stamp">两人的日常</span>
+        <span className="rf-stamp">在你身边 · 日常</span>
       ) : page === 'moments' ? (
         <div>
           <button
@@ -630,7 +716,7 @@ export function JournalApp() {
                   ? tab
                   : undefined,
           )}
-          {(live.error || live.pending) && (
+          {!overlay && (live.error || live.pending) && (
             <div className="rf-connection-note" role="status">
               <p>{live.error || '上次保存结果尚未确认。'}</p>
               <button
@@ -746,56 +832,60 @@ export function JournalApp() {
                         </strong>
                         <span>项已完成</span>
                       </div>
-                      <div className="rf-habits">
-                        {habits.map((h) => (
+                      <div className="rf-habit-content">
+                        <div className="rf-habits">
+                          {habits.map((h) => (
+                            <button
+                              className={`rf-habit ${h.done ? 'done' : ''}`}
+                              key={h.id}
+                              onClick={() => checkHabit(h.id)}
+                              aria-pressed={h.done}
+                            >
+                              <span>
+                                <Icon
+                                  kind={
+                                    h.done
+                                      ? 'check'
+                                      : (h.icon ??
+                                        (h.name === '运动'
+                                          ? 'sport'
+                                          : h.name === '睡觉'
+                                            ? 'moon'
+                                            : h.name === '吃饭'
+                                              ? 'meal'
+                                              : 'water'))
+                                  }
+                                />
+                              </span>
+                              <strong>{h.name}</strong>
+                              <small>{h.done ? '今天已完成' : '点一下打卡'}</small>
+                            </button>
+                          ))}
                           <button
-                            className={`rf-habit ${h.done ? 'done' : ''}`}
-                            key={h.id}
-                            onClick={() => checkHabit(h.id)}
-                            aria-pressed={h.done}
+                            className="rf-habit rf-add"
+                            onClick={() => {
+                              setHabitName('');
+                              setOverlay('habit');
+                            }}
                           >
                             <span>
-                              <Icon
-                                kind={
-                                  h.done
-                                    ? 'check'
-                                    : h.name === '运动'
-                                      ? 'sport'
-                                      : h.name === '睡觉'
-                                        ? 'moon'
-                                        : 'water'
-                                }
-                              />
+                              <Icon kind="plus" />
                             </span>
-                            <strong>{h.name}</strong>
-                            <small>{h.done ? '今天已完成' : '点一下打卡'}</small>
+                            <strong>添加习惯</strong>
                           </button>
-                        ))}
+                        </div>
                         <button
-                          className="rf-habit rf-add"
-                          onClick={() => {
-                            setHabitName('');
-                            setOverlay('habit');
-                          }}
+                          className="rf-manage"
+                          aria-label="管理习惯"
+                          onClick={() => setOverlay('manage')}
                         >
-                          <span>
-                            <Icon kind="plus" />
-                          </span>
-                          <strong>添加习惯</strong>
+                          ☷
                         </button>
                       </div>
-                      <button
-                        className="rf-manage"
-                        aria-label="管理习惯"
-                        onClick={() => setOverlay('manage')}
-                      >
-                        ☷
-                      </button>
                       <footer className="rf-notebook-foot">
                         <div className="rf-page-seal">
-                          日常
-                          <br />
-                          印记
+                          <small>在你身边</small>
+                          <strong>日常留印</strong>
                         </div>
                         <JournalVignette />
                         <span className="rf-page-number">— 01 —</span>
@@ -806,62 +896,108 @@ export function JournalApp() {
                       <header className="rf-page-heading">
                         <span className="rf-paper-tag">OUR LITTLE PLANS</span>
                         <time>{dateLabel.replace('.', ' / ')}</time>
-                        <h3>留给我们的小事</h3>
+                        <h3 className="rf-title-action">
+                          留给我们的小事
+                          <button
+                            aria-label="添加备忘录"
+                            onClick={() => {
+                              setMemoText('');
+                              setHasDeadline(false);
+                              setDueDate('');
+                              setOverlay('memo-add');
+                            }}
+                          >
+                            <Icon kind="plus" />
+                          </button>
+                        </h3>
                         <p>有些事，想和你一起做。</p>
                       </header>
                       <div className="rf-memo-caption">
                         <span>两人的约定</span>
                         <span>{memos.filter((m) => !m.done).length} 件待完成</span>
                       </div>
-                      {memos.map((m) => (
+                      <div className="rf-memo-pages" ref={memoArea}>
+                        {sortedMemos
+                          .slice(currentMemoPage * pageSize, (currentMemoPage + 1) * pageSize)
+                          .map((m) => (
+                            <article key={m.id} className={`rf-memo-note ${m.done ? 'done' : ''}`}>
+                              <span className="rf-note-tape" aria-hidden="true" />
+                              <div className="rf-note-top">
+                                <span>
+                                  {m.done ? '已完成' : '待完成'}
+                                  {m.dueDate
+                                    ? ` · 截止 ${m.dueDate.slice(5).replace('-', '/')}`
+                                    : ''}
+                                </span>
+                                <button
+                                  className="rf-memo-check"
+                                  aria-label={`${m.done ? '设为待完成' : '完成'}：${m.text}`}
+                                  aria-pressed={m.done}
+                                  disabled={live.busy || !live.data}
+                                  onClick={() =>
+                                    void live.mutate({
+                                      type: 'memo-check',
+                                      id: m.id,
+                                      done: !m.done,
+                                    })
+                                  }
+                                >
+                                  <Icon kind={m.done ? 'check' : 'plus'} />
+                                </button>
+                              </div>
+                              <strong>{m.text}</strong>
+                              <div className="rf-note-bottom">
+                                <span>
+                                  {m.done
+                                    ? `完成于 ${new Date(m.completedAt ?? m.createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+                                    : '和李泽言一起'}
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    setMemoId(m.id);
+                                    setReflection(m.reflection ?? '');
+                                    setOverlay('memo');
+                                  }}
+                                >
+                                  {m.done
+                                    ? m.reflection
+                                      ? '查看心得 ↗'
+                                      : '写下心得 ↗'
+                                    : '查看便签 ↗'}
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        {!memos.length && (
+                          <p className="rf-empty-note">还没有约定，点标题旁的加号记下小事。</p>
+                        )}
+                      </div>
+                      <nav className="rf-pagination" aria-label="备忘录翻页">
                         <button
-                          key={m.id}
-                          className={`rf-memo-note ${m.done ? 'done' : ''}`}
-                          onClick={() => {
-                            setMemoId(m.id);
-                            setOverlay('memo');
-                          }}
+                          disabled={currentMemoPage === 0}
+                          onClick={() => setMemoPage(currentMemoPage - 1)}
                         >
-                          <span className="rf-note-tape" aria-hidden="true" />
-                          <span className="rf-note-author">
-                            <Avatar />
-                            <span>和李泽言一起</span>
-                          </span>
-                          <strong>{m.text}</strong>
-                          <span className="rf-note-bottom">
-                            <span>{m.done ? '已完成' : '待完成'}</span>
-                            <span>翻开便签 ↗</span>
-                          </span>
+                          上一页
                         </button>
-                      ))}
-                      {!memos.length && (
-                        <p className="rf-empty-note">还没有约定，把想一起做的小事留在这里。</p>
-                      )}
-                      <form
-                        className="rf-memo-create"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (memoText.trim())
-                            void live
-                              .mutate({ type: 'memo-add', text: memoText.trim() })
-                              .then((ok) => {
-                                if (ok) setMemoText('');
-                              });
-                        }}
-                      >
-                        <input
-                          aria-label="新约定"
-                          maxLength={300}
-                          value={memoText}
-                          onChange={(e) => setMemoText(e.target.value)}
-                          placeholder="想一起做的事…"
-                        />
-                        <button disabled={live.busy || !memoText.trim()}>记下来</button>
-                      </form>
+                        <span>
+                          {currentMemoPage + 1} / {pageCount}
+                        </span>
+                        <button
+                          disabled={currentMemoPage + 1 >= pageCount}
+                          onClick={() => setMemoPage(currentMemoPage + 1)}
+                        >
+                          下一页
+                        </button>
+                      </nav>
                       <footer className="rf-notebook-foot">
-                        <span className="rf-margin-note">两杯热饮，一页约定。</span>
+                        <div className="rf-page-seal">
+                          <small>在你身边</small>
+                          <strong>日常留印</strong>
+                        </div>
                         <JournalVignette />
-                        <span className="rf-page-number">— 02 —</span>
+                        <span className="rf-page-number">
+                          — {String(currentMemoPage + 1).padStart(2, '0')} —
+                        </span>
                       </footer>
                     </section>
                   )}
@@ -870,91 +1006,106 @@ export function JournalApp() {
             ) : null}
             {page === 'activity' ? (
               <>
-                <Panel
-                  title="李泽言"
-                  right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
-                >
-                  <ol className="rf-activity-list">
-                    {activity.map((a) => (
-                      <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
-                        <time>
-                          {a.day.slice(5).replace('-', '.')} {a.time}
-                        </time>
-                        <div>
-                          <span className="rf-event-glyph">
-                            <Icon
-                              kind={
-                                a.icon === '⌖'
-                                  ? 'pin'
-                                  : a.icon === '↯'
-                                    ? 'charge'
-                                    : a.icon === '✓'
-                                      ? 'check'
-                                      : 'device'
-                              }
-                            />
-                          </span>
-                          <p>{a.text}</p>
-                          {a.owner === 'you' ? (
-                            <small>已打卡</small>
-                          ) : (
-                            <button
-                              className={`rf-respond ${a.reaction ? 'responded' : ''}`}
-                              disabled={live.busy || a.owner === 'you'}
-                              aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
-                              title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
-                              onClick={(event) => {
-                                const row = event.currentTarget
-                                  .closest('li')!
-                                  .getBoundingClientRect();
-                                const viewport = mainScroll.current!.getBoundingClientRect();
-                                setPickerAbove(row.top - viewport.top > 95);
-                                setReactingTo(reactingTo === a.id ? null : a.id);
-                              }}
-                            >
-                              {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
-                            </button>
-                          )}
-                        </div>
-                        {reactingTo === a.id && (
-                          <div
-                            className={`rf-reaction-picker ${pickerAbove ? 'above' : 'below'}`}
-                            role="group"
-                            aria-label={`给${a.text}选择回应`}
-                          >
-                            {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
+                <div className="rf-activity-scroll">
+                  <Panel
+                    title="李泽言"
+                    right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
+                  >
+                    <p className="rf-activity-explanation">
+                      一天有 8 个作息节点，这里随时间记录已发生的动态。下一项：
+                      {live.data?.daily.current.nextAt
+                        ? new Date(live.data.daily.current.nextAt).toLocaleTimeString('zh-CN', {
+                            timeZone: 'Asia/Shanghai',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '待安排'}{' '}
+                      · 未到时间的安排可在首页“查看作息”中查看。
+                    </p>
+                    <ol className="rf-activity-list">
+                      {activity.map((a) => (
+                        <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
+                          <time>
+                            {a.day.slice(5).replace('-', '.')} {a.time}
+                          </time>
+                          <div>
+                            <span className="rf-event-glyph">
+                              <Icon
+                                kind={
+                                  a.icon === '⌖'
+                                    ? 'pin'
+                                    : a.icon === '↯'
+                                      ? 'charge'
+                                      : a.icon === '✓'
+                                        ? 'check'
+                                        : 'device'
+                                }
+                              />
+                            </span>
+                            <p>{a.text}</p>
+                            {a.owner === 'you' ? (
+                              <small>已打卡</small>
+                            ) : (
                               <button
-                                aria-label={r}
-                                key={r}
-                                onClick={() => {
-                                  void live.react(a.id, reactionIds[r] ?? null).then((ok) => {
-                                    if (ok) setReactingTo(null);
-                                  });
+                                className={`rf-respond ${a.reaction ? 'responded' : ''}`}
+                                disabled={live.busy || a.owner === 'you'}
+                                aria-label={`回应：${a.text}${a.reaction ? `，已回应${a.reaction}` : ''}`}
+                                title={a.reaction ? `${a.reaction} · 点击更改或收回` : '点此回应'}
+                                onClick={(event) => {
+                                  const row = event.currentTarget
+                                    .closest('li')!
+                                    .getBoundingClientRect();
+                                  const viewport = mainScroll.current!.getBoundingClientRect();
+                                  setPickerAbove(row.top - viewport.top > 95);
+                                  setReactingTo(reactingTo === a.id ? null : a.id);
                                 }}
                               >
-                                <ReactionSticker name={r} />
-                                <small>{r}</small>
-                              </button>
-                            ))}
-                            {a.reaction && (
-                              <button
-                                aria-label="收回回应"
-                                onClick={() => {
-                                  void live.react(a.id, null).then((ok) => {
-                                    if (ok) setReactingTo(null);
-                                  });
-                                }}
-                              >
-                                ↶
+                                {a.reaction ? <ReactionSticker name={a.reaction} /> : '点此回应'}
                               </button>
                             )}
                           </div>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </Panel>
-                <Panel title="出行准备">{tripCards()}</Panel>
+                          {reactingTo === a.id && (
+                            <div
+                              className={`rf-reaction-picker ${pickerAbove ? 'above' : 'below'}`}
+                              role="group"
+                              aria-label={`给${a.text}选择回应`}
+                            >
+                              {['比心', '赞', '击掌', '加油', 'NICE', 'WOW', '抱抱'].map((r) => (
+                                <button
+                                  aria-label={r}
+                                  key={r}
+                                  onClick={() => {
+                                    void live.react(a.id, reactionIds[r] ?? null).then((ok) => {
+                                      if (ok) setReactingTo(null);
+                                    });
+                                  }}
+                                >
+                                  <ReactionSticker name={r} />
+                                  <small>{r}</small>
+                                </button>
+                              ))}
+                              {a.reaction && (
+                                <button
+                                  aria-label="收回回应"
+                                  onClick={() => {
+                                    void live.react(a.id, null).then((ok) => {
+                                      if (ok) setReactingTo(null);
+                                    });
+                                  }}
+                                >
+                                  ↶
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </Panel>
+                </div>
+                <div className="rf-trip-dock">
+                  <Panel title="出行准备">{tripCards()}</Panel>
+                </div>
               </>
             ) : null}
             {page === 'moments' ? (
@@ -1087,16 +1238,6 @@ export function JournalApp() {
                 />
                 <button disabled={!replyText.trim() || live.busy || !live.data}>发送</button>
               </form>
-              {['好，给我留着。', '等你忙完，一起吃。'].map((text) => (
-                <button
-                  disabled={live.busy || !live.data}
-                  className="rf-quick-reply"
-                  key={text}
-                  onClick={() => sendReply(text)}
-                >
-                  {text}
-                </button>
-              ))}
             </div>
           )}
           {notice && (
@@ -1128,6 +1269,7 @@ export function JournalApp() {
                         habit: '添加习惯',
                         manage: '管理习惯',
                         memo: '共同约定',
+                        'memo-add': '记下小事',
                         schedule: '日常作息',
                         avatars: '选一对头像',
                       } as const
@@ -1139,6 +1281,16 @@ export function JournalApp() {
                 </button>
               </header>
               <div className="rf-dialog-body">
+                {live.error && (
+                  <div className="rf-connection-note" role="status">
+                    <p>{live.error}</p>
+                    {live.pending && (
+                      <button disabled={live.busy} onClick={() => void retrySave()}>
+                        重试上次保存
+                      </button>
+                    )}
+                  </div>
+                )}
                 {overlay === 'avatars' && (
                   <>
                     <p className="rf-pair-note">你和李泽言，一起换。</p>
@@ -1277,9 +1429,11 @@ export function JournalApp() {
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!habitName.trim()) return;
-                      void live.mutate({ type: 'habit-add', name: habitName.trim() }).then((ok) => {
-                        if (ok) setOverlay(null);
-                      });
+                      void live
+                        .mutate({ type: 'habit-add', name: habitName.trim(), icon: habitIcon })
+                        .then((ok) => {
+                          if (ok) setOverlay(null);
+                        });
                     }}
                   >
                     <label className="rf-field">
@@ -1291,6 +1445,21 @@ export function JournalApp() {
                         placeholder="按你自己的方式设置"
                       />
                     </label>
+                    <fieldset className="rf-habit-icon-picker">
+                      <legend>选择图标</legend>
+                      {habitIcons.map(([id, name]) => (
+                        <button
+                          type="button"
+                          key={id}
+                          aria-label={`${name}图标`}
+                          aria-pressed={habitIcon === id}
+                          onClick={() => setHabitIcon(id)}
+                        >
+                          <Icon kind={id} />
+                          <small>{name}</small>
+                        </button>
+                      ))}
+                    </fieldset>
                     <button
                       className="rf-primary rf-full"
                       disabled={!habitName.trim() || live.busy || !live.data}
@@ -1315,25 +1484,97 @@ export function JournalApp() {
                     <p className="rf-empty-note">移除习惯不会删除已有的打卡记录。</p>
                   </div>
                 ) : null}
-                {overlay === 'memo' ? (
-                  <>
-                    <p className="rf-memo-title">{memo?.text}</p>
-                    <p className="rf-empty-note">约定保存在手账中，尚不执行系统提醒。</p>
+                {overlay === 'memo-add' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (memoText.trim())
+                        void live
+                          .mutate({
+                            type: 'memo-add',
+                            text: memoText.trim(),
+                            ...(hasDeadline ? { dueDate } : {}),
+                          })
+                          .then((ok) => {
+                            if (ok) {
+                              setOverlay(null);
+                              setMemoPage(0);
+                            }
+                          });
+                    }}
+                  >
+                    <label className="rf-field">
+                      事件
+                      <textarea
+                        maxLength={300}
+                        value={memoText}
+                        onChange={(e) => setMemoText(e.target.value)}
+                        required
+                        placeholder="想一起做的事"
+                      />
+                    </label>
+                    <label className="rf-deadline-toggle">
+                      <input
+                        type="checkbox"
+                        checked={hasDeadline}
+                        onChange={(e) => setHasDeadline(e.target.checked)}
+                      />
+                      有截止日期
+                    </label>
+                    {hasDeadline && (
+                      <label className="rf-field">
+                        截止日期
+                        <input
+                          type="date"
+                          required
+                          value={dueDate}
+                          onChange={(e) => setDueDate(e.target.value)}
+                        />
+                      </label>
+                    )}
                     <button
                       className="rf-primary rf-full"
-                      onClick={() => {
-                        if (memo)
+                      disabled={
+                        live.busy || !live.data || !memoText.trim() || (hasDeadline && !dueDate)
+                      }
+                    >
+                      记下来
+                    </button>
+                  </form>
+                )}
+                {overlay === 'memo' && memo && (
+                  <>
+                    <p className="rf-memo-title">{memo.text}</p>
+                    <p>{memo.dueDate ? `截止日期：${memo.dueDate}` : '没有截止日期'}</p>
+                    {memo.done ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
                           void live
-                            .mutate({ type: 'memo-check', id: memo.id, done: !memo.done })
+                            .mutate({ type: 'memo-reflection', id: memo.id, reflection })
                             .then((ok) => {
                               if (ok) setOverlay(null);
                             });
-                      }}
-                    >
-                      {memoDone ? '设为待完成' : '记为已完成'}
-                    </button>
+                        }}
+                      >
+                        <label className="rf-field">
+                          完成后的心得
+                          <textarea
+                            maxLength={300}
+                            value={reflection}
+                            onChange={(e) => setReflection(e.target.value)}
+                            placeholder="留下一点感受，也可以以后再写。"
+                          />
+                        </label>
+                        <button className="rf-primary rf-full" disabled={live.busy || !live.data}>
+                          保存心得
+                        </button>
+                      </form>
+                    ) : (
+                      <p className="rf-empty-note">在便签右上角勾选完成后，可以写下心得。</p>
+                    )}
                   </>
-                ) : null}
+                )}
                 {overlay === 'schedule' ? (
                   <form
                     onSubmit={(e: FormEvent) => {

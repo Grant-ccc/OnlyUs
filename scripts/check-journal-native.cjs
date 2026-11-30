@@ -63,13 +63,15 @@ if (process.env.JOURNAL_UI_TEST !== '1') throw Error('Use the isolated AI-disabl
     await page.goto('http://127.0.0.1:17420');
     await page.locator('.rf-native').waitFor();
     await page.getByRole('tab', { name: '备忘录' }).click();
-    await page.getByLabel('新约定').focus();
+    await page.getByRole('button', { name: '添加备忘录' }).click();
+    await page.getByLabel('事件', { exact: true }).focus();
     const before = (await page.locator('.rf-home-tabs').boundingBox()).y;
     await page.evaluate(() => window.__keyboard(true));
     assert.equal(await page.locator('.rf-home-tabs').count(), 0);
     await page.evaluate(() => window.__keyboard(false));
     assert.equal(await page.locator('.rf-home-tabs').isVisible(), true);
     assert.equal((await page.locator('.rf-home-tabs').boundingBox()).y, before);
+    await page.getByRole('button', { name: '关闭弹窗' }).click();
     const bounds = await page.locator('.rf-toolbar').boundingBox();
     assert(bounds.y >= 32, 'system status bar is reserved');
     await page.getByRole('button', { name: '进入聊天', exact: true }).click();

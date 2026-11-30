@@ -81,3 +81,316 @@
 .rf-keyboard .rf-home-tabs {
   display: none;
 }
+/* The paper is the viewport; only its contents move. */
+.rf-main-notebook {
+  overflow: hidden;
+  padding-bottom: 8px;
+  display: flex;
+}
+.rf-main-notebook .rf-home-sheet {
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+.rf-main-notebook .rf-notebook {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-top: 18px;
+}
+.rf-main-notebook .rf-page-heading {
+  flex: none;
+  padding-bottom: 10px;
+}
+.rf-main-notebook .rf-page-heading h3 {
+  margin-top: 12px;
+  font-size: 24px;
+}
+.rf-main-notebook .rf-habit-summary {
+  flex: none;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+}
+.rf-habit-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 7px 3px;
+  overscroll-behavior: contain;
+}
+.rf-main-notebook .rf-notebook-foot {
+  flex: none;
+  min-height: 64px;
+  height: 74px;
+  padding-top: 6px;
+  margin-top: 4px;
+}
+.rf-main-notebook .rf-journal-vignette {
+  width: 110px;
+  height: 55px;
+}
+.rf-main-notebook .rf-page-number {
+  margin-top: 0;
+}
+.rf-page-seal {
+  width: 64px;
+  height: 48px;
+  transform: rotate(-8deg);
+  gap: 4px;
+}
+.rf-page-seal small {
+  font:
+    9px/1.2 'KaiTi',
+    serif;
+  letter-spacing: 2px;
+}
+.rf-page-seal strong {
+  font:
+    14px/1.2 'KaiTi',
+    serif;
+  letter-spacing: 1px;
+}
+.rf-title-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.rf-title-action button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d3a78c;
+  background: #f6e2c8;
+  border-radius: 50%;
+  color: #91574a;
+  padding: 7px;
+}
+.rf-title-action svg {
+  width: 100%;
+  height: 100%;
+}
+.rf-main-notebook .rf-memo-caption {
+  flex: none;
+  margin: 3px 0 15px;
+  padding-bottom: 8px;
+}
+.rf-memo-pages {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 7px 3px;
+}
+.rf-memo-pages .rf-memo-note {
+  flex: 1;
+  min-height: 0;
+  max-height: 215px;
+  margin: 0;
+  padding: 12px;
+  transform: none;
+  display: flex;
+  flex-direction: column;
+}
+.rf-memo-pages .rf-memo-note.done {
+  background-color: #e1e8d9;
+  border-color: #b3bda4;
+}
+.rf-memo-pages .rf-memo-note > strong {
+  color: #7e5040;
+  margin: 6px 0;
+  font-size: 19px;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.rf-note-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+}
+.rf-memo-check {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border: 1px solid #ba9478;
+  border-radius: 50%;
+  background: #fff9eb;
+  color: #91574a;
+  flex: none;
+}
+.rf-memo-check svg {
+  width: 100%;
+  height: 100%;
+}
+.rf-memo-check[aria-pressed='true'] {
+  background: #bdcbb2;
+}
+.rf-memo-check[aria-pressed='false'] svg {
+  visibility: hidden;
+}
+.rf-memo-pages .rf-note-bottom {
+  margin-top: auto;
+  align-items: center;
+  font-size: 10px;
+}
+.rf-note-bottom button {
+  border: 0;
+  background: none;
+  color: #91574a;
+  padding: 4px 0;
+  font: inherit;
+}
+.rf-pagination {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 11px;
+}
+.rf-pagination button {
+  border: 1px solid #d3a78c;
+  border-radius: 12px;
+  background: #fff6e6;
+  color: #91574a;
+  padding: 7px 12px;
+}
+.rf-habit-icon-picker {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 15px 0;
+}
+.rf-habit-icon-picker legend {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.rf-habit-icon-picker button {
+  border: 1px solid #d3a78c;
+  border-radius: 12px;
+  padding: 8px 2px;
+  background: #fff9eb;
+  color: #91574a;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.rf-habit-icon-picker button[aria-pressed='true'] {
+  background: #e3e7d4;
+  outline: 2px solid #a4ad8e;
+}
+.rf-habit-icon-picker svg {
+  width: 25px;
+  height: 25px;
+}
+.rf-habit-icon-picker small {
+  font-size: 10px;
+}
+.rf-deadline-toggle {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.rf-main-activity {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+.rf-activity-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+  overscroll-behavior: contain;
+}
+.rf-trip-dock {
+  flex: none;
+  padding-top: 8px;
+}
+.rf-trip-dock .rf-panel {
+  margin: 0;
+}
+.rf-trip-dock .rf-panel-heading {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.rf-trip-dock .rf-trip {
+  min-height: 80px;
+  padding: 10px;
+  border-radius: 20px;
+}
+.rf-trip-dock .rf-trip > span {
+  font-size: 14px;
+}
+.rf-trip-dock .rf-trip small {
+  font-size: 10px;
+}
+.rf-trip-dock .rf-trip .rf-sticker {
+  width: 40px;
+  height: 40px;
+}
+.rf-activity-explanation {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #947363;
+}
+@media (max-height: 680px) {
+  .rf-main-notebook .rf-notebook-foot {
+    height: 46px;
+    min-height: 46px;
+  }
+  .rf-main-notebook .rf-journal-vignette {
+    height: 34px;
+  }
+  .rf-main-notebook .rf-page-heading p,
+  .rf-main-notebook .rf-paper-tag {
+    display: none;
+  }
+  .rf-main-notebook .rf-page-heading h3 {
+    margin: 0 0 4px;
+    font-size: 21px;
+  }
+  .rf-main-notebook .rf-notebook {
+    padding-top: 10px;
+  }
+}
+/* Keep the four-character seal intact and reserve the date's corner on short screens. */
+.rf-page-seal {
+  width: 68px;
+  height: 48px;
+  box-sizing: border-box;
+}
+.rf-page-seal small,
+.rf-page-seal strong {
+  white-space: nowrap;
+}
+.rf-page-seal strong {
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+@media (max-height: 680px) {
+  .rf-main-notebook .rf-page-heading time {
+    position: absolute;
+    right: 0;
+    top: -4px;
+    padding: 0;
+    font-size: 10px;
+  }
+  .rf-main-notebook .rf-page-heading h3 {
+    margin-top: 16px;
+  }
+}

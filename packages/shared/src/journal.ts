@@ -2,6 +2,18 @@ import { z } from 'zod';
 import { DailySnapshotSchema } from './daily.js';
 
 export const AvatarThemeSchema = z.enum(['forest', 'break', 'winter', 'summer', 'ears']);
+export const HabitIconSchema = z.enum([
+  'water',
+  'sport',
+  'moon',
+  'book',
+  'meal',
+  'study',
+  'walk',
+  'music',
+  'leaf',
+  'heart',
+]);
 const text = z.string().trim().min(1).max(300);
 export const JournalCommandSchema = z
   .object({
@@ -13,11 +25,24 @@ export const JournalCommandSchema = z
         .object({ type: z.literal('post'), text, mood: z.number().int().min(0).max(11).optional() })
         .strict(),
       z.object({ type: z.literal('reply'), eventId: z.uuid(), text }).strict(),
-      z.object({ type: z.literal('habit-add'), name: z.string().trim().min(1).max(12) }).strict(),
+      z
+        .object({
+          type: z.literal('habit-add'),
+          name: z.string().trim().min(1).max(12),
+          icon: HabitIconSchema.optional(),
+        })
+        .strict(),
       z.object({ type: z.literal('habit-remove'), id: z.uuid() }).strict(),
       z.object({ type: z.literal('habit-check'), id: z.uuid() }).strict(),
-      z.object({ type: z.literal('memo-add'), text }).strict(),
+      z.object({ type: z.literal('memo-add'), text, dueDate: z.iso.date().optional() }).strict(),
       z.object({ type: z.literal('memo-check'), id: z.uuid(), done: z.boolean() }).strict(),
+      z
+        .object({
+          type: z.literal('memo-reflection'),
+          id: z.uuid(),
+          reflection: z.string().trim().max(300),
+        })
+        .strict(),
     ]),
   })
   .strict();
@@ -35,7 +60,9 @@ export const JournalStateSchema = z.object({
     }),
   ),
   replies: z.record(z.uuid(), z.object({ text, createdAt: z.iso.datetime() })),
-  habits: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(12) })),
+  habits: z.array(
+    z.object({ id: z.uuid(), name: z.string().min(1).max(12), icon: HabitIconSchema.optional() }),
+  ),
   checks: z.array(
     z.object({
       id: z.uuid(),
@@ -45,7 +72,17 @@ export const JournalStateSchema = z.object({
       createdAt: z.iso.datetime(),
     }),
   ),
-  memos: z.array(z.object({ id: z.uuid(), text, done: z.boolean(), createdAt: z.iso.datetime() })),
+  memos: z.array(
+    z.object({
+      id: z.uuid(),
+      text,
+      done: z.boolean(),
+      createdAt: z.iso.datetime(),
+      dueDate: z.iso.date().optional(),
+      completedAt: z.iso.datetime().optional(),
+      reflection: z.string().max(300).optional(),
+    }),
+  ),
 });
 export type JournalState = z.infer<typeof JournalStateSchema>;
 export const JournalSnapshotSchema = z.object({

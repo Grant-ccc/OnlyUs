@@ -65,11 +65,18 @@ const base = 'http://127.0.0.1:17420';
     await page.waitForTimeout(100);
     assert.equal((await read()).state.checks.length, 1);
     await page.getByRole('tab', { name: '备忘录' }).click();
-    await page.getByLabel('新约定').fill('合成共同约定');
+    await click('添加备忘录');
+    await page.getByLabel('事件', { exact: true }).fill('合成共同约定');
+    await page.getByLabel('有截止日期').check();
+    await page.getByLabel('截止日期', { exact: true }).fill('2026-12-10');
     await click('记下来');
     await page.getByText('合成共同约定', { exact: true }).waitFor();
-    await page.locator('.rf-memo-note').first().click();
-    await click('记为已完成');
+    await click('完成：合成共同约定');
+    await page.locator('.rf-memo-note.done').waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await click('写下心得 ↗');
+    await page.getByLabel('完成后的心得').fill('合成心得：很开心');
+    await click('保存心得');
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     // Lose the response after the database commits; retry the same persisted request ID.
     let dropped = false;
@@ -80,11 +87,15 @@ const base = 'http://127.0.0.1:17420';
         await route.abort('failed');
       } else await route.continue();
     });
-    await page.getByLabel('新约定').fill('合成响应丢失约定');
+    await click('添加备忘录');
+    await page.getByLabel('事件', { exact: true }).fill('合成响应丢失约定');
     await click('记下来');
-    await page.getByRole('button', { name: '重试上次保存' }).waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: '重试上次保存' }).waitFor();
     assert.equal((await read()).state.memos.filter((m) => m.text === '合成响应丢失约定').length, 1);
-    await click('重试上次保存');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: '重试上次保存', exact: true })
+      .click();
     await page.getByRole('button', { name: '重试上次保存' }).waitFor({ state: 'hidden' });
     assert.equal((await read()).state.memos.filter((m) => m.text === '合成响应丢失约定').length, 1);
     await page.unroute('**/api/journal');
