@@ -481,12 +481,12 @@
   min-height: 108px;
 }
 .rf-thread-reply.rf-character-reply {
-  flex-direction: row-reverse;
+  flex-direction: row;
   justify-content: flex-end;
 }
 .rf-thread-reply.rf-character-reply p {
   background: #f4e6cf;
-  border-radius: 4px 14px 14px 14px;
+  border-radius: 14px 14px 4px 14px;
 }
 .rf-ai-reply-state {
   margin: 8px 0 0 44px;
@@ -497,4 +497,79 @@
   max-width: none;
   white-space: nowrap;
   font-size: 10px;
+}
+
+/* Thin navigation, with a separate settings destination. Preserve large touch targets. */
+.rf-home-tabs {
+  height: 52px;
+  min-height: 52px;
+  margin: 0 12px 2px;
+  padding: 4px 0;
+  gap: 0;
+  border: 0;
+  border-top: 1px solid #cdb29788;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.rf-tab-group {
+  display: contents;
+}
+.rf-home-tabs button {
+  flex: 1;
+  width: 25%;
+  min-height: 44px;
+  height: 44px;
+  padding: 4px;
+  align-content: center;
+  gap: 4px;
+  color: #a48772;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.rf-home-tabs button > svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  stroke-width: 1.5;
+}
+.rf-home-tabs button.active {
+  background: transparent;
+  color: #933e37;
+}
+.rf-home-tabs .rf-nav-dot {
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+}
+.rf-home-tabs button:focus-visible,
+.rf-icon-button:focus-visible {
+  outline: 2px solid #b48b70;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.rf-toolbar {
+  min-height: 52px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+.rf-toolbar .rf-icon-button,
+.rf-toolbar .rf-icon-button.rf-dark {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #91574a;
+  box-shadow: none;
+}
+.rf-toolbar .rf-icon-button svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.5;
+}
+.rf-toolbar .rf-icon-button.active {
+  background: #dec8ab33;
+  box-shadow: none;
 }

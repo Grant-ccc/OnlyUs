@@ -3,12 +3,7 @@ import { DEFAULT_DAILY_SCHEDULE, DAILY_SLOTS } from '@bys/shared';
 import { isAndroid } from './lan';
 import { useKeyboardVisible } from './useKeyboardVisible';
 import { Avatar, AvatarPairContext, avatarPairs, avatarSource } from './reference-flow/AvatarPair';
-import {
-  ItemSticker,
-  ReactionSticker,
-  NavigationSticker,
-  JournalVignette,
-} from './reference-flow/StickerArt';
+import { ItemSticker, ReactionSticker, JournalVignette } from './reference-flow/StickerArt';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type Page = 'home' | 'moments' | 'activity' | 'album' | 'photo' | 'chat';
@@ -131,6 +126,9 @@ function Icon({
   kind,
 }: {
   kind:
+    | 'notebook'
+    | 'habit-nav'
+    | 'memo-nav'
     | 'back'
     | 'chat'
     | 'edit'
@@ -156,6 +154,24 @@ function Icon({
     | 'plus';
 }) {
   const paths: Record<string, ReactNode> = {
+    notebook: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2.5" />
+        <path d="M9 3v18M12 8h4" />
+      </>
+    ),
+    'habit-nav': (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m7.5 12 3 3 6-6" />
+      </>
+    ),
+    'memo-nav': (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2.5" />
+        <path d="M9 8h6M9 12h6M9 16h3" />
+      </>
+    ),
     back: <path d="M14.5 5.5c-2 1.8-4.5 4-6 6.5 1.5 2.5 4 4.7 6 6.5" />,
     chat: (
       <>
@@ -588,13 +604,15 @@ export function JournalApp() {
         >
           <Icon kind={page === 'home' ? 'chat' : 'back'} />
         </button>
-        <button
-          className="rf-icon-button"
-          aria-label="连接与设置"
-          onClick={() => window.location.assign('/legacy.html#settings')}
-        >
-          <Icon kind="gear" />
-        </button>
+        {page !== 'home' && (
+          <button
+            className="rf-icon-button"
+            aria-label="连接与设置"
+            onClick={() => window.location.assign('/legacy.html#settings')}
+          >
+            <Icon kind="gear" />
+          </button>
+        )}
       </div>
       {title && <span className="rf-toolbar-title">{title}</span>}
       {page === 'home' ? (
@@ -1209,25 +1227,39 @@ export function JournalApp() {
             ) : null}
           </div>
           {page === 'home' && !keyboardVisible && (
-            <div className="rf-home-tabs" role="tablist" aria-label="日常分类">
-              {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
-                <button
-                  key={t}
-                  role="tab"
-                  aria-label={t}
-                  title={t}
-                  aria-selected={tab === t}
-                  className={tab === t ? 'active' : ''}
-                  onClick={() => {
-                    setTab(t);
-                    if (mainScroll.current) mainScroll.current.scrollTop = 0;
-                  }}
-                >
-                  <NavigationSticker section={t} />
-                  <span className="rf-nav-dot" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
+            <nav className="rf-home-tabs" aria-label="底部导航">
+              <div className="rf-tab-group" role="tablist" aria-label="日常分类">
+                {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
+                  <button
+                    key={t}
+                    role="tab"
+                    aria-label={t}
+                    title={t}
+                    aria-selected={tab === t}
+                    className={tab === t ? 'active' : ''}
+                    onClick={() => {
+                      setTab(t);
+                      if (mainScroll.current) mainScroll.current.scrollTop = 0;
+                    }}
+                  >
+                    <Icon
+                      kind={
+                        t === '日常记录' ? 'notebook' : t === '习惯打卡' ? 'habit-nav' : 'memo-nav'
+                      }
+                    />
+                    <span className="rf-nav-dot" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+              <button
+                aria-label="设置"
+                title="设置"
+                onClick={() => window.location.assign('/legacy.html#settings')}
+              >
+                <Icon kind="gear" />
+                <span className="rf-nav-dot" aria-hidden="true" />
+              </button>
+            </nav>
           )}
           {replyingTo && replyMoment && canReply(replyMoment) && (
             <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">
