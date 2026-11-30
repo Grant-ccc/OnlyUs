@@ -35,6 +35,16 @@ async function main() {
       0,
       'no redundant home button',
     );
+    assert.equal(
+      await page.locator('.rf-home-tabs [data-sticker^="navigation-"]').count(),
+      3,
+      'bottom menu contains three drawn icons',
+    );
+    assert.equal(
+      (await page.locator('.rf-home-tabs').innerText()).trim(),
+      '',
+      'icon-only visual menu keeps accessible names',
+    );
     const footer = page.locator('.rf-home-tabs');
     const footerY = (await footer.boundingBox()).y;
     await page.locator('.rf-main').evaluate((e) => {
@@ -201,10 +211,19 @@ async function main() {
     assert.equal(await page.locator('.rf-home-tabs').count(), 1);
     await page.getByRole('tab', { name: '备忘录' }).click();
     assert.equal(await page.locator('.rf-couple').count(), 0);
+    await page.locator('.rf-toast').waitFor({ state: 'hidden' });
+    await shot('memo');
+    await click('查看约定：一起试试新菜谱');
+    await click('记为已完成');
+    assert.equal(await page.locator('.rf-note-done').count(), 1);
+    await click('查看约定：一起试试新菜谱');
+    await click('设为待完成');
     await page.getByRole('tab', { name: '习惯打卡' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
     await page.locator('.rf-habit').filter({ hasText: '喝水' }).click();
     assert.equal(await page.locator('.rf-habit.done svg').count(), 1);
+    assert.match(await page.locator('.rf-habit-summary').innerText(), /1/);
+    await page.locator('.rf-toast').waitFor({ state: 'hidden' });
     await shot('habits');
     await page.getByRole('tab', { name: '日常记录' }).click();
     await click('打开最新动态');
@@ -230,6 +249,15 @@ async function main() {
           'toolbar icons centered',
         );
       }
+      for (const section of ['习惯打卡', '备忘录']) {
+        await page.getByRole('tab', { name: section }).click();
+        assert.equal(
+          await page.locator('.rf-main').evaluate((e) => e.scrollWidth <= e.clientWidth),
+          true,
+          `notebook fits at ${width}`,
+        );
+      }
+      await page.getByRole('tab', { name: '日常记录' }).click();
       await click('选择下次外出物品');
       const box = await page.getByRole('dialog').boundingBox();
       const phone = await page.locator('.rf-phone').boundingBox();

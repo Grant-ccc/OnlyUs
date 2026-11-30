@@ -345,10 +345,27 @@ a:focus-visible {
   background: transparent;
   color: var(--wine);
   font-size: 13px;
+  display: grid;
+  justify-items: center;
+  position: relative;
+  padding: 2px 3px 6px;
+}
+.rf-home-tabs .rf-sticker {
+  width: 43px;
+  height: 43px;
+}
+.rf-nav-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: transparent;
+}
+.rf-home-tabs .active .rf-nav-dot {
+  background: var(--wine);
 }
 .rf-home-tabs .active {
-  background: #f0ccb0;
-  border-color: var(--line);
+  background: #f3e2cb;
+  border-color: transparent;
 }
 .rf-home-sheet {
   position: relative;
@@ -989,53 +1006,6 @@ a:focus-visible {
   width: 32px;
   height: 32px;
 }
-.rf-memo-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 15px 9px;
-  border: 0;
-  border-bottom: 1px dotted #dcc1a5;
-  width: 100%;
-  text-align: left;
-  background: none;
-  color: #77533d;
-}
-.rf-memo-row > span:first-child {
-  color: #bd8766;
-}
-.rf-memo-row > span:nth-last-child(2) {
-  flex: 1;
-  font-size: 11px;
-  line-height: 1.8;
-}
-.rf-memo-row > small {
-  flex: none;
-  font-size: 9px;
-  color: #ba8161;
-}
-.rf-memo-row .rf-avatar {
-  width: 25px;
-  height: 25px;
-}
-.rf-memo-row.done {
-  opacity: 0.65;
-}
-.rf-pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  font-size: 10px;
-}
-.rf-pagination button {
-  border: 1px solid #d1a78c;
-  border-radius: 5px;
-  padding: 3px 18px;
-  font-size: 22px;
-  color: #ac7455;
-  background: #f3d5b8;
-}
 .rf-dialog {
   position: fixed;
   top: 50%;
@@ -1442,5 +1412,300 @@ a:focus-visible {
   }
   .rf-reaction-picker button:active .rf-sticker {
     transform: scale(0.9) rotate(-6deg);
+  }
+}
+
+/* Notebook spreads share the existing paper, tape and seal vocabulary. */
+.rf-main-notebook .rf-home-sheet {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.rf-notebook {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  padding: 24px 16px 12px 26px;
+  border: 1px solid #dcc0a4;
+  border-radius: 7px 17px 10px 6px;
+  background: #fff9eb;
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, #c8a88117 27px 28px);
+  box-shadow: 3px 3px 0 #e7d6bf;
+}
+.rf-notebook::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 21px;
+  bottom: 15px;
+  width: 6px;
+  background: radial-gradient(circle at 50% 50%, #ddc5a8 2px, transparent 2.5px) 0 0/6px 33px;
+}
+.rf-notebook::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(135deg, transparent 49%, #e9d4b8 50%, #fff5df 54%);
+  border-radius: 0 0 9px;
+  pointer-events: none;
+}
+.rf-page-heading {
+  position: relative;
+  padding: 0 0 16px;
+}
+.rf-paper-tag {
+  display: inline-block;
+  transform: rotate(-3deg);
+  background: #e5c8ac99;
+  padding: 5px 8px;
+  font:
+    8px Georgia,
+    serif;
+  letter-spacing: 1.4px;
+}
+.rf-page-heading time {
+  float: right;
+  padding-top: 5px;
+  color: #a38167;
+  font:
+    italic 12px Georgia,
+    serif;
+}
+.rf-page-heading h3 {
+  margin: 18px 0 7px;
+  color: var(--wine);
+  font:
+    600 25px 'KaiTi',
+    serif;
+}
+.rf-page-heading p {
+  margin: 0;
+  font-size: 10px;
+  color: #a07f69;
+}
+.rf-habit-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 8px 1px 12px;
+  border-bottom: 1px dashed #dcc0a4;
+  margin-bottom: 15px;
+  font-size: 9px;
+  color: #a07f69;
+}
+.rf-habit-summary > strong {
+  margin-left: auto;
+  font:
+    italic 30px Georgia,
+    serif;
+  color: #91574a;
+}
+.rf-habit-summary small {
+  font:
+    13px Georgia,
+    serif;
+  color: #a07f69;
+}
+.rf-notebook .rf-habits {
+  min-height: 0;
+  padding: 0 0 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px 9px;
+}
+.rf-notebook .rf-habit {
+  position: relative;
+  min-height: 115px;
+  border: 1px solid #e0c3a6;
+  border-radius: 4px 7px 4px 6px;
+  background: #fff6e7;
+  padding: 12px 2px 8px;
+  gap: 7px;
+  transform: rotate(-1.5deg);
+  box-shadow: 1px 3px 0 #d7bc9f22;
+}
+.rf-notebook .rf-habit:nth-child(even) {
+  transform: rotate(1.8deg);
+}
+.rf-notebook .rf-habit::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 25px;
+  height: 9px;
+  background: repeating-linear-gradient(45deg, #d9b4a477 0 3px, #ebcbb877 3px 6px);
+}
+.rf-notebook .rf-habit > span {
+  width: 39px;
+  height: 39px;
+  border-width: 2px;
+  box-shadow: none;
+}
+.rf-notebook .rf-habit > span svg {
+  width: 23px;
+  height: 23px;
+}
+.rf-notebook .rf-habit small {
+  font-size: 7px;
+}
+.rf-notebook .rf-habit strong {
+  font-size: 11px;
+}
+.rf-notebook .rf-add {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+.rf-notebook .rf-add::before {
+  display: none;
+}
+.rf-notebook .rf-manage {
+  position: static;
+  margin: 0 0 0 auto;
+  width: 32px;
+  height: 32px;
+}
+.rf-notebook-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 24px;
+  min-height: 145px;
+}
+.rf-journal-vignette {
+  width: 190px;
+  height: 100px;
+  max-width: 77%;
+  opacity: 0.9;
+}
+.rf-page-seal {
+  margin-right: auto;
+  width: 53px;
+  height: 53px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  transform: rotate(-12deg);
+  border: 3px double #bb8e71;
+  border-radius: 50%;
+  outline: 1px dashed #cfab8d;
+  outline-offset: 3px;
+  color: #bb8e71;
+  font:
+    15px/1.2 'KaiTi',
+    serif;
+}
+.rf-page-number {
+  flex-basis: 100%;
+  text-align: center;
+  margin-top: 13px;
+  font:
+    9px Georgia,
+    serif;
+  color: #b89c83;
+}
+.rf-memo-caption {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 25px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #dcc0a4;
+  color: #a07f69;
+  font-size: 10px;
+}
+.rf-memo-note {
+  position: relative;
+  display: block;
+  border: 1px solid #dbb597;
+  border-radius: 3px 6px 18px 4px;
+  padding: 22px 15px 15px;
+  text-align: left;
+  color: #7e5040;
+  background: #f8e9cc;
+  background-image: repeating-linear-gradient(0deg, transparent 0 24px, #c8a88120 24px 25px);
+  box-shadow: 3px 5px 8px #a9805c17;
+  transform: rotate(-2deg);
+}
+.rf-note-tape {
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 23px);
+  width: 46px;
+  height: 17px;
+  background: repeating-linear-gradient(45deg, #d4b19c99 0 4px, #e4c6af99 4px 8px);
+  transform: rotate(4deg);
+}
+.rf-note-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 9px;
+  color: #a07f69;
+}
+.rf-note-author .rf-avatar {
+  width: 26px;
+  height: 26px;
+}
+.rf-memo-note > strong {
+  display: block;
+  margin: 18px 0 24px;
+  font:
+    24px/1.6 'KaiTi',
+    serif;
+}
+.rf-note-bottom {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 8px;
+  color: #a07f69;
+}
+.rf-note-bottom > span:last-child {
+  color: #9b5d4b;
+}
+.rf-note-done {
+  position: absolute;
+  right: 13px;
+  top: 20px;
+  border: 3px double #9aa47e;
+  border-radius: 50%;
+  transform: rotate(12deg);
+  color: #859163;
+  padding: 12px 7px;
+  font:
+    15px 'KaiTi',
+    serif;
+}
+.rf-memo-note.done > strong {
+  color: #9b927d;
+}
+.rf-margin-note {
+  flex-basis: 100%;
+  font:
+    16px 'KaiTi',
+    serif;
+  color: #b09077;
+  transform: rotate(-4deg);
+  margin: 0 0 -3px;
+}
+@media (max-width: 350px) {
+  .rf-notebook {
+    padding-left: 23px;
+    padding-right: 12px;
+  }
+  .rf-notebook .rf-habits {
+    gap: 14px 6px;
+  }
+  .rf-memo-note > strong {
+    font-size: 22px;
   }
 }

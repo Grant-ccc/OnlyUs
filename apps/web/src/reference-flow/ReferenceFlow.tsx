@@ -1,4 +1,4 @@
-import { ItemSticker, ReactionSticker } from './StickerArt';
+import { ItemSticker, ReactionSticker, NavigationSticker, JournalVignette } from './StickerArt';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type Page = 'home' | 'moments' | 'activity' | 'album' | 'photo' | 'chat';
@@ -714,7 +714,10 @@ export function ReferenceFlow() {
                 ? tab
                 : undefined,
         )}
-        <div className={`rf-main rf-main-${page}`} ref={mainScroll}>
+        <div
+          className={`rf-main rf-main-${page} ${page === 'home' && tab !== '日常记录' ? 'rf-main-notebook' : ''}`}
+          ref={mainScroll}
+        >
           {page === 'home' ? (
             <>
               {tab === '日常记录' && (
@@ -797,7 +800,21 @@ export function ReferenceFlow() {
                     {tripCards()}
                   </>
                 ) : tab === '习惯打卡' ? (
-                  <Panel title="习惯打卡">
+                  <section className="rf-notebook rf-habit-notebook" aria-label="习惯手账页">
+                    <header className="rf-page-heading">
+                      <span className="rf-paper-tag">DAILY NOTES</span>
+                      <time>11 / 29</time>
+                      <h3>日常小习惯</h3>
+                      <p>今天的打卡，盖在这一页。</p>
+                    </header>
+                    <div className="rf-habit-summary">
+                      <span>今日留痕</span>
+                      <strong>
+                        {habits.filter((h) => h.done).length}
+                        <small> / {habits.length}</small>
+                      </strong>
+                      <span>项已完成</span>
+                    </div>
                     <div className="rf-habits">
                       {habits.map((h) => (
                         <button
@@ -843,29 +860,61 @@ export function ReferenceFlow() {
                     >
                       ☷
                     </button>
-                  </Panel>
+                    <footer className="rf-notebook-foot">
+                      <div className="rf-page-seal">
+                        日常
+                        <br />
+                        印记
+                      </div>
+                      <JournalVignette />
+                      <span className="rf-page-number">— 01 —</span>
+                    </footer>
+                  </section>
                 ) : (
-                  <Panel title="两人的备忘录">
+                  <section className="rf-notebook rf-memo-notebook" aria-label="两人备忘手账页">
+                    <header className="rf-page-heading">
+                      <span className="rf-paper-tag">OUR LITTLE PLANS</span>
+                      <time>11 / 29</time>
+                      <h3>留给我们的小事</h3>
+                      <p>{memoDone ? '这一件，已经一起完成。' : '有些事，想和你一起做。'}</p>
+                    </header>
+                    <div className="rf-memo-caption">
+                      <span>{memoDone ? '已完成' : '待完成'}</span>
+                      <span>01 件小事</span>
+                    </div>
                     <button
-                      className={`rf-memo-row ${memoDone ? 'done' : ''}`}
+                      className={`rf-memo-note ${memoDone ? 'done' : ''}`}
+                      aria-label="查看约定：一起试试新菜谱"
                       onClick={() => setOverlay('memo')}
                     >
-                      <span>{memoDone ? '✓' : '○'}</span>
-                      <Avatar />
-                      <span>找一个晚上，一起试试新菜谱</span>
-                      <small>{memoDone ? '查看详情' : '待完成'}</small>
+                      <span className="rf-note-tape" aria-hidden="true" />
+                      <span className="rf-note-author">
+                        <Avatar />
+                        <span>和李泽言一起</span>
+                      </span>
+                      <strong>
+                        找一个晚上，
+                        <br />
+                        一起试试新菜谱
+                      </strong>
+                      <span className="rf-note-bottom">
+                        <span>{memoDone ? '已经完成' : '尚未约定日期'}</span>
+                        <span>
+                          翻开便签 <span aria-hidden="true">↗</span>
+                        </span>
+                      </span>
+                      {memoDone && (
+                        <span className="rf-note-done" aria-hidden="true">
+                          已完成
+                        </span>
+                      )}
                     </button>
-                    <p className="rf-empty-note">预览只演示约定详情和完成动线。</p>
-                    <div className="rf-pagination">
-                      <button disabled aria-label="上一页">
-                        ‹
-                      </button>
-                      <span>1 / 1</span>
-                      <button disabled aria-label="下一页">
-                        ›
-                      </button>
-                    </div>
-                  </Panel>
+                    <footer className="rf-notebook-foot">
+                      <span className="rf-margin-note">两杯热饮，一页约定。</span>
+                      <JournalVignette />
+                      <span className="rf-page-number">— 02 —</span>
+                    </footer>
+                  </section>
                 )}
               </div>
             </>
@@ -1063,6 +1112,8 @@ export function ReferenceFlow() {
               <button
                 key={t}
                 role="tab"
+                aria-label={t}
+                title={t}
                 aria-selected={tab === t}
                 className={tab === t ? 'active' : ''}
                 onClick={() => {
@@ -1070,7 +1121,8 @@ export function ReferenceFlow() {
                   if (mainScroll.current) mainScroll.current.scrollTop = 0;
                 }}
               >
-                {t}
+                <NavigationSticker section={t} />
+                <span className="rf-nav-dot" aria-hidden="true" />
               </button>
             ))}
           </div>

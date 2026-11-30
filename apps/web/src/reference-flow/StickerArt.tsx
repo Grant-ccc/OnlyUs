@@ -1,5 +1,69 @@
 import type { ReactNode } from 'react';
 
+export function NavigationSticker({ section }: { section: string }) {
+  const drawings: Record<string, ReactNode> = {
+    日常记录: (
+      <>
+        <path d="M18 12h37q8 0 8 8v47H24q-9 0-9-9V21q0-9 3-9Z" fill="#d2a68e" />
+        <path d="M25 14v45m0 0h38M25 59q-10 0-10 8" />
+        <rect x="32" y="23" width="23" height="25" rx="5" fill="#fff4df" />
+        <path d="M43 31c-10-10-17 3 0 13 17-10 10-23 0-13Z" fill="#c88980" />
+        <path d="M58 65v9l-5-3-5 3v-9" fill="#b4c5ad" />
+      </>
+    ),
+    习惯打卡: (
+      <>
+        <path d="M22 17h37q7 0 7 7v39q0 7-7 7H22q-7 0-7-7V24q0-7 7-7Z" fill="#c2cbae" />
+        <path d="M16 32h49M27 10v15m26-15v15" strokeWidth="4" />
+        <rect x="25" y="40" width="31" height="23" rx="5" fill="#fff4df" />
+        <path d="m32 51 6 6 12-12" stroke="#8f9c79" strokeWidth="4" />
+      </>
+    ),
+    备忘录: (
+      <>
+        <path d="M20 14h43v47L49 74H20q-5 0-5-6V20q0-6 5-6Z" fill="#ead5aa" />
+        <path d="M49 74V62q0-5 5-5h9" fill="#fff4df" />
+        <path d="m29 9 24 4-2 10-24-4Z" fill="#d9a08a" stroke="none" />
+        <path d="M26 34h26M26 44h22M26 54h12" />
+        <path d="m61 7 3 5m5 1 4-2" stroke="#b4c5ad" />
+      </>
+    ),
+  };
+  return <Sticker kind={`navigation-${section}`}>{drawings[section]}</Sticker>;
+}
+
+export function JournalVignette() {
+  return (
+    <svg
+      viewBox="0 0 230 120"
+      className="rf-journal-vignette"
+      fill="none"
+      stroke="#a67a65"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <ellipse cx="116" cy="100" rx="100" ry="9" fill="#e4cbb733" stroke="none" />
+      <g transform="rotate(-8 70 80)">
+        <path d="M25 65h84v29H25q-10 0-10-14t10-15Z" fill="#c0c8b1" />
+        <path d="M25 72h84v14H25q-6 0-6-7t6-7Z" fill="#fff6e5" />
+        <path d="m87 73-2 30-7-4-7 3 1-29" fill="#d4a08c" />
+        <path d="M28 79h36" stroke="#e5ccb5" />
+      </g>
+      <path d="M118 50h40v32q0 18-20 18t-20-18Z" fill="#edd7b8" />
+      <path d="M158 56q19-4 18 11t-18 13" />
+      <ellipse cx="138" cy="50" rx="20" ry="5" fill="#fff5df" />
+      <path d="M177 45h33v27q0 16-16 16t-17-16Z" fill="#c6ccbe" />
+      <path d="M210 50q16-3 15 10t-15 12" />
+      <ellipse cx="193" cy="45" rx="16" ry="4" fill="#fff5df" />
+      <path d="M135 32q-7-7 0-14m58 13q-7-7 0-14" stroke="#c8a98c" />
+      <path d="M161 15c-9-12-20 2 0 14 20-12 9-26 0-14Z" fill="#d4a08c" stroke="none" />
+      <path d="M32 28q9-16 21-6t23-3m-35 18 4-1m-20 8 3-1" stroke="#c3b89e" strokeDasharray="2 5" />
+    </svg>
+  );
+}
+
 // Small journal stickers: shared round outlines, quiet fills and no font/emoji dependency.
 function Sticker({ children, kind }: { children: ReactNode; kind: string }) {
   return (
