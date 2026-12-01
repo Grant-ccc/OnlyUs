@@ -249,6 +249,45 @@ test(
         outcomes.some((r) => r.status === 'rejected' && r.reason.code === 'AI_BUDGET_EXCEEDED'),
       );
       assert.equal(calls, beforeBudgetCalls + 1);
+      // Production-style delivery is durable, delayed and processed once after reconnect.
+      const delayedSource = await create();
+      const snapshot = {
+        today: '2026-12-01',
+        events: [],
+        current: { kind: 'work', label: '在工作' },
+      } as unknown as import('@bys/shared').DailySnapshot;
+      const delayed = () =>
+        new MysqlChatAi(
+          pool,
+          { ...config, monthlyLimit: 5 },
+          provider,
+          { userId, relationshipId },
+          async () => snapshot,
+        );
+      const beforeDelayed = calls;
+      assert.equal(
+        (await delayed().reply(delayedSource.conversationId, delayedSource.sourceId, false)).state,
+        'running',
+      );
+      await delayed().advance();
+      assert.equal(calls, beforeDelayed);
+      await pool.execute('UPDATE chat_deliveries SET due_at=UTC_TIMESTAMP(3) WHERE message_id=?', [
+        delayedSource.sourceId,
+      ]);
+      await delayed().advance();
+      assert.equal(calls, beforeDelayed + 1);
+      assert.equal(
+        (await delayed().status(delayedSource.conversationId, delayedSource.sourceId)).state,
+        'succeeded',
+      );
+      assert((await delayed().overview()).receipts[delayedSource.sourceId]);
+      await delayed().markRead(delayedSource.conversationId);
+      const lastDelivered = (
+        await delayed().status(delayedSource.conversationId, delayedSource.sourceId)
+      ).message!;
+      assert((await delayed().overview()).receipts[lastDelivered.id]);
+      await delayed().advance();
+      assert.equal(calls, beforeDelayed + 1);
       // Crash-style persisted running row is never automatically dispatched a second time.
       const stalled = await create();
       await pool.execute(

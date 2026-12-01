@@ -48,6 +48,7 @@ test(
       assert.equal(outing.item, 'book');
       assert.match(outing.text, /书/);
       assert.equal(out.nextOutingDay, '2026-11-30');
+      assert.equal(out.settings.nextItem, null, 'carried item is consumed exactly once');
       const routeBefore = out.events.map((e) => e.id);
       assert.deepEqual(
         (await daily.read()).events.map((e) => e.id),

@@ -1,3 +1,4 @@
+import { JournalNav } from './JournalNav';
 import { useLiveJournal, projectJournal, reactionIds } from './live-journal';
 import { DEFAULT_DAILY_SCHEDULE, DAILY_SLOTS } from '@bys/shared';
 import { isAndroid } from './lan';
@@ -421,7 +422,9 @@ export function JournalApp() {
   const avatarPair = avatarPairs.find((p) => p.id === live.data?.state.avatar) ?? avatarPairs[0]!;
   const carried = live.data?.daily.settings.nextItem ?? null;
   const keyboardVisible = useKeyboardVisible();
-  const [tab, setTab] = useState<HomeTab>('日常记录');
+  const [tab, setTab] = useState<HomeTab>(() =>
+    location.hash === '#habits' ? '习惯打卡' : location.hash === '#memos' ? '备忘录' : '日常记录',
+  );
   const [memoText, setMemoText] = useState('');
   const [memoId, setMemoId] = useState<string | null>(null);
   const memos = live.data?.state.memos ?? [];
@@ -488,7 +491,13 @@ export function JournalApp() {
   const dialog = useRef<HTMLDialogElement>(null);
   const item = items.find((i) => i.id === selectedItem);
   const packing = items.find((i) => i.id === carried);
-  const latestMoment = moments[0];
+  const latestMoments = moments.slice(0, 2);
+  const unCommented = moments.some(canReply);
+  const activityScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (page === 'activity' && live.data && activityScroll.current)
+      activityScroll.current.scrollTop = activityScroll.current.scrollHeight;
+  }, [page, !!live.data]);
   const replyMoment = moments.find((m) => m.id === replyingTo);
   useEffect(() => {
     if (!notice) return;
@@ -771,36 +780,38 @@ export function JournalApp() {
                 {tab === '日常记录' && (
                   <>
                     {' '}
-                    <div className="rf-journal-heading">
-                      <small>我们的手账</small>
-                      <h2>今天，也在一起</h2>
-                      <time>{dateLabel.replace('.', '·')}</time>
-                    </div>
-                    <section className="rf-couple">
-                      <div>
-                        <Avatar you />
-                        <span>你</span>
+                    <div className="rf-home-identity">
+                      <div className="rf-journal-heading">
+                        <small>我们的手账</small>
+                        <h2>今天，也在一起</h2>
+                        <time>{dateLabel.replace('.', '·')}</time>
                       </div>
-                      <span className="rf-between">♡</span>
-                      <div>
-                        <Avatar />
-                        <span>李泽言</span>
-                      </div>
-                      <button
-                        className="rf-daily-button"
-                        onClick={() => {
-                          setScheduleDraft(schedule);
-                          setOverlay('schedule');
-                        }}
-                      >
-                        两人的
-                        <br />
-                        日常<small>查看作息</small>
+                      <section className="rf-couple">
+                        <div>
+                          <Avatar you />
+                          <span>你</span>
+                        </div>
+                        <span className="rf-between">♡</span>
+                        <div>
+                          <Avatar />
+                          <span>李泽言</span>
+                        </div>
+                        <button
+                          className="rf-daily-button"
+                          onClick={() => {
+                            setScheduleDraft(schedule);
+                            setOverlay('schedule');
+                          }}
+                        >
+                          两人的
+                          <br />
+                          日常<small>查看作息</small>
+                        </button>
+                      </section>
+                      <button className="rf-pair-switch" onClick={() => setOverlay('avatars')}>
+                        换一对头像 <span aria-hidden="true">↗</span>
                       </button>
-                    </section>
-                    <button className="rf-pair-switch" onClick={() => setOverlay('avatars')}>
-                      换一对头像 <span aria-hidden="true">↗</span>
-                    </button>
+                    </div>
                   </>
                 )}
                 <div className="rf-home-sheet">
@@ -808,18 +819,24 @@ export function JournalApp() {
                     <>
                       <Panel
                         title="此时此刻"
+                        right={
+                          unCommented ? (
+                            <i className="journal-unread" aria-label="有未评论的新动态" />
+                          ) : undefined
+                        }
 
                         onClick={() => navigate('moments')}
                       >
-                        <div className="rf-moment-summary">
-                          <time>{latestMoment?.date ?? dateLabel}</time>
-                          {latestMoment?.mood !== undefined && (
-                            <MoodToken index={latestMoment!.mood!} />
-                          )}
-                          <span>
-                            {latestMoment?.text ?? '这里还没有内容。先记录今天的心情吧。'}
-                          </span>
-                        </div>
+                        {latestMoments.length ? (
+                          latestMoments.map((moment) => (
+                            <div className="rf-moment-summary" key={moment.id}>
+                              <time>{moment.date}</time>
+                              <span>{moment.text}</span>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="rf-empty-note">记录今天的一点心情吧。</p>
+                        )}
                       </Panel>
                       <Panel
                         title="最新动态"
@@ -1048,7 +1065,7 @@ export function JournalApp() {
                     title="李泽言"
                     right={<small>{live.data?.daily.current.label ?? '待连接'}</small>}
                   >
-                    <div className="rf-activity-scroll">
+                    <div className="rf-activity-scroll" ref={activityScroll}>
                       <ol className="rf-activity-list">
                         {activity.map((a) => (
                           <li key={a.id} className={reactingTo === a.id ? 'is-reacting' : ''}>
@@ -1071,7 +1088,13 @@ export function JournalApp() {
                               </span>
                               <p>{a.text}</p>
                               {a.owner === 'you' ? (
-                                <small>已打卡</small>
+                                a.reaction ? (
+                                  <span aria-label={`李泽言回应：${a.reaction}`}>
+                                    <ReactionSticker name={a.reaction} />
+                                  </span>
+                                ) : (
+                                  <small>已打卡</small>
+                                )
                               ) : (
                                 <button
                                   className={`rf-respond ${a.reaction ? 'responded' : ''}`}
@@ -1226,40 +1249,26 @@ export function JournalApp() {
               </article>
             ) : null}
           </div>
-          {page === 'home' && !keyboardVisible && (
-            <nav className="rf-home-tabs" aria-label="底部导航">
-              <div className="rf-tab-group" role="tablist" aria-label="日常分类">
-                {(['日常记录', '习惯打卡', '备忘录'] as HomeTab[]).map((t) => (
-                  <button
-                    key={t}
-                    role="tab"
-                    aria-label={t}
-                    title={t}
-                    aria-selected={tab === t}
-                    className={tab === t ? 'active' : ''}
-                    onClick={() => {
-                      setTab(t);
-                      if (mainScroll.current) mainScroll.current.scrollTop = 0;
-                    }}
-                  >
-                    <Icon
-                      kind={
-                        t === '日常记录' ? 'notebook' : t === '习惯打卡' ? 'habit-nav' : 'memo-nav'
-                      }
-                    />
-                    <span className="rf-nav-dot" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-              <button
-                aria-label="设置"
-                title="设置"
-                onClick={() => window.location.assign('/legacy.html#settings')}
-              >
-                <Icon kind="gear" />
-                <span className="rf-nav-dot" aria-hidden="true" />
-              </button>
-            </nav>
+          {!keyboardVisible && (
+            <JournalNav
+              active={
+                page === 'home'
+                  ? tab === '习惯打卡'
+                    ? 'habits'
+                    : tab === '备忘录'
+                      ? 'memos'
+                      : 'home'
+                  : ''
+              }
+              onSelect={(id) => {
+                if (id === 'chat' || id === 'settings') {
+                  window.location.assign(`/legacy.html#${id}`);
+                  return;
+                }
+                navigate('home');
+                setTab(id === 'habits' ? '习惯打卡' : id === 'memos' ? '备忘录' : '日常记录');
+              }}
+            />
           )}
           {replyingTo && replyMoment && canReply(replyMoment) && (
             <div className="rf-reply-sheet" role="region" aria-label="回复此时此刻">

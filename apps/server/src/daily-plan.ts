@@ -44,7 +44,8 @@ const outings: Record<string, [string, string][]> = {
     ['沿途的颜色', '拿着相机走了一段。树叶的颜色比前些天深了，留了几张。'],
   ],
 };
-export function outingText(day: string, item: DailyItem) {
+export function outingText(day: string, item: DailyItem | null) {
+  if (!item) return ['出门走走', '沿着街走一段，看看今天的风景。'] as [string, string];
   const variant = Number(day.replaceAll('-', '')) % 3;
   if (outings[item]) return outings[item]![variant]!;
   const extras: Record<string, [string, string]> = {
@@ -58,7 +59,7 @@ export function outingText(day: string, item: DailyItem) {
 }
 export interface DailyPlan {
   schedule: DailySettings['schedule'];
-  item: DailyItem;
+  item: DailyItem | null;
   events: DailyEvent[];
   detailsVersion?: number;
 }
@@ -112,7 +113,8 @@ export function currentDailyState(plan: DailyPlan, day: string, now: Date) {
   };
 }
 
-export function departureText(item: DailyItem) {
+export function departureText(item: DailyItem | null) {
+  if (!item) return '出门走走，沿着街走一段。';
   const names = {
     umbrella: '折叠伞',
     book: '书',
@@ -189,7 +191,10 @@ export function enrichDailyPlan(
   for (let i = 0; i < cores.length; i++) {
     const parent = cores[i]!;
     if ((onlyKind && parent.kind !== onlyKind) || Date.parse(parent.occurredAt) <= after) continue;
-    if (parent.kind === 'outing') { parent.title = '出门走走'; parent.text = departureText(plan.item); }
+    if (parent.kind === 'outing') {
+      parent.title = '出门走走';
+      parent.text = departureText(plan.item);
+    }
     const next = cores[i + 1];
     if (!next) continue;
     const start = Date.parse(parent.occurredAt),

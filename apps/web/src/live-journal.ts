@@ -228,7 +228,7 @@ export function projectJournal(data: JournalSnapshot | null) {
         text: `我的${c.name}打卡已完成`,
         icon: '✓',
         owner: 'you' as const,
-        reaction: undefined,
+        reaction: c.characterReaction ? reactionNames[c.characterReaction] : undefined,
         createdAt: c.createdAt,
       })),
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));

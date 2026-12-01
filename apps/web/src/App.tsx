@@ -1,5 +1,15 @@
+import { transport } from './lan';
+import { JournalNav } from './JournalNav';
 import { avatarSource, avatarPairs } from './reference-flow/AvatarPair';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   SendMessageSchema,
   type Conversation,
@@ -185,6 +195,7 @@ export function App() {
   const [service, setService] = useState<ServiceHealth | null>(null),
     [conversations, setConversations] = useState<Conversation[]>([]),
     [conversationId, setConversationId] = useState('');
+  const [receipts, setReceipts] = useState<Record<string, string>>({});
   const [messages, setMessages] = useState<Message[]>([]),
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState('');
@@ -273,10 +284,50 @@ export function App() {
       if (noticeRef.current) clearTimeout(noticeRef.current);
     };
   }, [refresh]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (page === 'chat')
-      historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight, behavior: 'smooth' });
+      historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight, behavior: 'instant' });
   }, [messages, outbox, page, sending, replying, keyboardVisible]);
+  useEffect(() => {
+    if (!conversationId || !connectedForPolling()) return;
+    let alive = true,
+      busy = false;
+    async function poll() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const [history, overview] = await Promise.all([
+          loadHistory(conversationId),
+          transport('/api/chat/overview'),
+        ]);
+        if (!alive) return;
+        setMessages((old) => (JSON.stringify(old) === JSON.stringify(history) ? old : history));
+        if (overview.status === 200) setReceipts(overview.data.receipts);
+        const el = historyRef.current;
+        if (page === 'chat' && el && el.scrollHeight - el.scrollTop - el.clientHeight < 50)
+          await transport(`/api/conversations/${conversationId}/read`, {
+            method: 'POST',
+            body: '{}',
+          });
+        const last = history.filter((m) => m.role === 'user').at(-1);
+        if (last && !history.some((m) => m.replyToMessageId === last.id))
+          setReply(await replyStatus(conversationId, last.id));
+      } catch {
+        /* Keep confirmed history on a transient outage. */
+      } finally {
+        busy = false;
+      }
+    }
+    function connectedForPolling() {
+      return service?.database === 'connected';
+    }
+    void poll();
+    const timer = setInterval(() => void poll(), 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [conversationId, page, service?.database]);
   async function askForReply(messageId: string, retry = false, checkOnly = false) {
     if (replyRef.current || !conversationId) return;
     replyRef.current = true;
@@ -624,10 +675,19 @@ export function App() {
                     hour: '2-digit',
                     minute: '2-digit',
                   })}
+                  {m.role === 'user' && <span> · {receipts[m.id] ? '已读' : '未读'}</span>}
                 </time>
               </div>
             </div>
           ))}
+          {messages.length > 0 &&
+            receipts[messages.at(-1)!.id] &&
+            Date.now() -
+              Math.max(
+                Date.parse(messages.at(-1)!.createdAt),
+                Date.parse(receipts[messages.at(-1)!.id]!),
+              ) >=
+              600000 && <p className="chat-session-end">这一段对话已收好，下次聊点新的。</p>}
           {replyPhase === 'checking' && (
             <div className="reply-control" role="status">
               正在检查记录…
@@ -637,25 +697,24 @@ export function App() {
             <div className="message him">
               <Avatar />
               <div className="bubble" role="status">
-                正在输入…
+                {lastUser && receipts[lastUser.id] ? '正在回复…' : '正在送达…'}
               </div>
             </div>
           )}
-          {aiEnabled && needsReply && !replying && (
+          {aiEnabled && needsReply && !replying && reply?.state === 'running' && (
+            <div className="reply-control" role="status">
+              {lastUser && receipts[lastUser.id] ? '已读，稍后回复' : '消息已送达'}
+            </div>
+          )}
+          {aiEnabled && needsReply && !replying && reply?.state !== 'running' && (
             <div className="reply-control">
-              <p role="status">
-                {replyError ||
-                  reply?.error?.message ||
-                  (reply?.state === 'running'
-                    ? '回复结果待确认，请检查记录。'
-                    : '这条消息尚未收到回复。')}
-              </p>
+              <p role="status">{replyError || reply?.error?.message || '这条消息尚未收到回复。'}</p>
               {(!reply || reply.state === 'idle') && !replyError && (
                 <button className="pill" onClick={() => void askForReply(lastUser.id)}>
                   让他回复
                 </button>
               )}
-              {(reply?.state === 'running' || !!replyError) && (
+              {!!replyError && (
                 <button className="pill" onClick={() => void askForReply(lastUser.id, false, true)}>
                   检查回复结果
                 </button>
@@ -749,7 +808,7 @@ export function App() {
               {statusText}
               <br />
               {isAndroid()
-                ? '可用 Tailscale 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
+                ? '可用 EasyTier 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
                 : '电脑开发预览；手机版使用独立的 HTTPS 私人连接。'}
             </p>
             {loadError && <p className="connection-error">{loadError}</p>}
@@ -990,25 +1049,17 @@ export function App() {
                         'home',
                       )}
         </div>
-        <nav className="bottom-nav" aria-label="主导航">
-          {(
-            [
-              { id: 'home', name: '日常', icon: 'home' },
-              { id: 'chat', name: '聊天', icon: 'chat' },
-              { id: 'album', name: '回忆', icon: 'album' },
-            ] as const
-          ).map((n) => (
-            <button
-              key={n.id}
-              onClick={() => go(n.id)}
-              className={page === n.id ? 'active' : ''}
-              aria-current={page === n.id ? 'page' : undefined}
-            >
-              <Icon name={n.icon} />
-              <span>{n.name}</span>
-            </button>
-          ))}
-        </nav>
+        {!keyboardVisible && (
+          <JournalNav
+            active={page === 'settings' ? 'settings' : 'chat'}
+            onSelect={(id) => {
+              if (id === 'chat' || id === 'settings') {
+                setPage(id);
+                location.hash = id;
+              } else location.assign(`/#${id}`);
+            }}
+          />
+        )}
         {!isAndroid() && <div className="home-indicator" />}
       </main>
       <div id="toast" className={notice ? 'show' : ''} role="status">

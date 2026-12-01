@@ -151,6 +151,9 @@ export class MysqlJournal {
               state.checks.push({
                 id: randomUUID(),
                 habitId: a.id,
+                characterReaction: (['heart', 'like', 'cheer', 'highfive'] as const)[
+                  Math.floor(Math.random() * 4)
+                ],
                 name: habit.name,
                 day,
                 createdAt,

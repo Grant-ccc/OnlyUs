@@ -1224,3 +1224,46 @@ p {
     transition: none !important;
   }
 }
+
+.chat-history {
+  scroll-behavior: auto !important;
+  scrollbar-width: none;
+}
+.chat-history::-webkit-scrollbar {
+  display: none;
+}
+.composer {
+  padding: 7px 12px;
+  gap: 8px;
+  align-items: center;
+  min-height: 0;
+}
+.composer textarea {
+  height: 38px;
+  min-height: 38px;
+  max-height: 90px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  line-height: 20px;
+}
+.composer button {
+  height: 38px;
+  min-height: 38px;
+  padding: 6px 12px;
+}
+.journal-settings .topbar > .icon-button:first-child {
+  display: none;
+}
+.chat-banner {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 65px;
+  z-index: 30;
+  box-shadow: 0 5px 20px #71513c20;
+  max-height: 150px;
+  overflow: auto;
+}
+.journal-chat .reply-control {
+  font-size: 11px;
+}

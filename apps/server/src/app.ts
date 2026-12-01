@@ -54,6 +54,7 @@ export function buildApp(
           await store.bootstrap();
           await options.daily!.advance();
           await options.journalReplies?.advance();
+          await options.ai?.advance?.();
         } catch {
           app.log.warn(
             { code: 'DAILY_DEFERRED' },
@@ -166,6 +167,15 @@ export function buildApp(
     };
   });
   app.get('/api/conversations', async () => ({ conversations: await store.conversations() }));
+  app.get('/api/chat/overview', async () =>
+    options.ai?.overview ? options.ai.overview() : { unread: 0, receipts: {} },
+  );
+  app.post<{ Params: { id: string } }>('/api/conversations/:id/read', async (request, reply) => {
+    if (!IdSchema.safeParse(request.params.id).success)
+      return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效会话' } });
+    await options.ai?.markRead?.(request.params.id);
+    return { ok: true };
+  });
   app.get('/api/ai', async () => ({
     configured: options.ai?.configured ?? false,
     model: 'deepseek-flash',
@@ -290,6 +300,7 @@ export function buildApp(
           },
         });
       const result = await store.saveMessage(id.data, input.data);
+      await options.ai?.queue?.(id.data, result.message.id);
       return reply
         .code(result.duplicate ? 200 : 201)
         .send({ ...result, ai: options.ai?.configured ? 'configured' : 'not-configured' });

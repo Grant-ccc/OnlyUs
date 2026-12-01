@@ -53,7 +53,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
     try {
       await db.execute(
         'INSERT IGNORE INTO daily_settings (relationship_id,next_item,schedule) VALUES (?,?,?)',
-        [this.relationshipId, 'umbrella', JSON.stringify(DEFAULT_DAILY_SCHEDULE)],
+        [this.relationshipId, null, JSON.stringify(DEFAULT_DAILY_SCHEDULE)],
       );
       // Commit initialization before taking the exclusive lock: INSERT IGNORE in
       // the same transaction would allow concurrent shared-lock upgrades to deadlock.
@@ -101,7 +101,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
         const plan = json<DailyPlan>(day.plan);
         const due = plan.events.filter((event) => Date.parse(event.occurredAt) <= now.getTime());
         for (const event of due) {
-          await db.execute(
+          const [inserted] = await db.execute<import('mysql2/promise').ResultSetHeader>(
             `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,is_detail)
              VALUES (?,?,?,?,?,?,?,?,?)`,
             [
@@ -116,6 +116,20 @@ export class MysqlDailyCompanion implements DailyCompanion {
               event.detail ?? false,
             ],
           );
+          if (
+            inserted.affectedRows &&
+            event.kind === 'outing' &&
+            !event.detail &&
+            event.item &&
+            settings.nextItem === event.item
+          ) {
+            settings.nextItem = null;
+            settings.version++;
+            await db.execute(
+              'UPDATE daily_settings SET next_item=NULL,version=? WHERE relationship_id=?',
+              [settings.version, this.relationshipId],
+            );
+          }
         }
         if (due.length === plan.events.length)
           await db.execute(

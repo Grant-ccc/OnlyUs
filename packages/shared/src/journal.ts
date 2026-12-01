@@ -71,6 +71,7 @@ export const JournalStateSchema = z.object({
     z.object({
       id: z.uuid(),
       habitId: z.uuid(),
+      characterReaction: z.enum(['heart', 'like', 'cheer', 'highfive']).optional(),
       name: z.string(),
       day: z.iso.date(),
       createdAt: z.iso.datetime(),

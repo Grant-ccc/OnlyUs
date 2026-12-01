@@ -76,7 +76,7 @@ export const DailyReactionSchema = z
 export type DailyReaction = z.infer<typeof DailyReactionSchema>;
 export const DailySettingsSchema = z.object({
   version: z.number().int().positive(),
-  nextItem: DailyItemSchema,
+  nextItem: DailyItemSchema.nullable(),
   schedule: DailyScheduleSchema,
 });
 export const DailySettingsInputSchema = DailySettingsSchema.strict();

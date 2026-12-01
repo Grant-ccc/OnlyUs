@@ -46,6 +46,29 @@ test(
       } finally {
         await reconnected.close();
       }
+      const latest = second.messages[0]!;
+      await store.pool.execute(
+        'UPDATE messages SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 12 MINUTE) WHERE id=?',
+        [latest.id],
+      );
+      await store.pool.execute(
+        "INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state) VALUES (?,?,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 11 MINUTE),'completed')",
+        [latest.id, conversationId],
+      );
+      await store.saveMessage(conversationId, {
+        clientRequestId: randomUUID(),
+        text: '新一段对话',
+      });
+      const [sessions] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT context_since FROM conversations WHERE id=?',
+        [conversationId],
+      );
+      assert(sessions[0]!.context_since, 'read + ten minutes starts a fresh context');
+      assert.equal(
+        (await store.history(conversationId, 0, 50)).messages.length,
+        3,
+        'archiving preserves all history',
+      );
     } finally {
       // Delete only this run's freshly-created conversation and its cascade-owned messages.
       if (conversationId)

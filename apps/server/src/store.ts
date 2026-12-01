@@ -1,3 +1,4 @@
+import { sessionEnded } from './chat-timing.js';
 import { randomUUID } from 'node:crypto';
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise';
 import type { Conversation, History, Message, SendMessage } from '@bys/shared';
@@ -53,6 +54,8 @@ export function toMessage(row: RowDataPacket): Message {
 export class MysqlChatStore implements ChatStore {
   constructor(public pool: Pool = mysql.createPool(getConfig().database)) {}
   async ready() {
+    await this.pool.query('SELECT context_since FROM conversations LIMIT 0');
+    await this.pool.query('SELECT read_at,due_at FROM chat_deliveries LIMIT 0');
     await this.pool.query('SELECT id FROM conversations LIMIT 0');
     await this.pool.query('SELECT reply_to_message_id FROM messages LIMIT 0');
     await this.pool.query('SELECT source_message_id,budget_period_id FROM generation_runs LIMIT 0');
@@ -127,10 +130,30 @@ export class MysqlChatStore implements ChatStore {
     try {
       await connection.beginTransaction();
       const [owned] = await connection.execute<RowDataPacket[]>(
-        'SELECT id FROM conversations WHERE id=? AND relationship_id=? FOR SHARE',
+        'SELECT id FROM conversations WHERE id=? AND relationship_id=? FOR UPDATE',
         [conversationId, LOCAL_RELATIONSHIP],
       );
       if (!owned.length) throw new StoreError('NOT_FOUND', '会话不存在');
+      const [last] = await connection.execute<RowDataPacket[]>(
+        `SELECT m.created_at,d.read_at FROM messages m LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE m.conversation_id=? ORDER BY m.sequence DESC LIMIT 1`,
+        [conversationId],
+      );
+      const [duplicate] = await connection.execute<RowDataPacket[]>(
+        'SELECT id FROM messages WHERE conversation_id=? AND client_request_id=?',
+        [conversationId, input.clientRequestId],
+      );
+      if (
+        !duplicate.length &&
+        last[0] &&
+        sessionEnded(
+          new Date(last[0].created_at),
+          last[0].read_at ? new Date(last[0].read_at) : null,
+        )
+      )
+        await connection.execute(
+          'UPDATE conversations SET context_since=UTC_TIMESTAMP(3) WHERE id=?',
+          [conversationId],
+        );
       const id = randomUUID();
       await connection.execute(
         'INSERT INTO messages (id,conversation_id,client_request_id,role,text,status,created_at) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE id=id',
