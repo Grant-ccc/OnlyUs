@@ -1,4 +1,5 @@
 import { replyDelay } from './chat-timing.js';
+import { replyParts, partDelay } from './chat-parts.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
@@ -20,9 +21,10 @@ export interface ReplyResult {
 export interface ChatAi {
   configured: boolean;
   advance?(): Promise<void>;
+  deliverParts?(): Promise<void>;
   queue?(conversationId: string, sourceId: string): Promise<void>;
-  overview?(): Promise<{ unread: number; receipts: Record<string, string> }>;
-  markRead?(conversationId: string): Promise<void>;
+  overview?(): Promise<{ unread: number; unreadIds?: string[]; receipts: Record<string, string> }>;
+  markRead?(conversationId: string, ids?: string[]): Promise<void>;
   status(conversationId: string, sourceId: string, replacement?: boolean): Promise<ReplyResult>;
   reply(
     conversationId: string,
@@ -170,22 +172,29 @@ export class MysqlChatAi implements ChatAi {
       `SELECT m.id,m.role,d.read_at FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? ORDER BY m.sequence DESC LIMIT 1000`,
       [this.principal.relationshipId],
     );
+    const [unread] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? AND m.role='assistant' AND d.read_at IS NULL`,
+      [this.principal.relationshipId],
+    );
     return {
-      unread: rows.filter((r) => r.role === 'assistant' && !r.read_at).length,
+      unread: unread.length,
+      unreadIds: unread.map((r) => r.id),
       receipts: Object.fromEntries(
         rows.filter((r) => r.read_at).map((r) => [r.id, new Date(r.read_at).toISOString()]),
       ),
     };
   }
-  async markRead(conversationId: string) {
+  async markRead(conversationId: string, ids?: string[]) {
+    if (ids && !ids.length) return;
     await this.pool.execute(
       `INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state)
-      SELECT m.id,m.conversation_id,UTC_TIMESTAMP(3),'seen' FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.id=? AND c.relationship_id=? AND m.role='assistant'
+      SELECT m.id,m.conversation_id,UTC_TIMESTAMP(3),'seen' FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.id=? AND c.relationship_id=? AND m.role='assistant' ${ids ? `AND m.id IN (${ids.map(() => '?').join(',')})` : ''}
       ON DUPLICATE KEY UPDATE read_at=COALESCE(chat_deliveries.read_at,VALUES(read_at))`,
-      [conversationId, this.principal.relationshipId],
+      [conversationId, this.principal.relationshipId, ...(ids ?? [])],
     );
   }
   async advance() {
+    await this.deliverParts();
     if (!this.configured || !this.dailySnapshot) return;
     // A stopped process may have sent a paid request. Surface uncertainty without redispatching.
     await this.pool.execute(
@@ -225,6 +234,46 @@ export class MysqlChatAi implements ChatAi {
       }
     }
   }
+  async deliverParts() {
+    const db = await this.pool.getConnection();
+    try {
+      await db.beginTransaction();
+      // Serialize with user sends: an interruption cancels only unsent parts.
+      const [conversations] = await db.execute<RowDataPacket[]>(
+        "SELECT c.id FROM conversations c WHERE c.relationship_id=? AND EXISTS (SELECT 1 FROM chat_reply_parts p WHERE p.conversation_id=c.id AND p.state='queued' AND p.due_at<=UTC_TIMESTAMP(3)) ORDER BY c.id FOR UPDATE",
+        [this.principal.relationshipId],
+      );
+      for (const c of conversations) {
+        const [parts] = await db.execute<RowDataPacket[]>(
+          "SELECT p.*,m.sequence AS source_sequence FROM chat_reply_parts p JOIN messages m ON m.id=p.source_message_id WHERE p.conversation_id=? AND p.state='queued' AND p.due_at<=UTC_TIMESTAMP(3) ORDER BY p.due_at,p.part_index FOR UPDATE",
+          [c.id],
+        );
+        for (const p of parts) {
+          if (await this.hasNewerUserMessage(db, c.id, p.source_sequence)) {
+            await db.execute("UPDATE chat_reply_parts SET state='cancelled' WHERE id=?", [p.id]);
+            continue;
+          }
+          await db.execute(
+            "INSERT IGNORE INTO messages(id,conversation_id,role,text,status,reply_group_id,created_at) VALUES (?,?,'assistant',?,'saved',?,UTC_TIMESTAMP(3))",
+            [p.id, c.id, p.text, p.source_message_id],
+          );
+          await db.execute("UPDATE chat_reply_parts SET state='sent' WHERE id=?", [p.id]);
+          // After a restart, resume the next interval instead of dumping overdue parts together.
+          await db.execute(
+            "UPDATE chat_reply_parts SET due_at=DATE_ADD(UTC_TIMESTAMP(3),INTERVAL ? MICROSECOND) WHERE source_message_id=? AND part_index=? AND state='queued'",
+            [partDelay(p.text) * 1000, p.source_message_id, p.part_index + 1],
+          );
+          break;
+        }
+      }
+      await db.commit();
+    } catch (e) {
+      await db.rollback();
+      throw e;
+    } finally {
+      db.release();
+    }
+  }
   async reply(
     conversationId: string,
     sourceId: string,
@@ -253,6 +302,11 @@ export class MysqlChatAi implements ChatAi {
       locked = Number(locks[0]?.acquired) === 1;
       if (!locked) throw new AiError('AI_BUSY', '这段对话正在生成回复，请稍后查看记录。', 409);
       const source = await this.source(db, conversationId, sourceId);
+      if (replacement) {
+        const existing = await this.savedReply(db, conversationId, sourceId);
+        if (existing?.replyGroupId)
+          throw new AiError('AI_REPLY_CHANGED', '分条回复已发送，不能单独替换其中一条。', 409);
+      }
       const requestKey = replacement ? `replace:${sourceId}:${replacement.requestId}` : undefined;
       if (replacement) {
         const replay = await this.replacementResult(db, conversationId, sourceId, requestKey);
@@ -293,6 +347,8 @@ export class MysqlChatAi implements ChatAi {
         new Date(),
         daily,
       );
+      turns[0]!.content +=
+        '\n聊天发送方式：短回复一条即可；需要接着补充时用空行分成通常1至3条自然、完整的短消息。不要编号、输出JSON、解释分条或强行凑条数，不把每句话都单独拆开。';
       const [previousSession] = await db.execute<RowDataPacket[]>(
         `SELECT role,text FROM messages WHERE conversation_id=? AND created_at<(SELECT context_since FROM conversations WHERE id=?) ORDER BY sequence DESC LIMIT 4`,
         [conversationId, conversationId],
@@ -379,6 +435,7 @@ export class MysqlChatAi implements ChatAi {
       await db.beginTransaction();
       try {
         let settlementError: string | null = null;
+        await db.execute('SELECT id FROM conversations WHERE id=? FOR UPDATE', [conversationId]);
         if (replacement) {
           // Message writes take a shared lock here, so a newer turn cannot slip past this check.
           await db.execute('SELECT id FROM conversations WHERE id=? FOR UPDATE', [conversationId]);
@@ -393,11 +450,30 @@ export class MysqlChatAi implements ChatAi {
             if (update.affectedRows !== 1) throw new Error('Reply changed while generating');
           }
         } else {
-          await db.execute(
-            `INSERT INTO messages (id,conversation_id,role,text,status,reply_to_message_id,created_at)
+          if (await this.hasNewerUserMessage(db, conversationId, source.sequence)) {
+            settlementError = 'AI_NEWER_MESSAGE';
+          } else {
+            const parts = replyParts(generated.text),
+              group = parts.length > 1 ? sourceId : null;
+            await db.execute(
+              `INSERT INTO messages (id,conversation_id,role,text,status,reply_to_message_id,created_at)
             VALUES (?,?,'assistant',?,'saved',?,UTC_TIMESTAMP(3))`,
-            [randomUUID(), conversationId, generated.text, sourceId],
-          );
+              [randomUUID(), conversationId, parts[0]!, sourceId],
+            );
+            if (group)
+              await db.execute('UPDATE messages SET reply_group_id=? WHERE reply_to_message_id=?', [
+                group,
+                sourceId,
+              ]);
+            let due = Date.now();
+            for (let i = 1; i < parts.length; i++) {
+              due += partDelay(parts[i - 1]!);
+              await db.execute(
+                'INSERT INTO chat_reply_parts(id,conversation_id,source_message_id,part_index,text,due_at) VALUES (?,?,?,?,?,?)',
+                [randomUUID(), conversationId, sourceId, i, parts[i]!, new Date(due)],
+              );
+            }
+          }
         }
         await this.settle(
           db,

@@ -46,6 +46,21 @@ export function buildApp(
   });
   let dailyTimer: ReturnType<typeof setInterval> | undefined;
   let dailyProgress: Promise<void> | undefined;
+  let partsProgress: Promise<void> | undefined;
+  const partsTimer =
+    options.ai?.deliverParts && options.dailyTimer !== false
+      ? setInterval(() => {
+          if (!partsProgress)
+            partsProgress = options.ai!.deliverParts!()
+              .catch(() => {
+                app.log.warn({ code: 'PARTS_DEFERRED' }, 'Reply delivery deferred');
+              })
+              .finally(() => {
+                partsProgress = undefined;
+              });
+        }, 1000)
+      : undefined;
+  partsTimer?.unref();
   if (options.daily && options.dailyTimer !== false) {
     const progress = () => {
       if (dailyProgress) return;
@@ -173,7 +188,13 @@ export function buildApp(
   app.post<{ Params: { id: string } }>('/api/conversations/:id/read', async (request, reply) => {
     if (!IdSchema.safeParse(request.params.id).success)
       return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效会话' } });
-    await options.ai?.markRead?.(request.params.id);
+    const body = z
+      .object({ ids: z.array(IdSchema).max(100).optional() })
+      .strict()
+      .safeParse(request.body ?? {});
+    if (!body.success)
+      return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效消息' } });
+    await options.ai?.markRead?.(request.params.id, body.data.ids);
     return { ok: true };
   });
   app.get('/api/ai', async () => ({
@@ -200,6 +221,16 @@ export function buildApp(
     await store.bootstrap();
     if (!options.journal) throw new Error('Journal unavailable');
     return options.journal.act(input.data);
+  });
+  app.post('/api/journal/read', async (request, reply) => {
+    const input = z
+      .object({ ids: z.array(IdSchema).max(200) })
+      .strict()
+      .safeParse(request.body);
+    if (!input.success)
+      return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效动态' } });
+    if (!options.journal) throw new Error('Journal unavailable');
+    return options.journal.markRead(input.data.ids);
   });
   app.get<{ Querystring: { day?: string } }>('/api/daily', async (request, reply) => {
     const day = request.query.day;
@@ -267,26 +298,35 @@ export function buildApp(
     const conversation = await store.createConversation(input.data.title);
     return reply.code(201).send({ conversation });
   });
-  app.get<{ Params: { id: string }; Querystring: { after?: string; limit?: string } }>(
-    '/api/conversations/:id/messages',
-    async (request, reply) => {
-      const id = IdSchema.safeParse(request.params.id);
-      const after = Number(request.query.after ?? 0),
-        limit = Number(request.query.limit ?? 50);
-      if (
-        !id.success ||
-        !Number.isSafeInteger(after) ||
-        after < 0 ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 100
-      )
-        return reply
-          .code(400)
-          .send({ error: { code: 'INVALID_REQUEST', message: '消息游标或会话格式不正确' } });
-      return store.history(id.data, after, limit);
-    },
-  );
+  app.get<{
+    Params: { id: string };
+    Querystring: { after?: string; before?: string; latest?: string; limit?: string };
+  }>('/api/conversations/:id/messages', async (request, reply) => {
+    const id = IdSchema.safeParse(request.params.id);
+    const after = Number(request.query.after ?? 0),
+      limit = Number(request.query.limit ?? 50),
+      before = request.query.before === undefined ? undefined : Number(request.query.before),
+      descending = request.query.latest === '1' || before !== undefined;
+    if (
+      !id.success ||
+      !Number.isSafeInteger(after) ||
+      after < 0 ||
+      (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) ||
+      (descending && request.query.after !== undefined) ||
+      (request.query.latest !== undefined && request.query.latest !== '1') ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    )
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_REQUEST', message: '消息游标或会话格式不正确' } });
+    if (descending) {
+      if (!store.recent) throw new Error('Recent history unavailable');
+      return store.recent(id.data, before, limit);
+    }
+    return store.history(id.data, after, limit);
+  });
   app.post<{ Params: { id: string } }>(
     '/api/conversations/:id/messages',
     async (request, reply) => {
@@ -307,6 +347,8 @@ export function buildApp(
     },
   );
   app.addHook('onClose', async () => {
+    clearInterval(partsTimer);
+    await partsProgress;
     await store.close();
   });
   return app;

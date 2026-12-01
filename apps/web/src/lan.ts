@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { clearPrivateCache } from './local-cache';
 type Connection = { configured: boolean; server: string };
 interface LanApiPlugin {
   connection(): Promise<Connection>;
@@ -14,8 +15,15 @@ interface LanApiPlugin {
 const LanApi = registerPlugin<LanApiPlugin>('LanApi');
 export const isAndroid = () => Capacitor.getPlatform() === 'android';
 export const getConnection = () => LanApi.connection();
-export const configureConnection = (pairing: string) => LanApi.configure({ pairing });
-export const forgetConnection = () => LanApi.forget();
+export const configureConnection = async (pairing: string) => {
+  const result = await LanApi.configure({ pairing });
+  clearPrivateCache();
+  return result;
+};
+export const forgetConnection = async () => {
+  await LanApi.forget();
+  clearPrivateCache();
+};
 export async function transport(
   path: string,
   init?: RequestInit,

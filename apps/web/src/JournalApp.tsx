@@ -492,7 +492,65 @@ export function JournalApp() {
   const item = items.find((i) => i.id === selectedItem);
   const packing = items.find((i) => i.id === carried);
   const latestMoments = moments.slice(0, 2);
-  const unCommented = moments.some(canReply);
+  const unreadMoments = moments.some(
+    (m) =>
+      m.owner === 'him' &&
+      !live.data?.readIds.includes(m.id) &&
+      !m.replies.some((r) => r.owner === 'you'),
+  );
+  useEffect(() => {
+    if (document.hidden || overlay) return;
+    const timers = new Map<Element, ReturnType<typeof setTimeout>>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.momentId!;
+          if (
+            entry.isIntersecting &&
+            entry.intersectionRect.height >=
+              Math.min(
+                entry.boundingClientRect.height * 0.55,
+                (entry.rootBounds?.height ?? innerHeight) * 0.55,
+              ) &&
+            !live.data?.readIds.includes(id)
+          ) {
+            if (!timers.has(entry.target))
+              timers.set(
+                entry.target,
+                setTimeout(() => {
+                  if (!document.hidden) live.markRead([id]);
+                  timers.delete(entry.target);
+                }, 350),
+              );
+          } else {
+            clearTimeout(timers.get(entry.target));
+            timers.delete(entry.target);
+          }
+        }
+      },
+      { threshold: [0, 0.01, 0.1, 0.25, 0.55], rootMargin: '0px 0px -65px 0px' },
+    );
+    const observe = () => {
+      if (!document.hidden) {
+        observer.disconnect();
+        document.querySelectorAll('[data-moment-id]').forEach((e) => observer.observe(e));
+      }
+    };
+    observe();
+    document.addEventListener('visibilitychange', observe);
+    return () => {
+      observer.disconnect();
+      timers.forEach(clearTimeout);
+      document.removeEventListener('visibilitychange', observe);
+    };
+  }, [
+    page,
+    tab,
+    overlay,
+    moments.map((m) => m.id).join(','),
+    live.data?.readIds.join(','),
+    live.markRead,
+  ]);
   const activityScroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (page === 'activity' && live.data && activityScroll.current)
@@ -559,11 +617,11 @@ export function JournalApp() {
   }
   async function sendReply(text = replyText) {
     if (!replyingTo || !text.trim() || !canReply(moments.find((m) => m.id === replyingTo))) return;
-    if (await live.mutate({ type: 'reply', eventId: replyingTo, text: text.trim() })) {
-      setReplyingTo(null);
-      setReplyText('');
-      setNotice('回复已保存');
-    }
+    if (live.busy || live.pending) return;
+    const result = live.mutate({ type: 'reply', eventId: replyingTo, text: text.trim() });
+    setReplyingTo(null);
+    setReplyText('');
+    await result;
   }
   async function postMood() {
     if (moodPublished) return;
@@ -759,18 +817,22 @@ export function JournalApp() {
                   ? tab
                   : undefined,
           )}
-          {!overlay && (live.error || live.pending) && (
-            <div className="rf-connection-note" role="status">
-              <p>{live.error || '上次保存结果尚未确认。'}</p>
-              <button
-                disabled={live.busy}
-                onClick={() => void (live.pending ? retrySave() : live.refresh())}
-              >
-                {live.pending ? '重试上次保存' : '重新读取'}
-              </button>
-              <a href="/legacy.html#settings">连接设置</a>
-            </div>
-          )}
+          {!overlay &&
+            live.error &&
+            live.pending?.action.type !== 'reply' &&
+            !live.failedReply &&
+            !live.busy && (
+              <div className="rf-connection-note" role="status">
+                <p>{live.error || '上次保存结果尚未确认。'}</p>
+                <button
+                  disabled={live.busy}
+                  onClick={() => void (live.pending ? retrySave() : live.refresh())}
+                >
+                  {live.pending ? '重试上次保存' : '重新读取'}
+                </button>
+                <a href="/legacy.html#settings">连接设置</a>
+              </div>
+            )}
           <div
             className={`rf-main rf-main-${page} ${page === 'home' && tab !== '日常记录' ? 'rf-main-notebook' : ''}`}
             ref={mainScroll}
@@ -820,8 +882,8 @@ export function JournalApp() {
                       <Panel
                         title="此时此刻"
                         right={
-                          unCommented ? (
-                            <i className="journal-unread" aria-label="有未评论的新动态" />
+                          unreadMoments ? (
+                            <i className="journal-unread" aria-label="有未读的新动态" />
                           ) : undefined
                         }
 
@@ -829,7 +891,11 @@ export function JournalApp() {
                       >
                         {latestMoments.length ? (
                           latestMoments.map((moment) => (
-                            <div className="rf-moment-summary" key={moment.id}>
+                            <div
+                              className="rf-moment-summary"
+                              key={moment.id}
+                              data-moment-id={moment.owner === 'him' ? moment.id : undefined}
+                            >
                               <time>{moment.date}</time>
                               <span>{moment.text}</span>
                             </div>
@@ -1168,7 +1234,10 @@ export function JournalApp() {
                         {(index === 0 || visible[index - 1]!.date !== m.date) && (
                           <div className="rf-date-divider">◆ {m.date}</div>
                         )}
-                        <article className="rf-moment">
+                        <article
+                          className="rf-moment"
+                          data-moment-id={m.owner === 'him' ? m.id : undefined}
+                        >
                           <div className="rf-moment-post">
                             <Avatar you={m.owner === 'you'} />
                             {m.mood !== undefined && <MoodToken index={m.mood} />}
@@ -1183,6 +1252,14 @@ export function JournalApp() {
                               <Avatar you={reply.owner === 'you'} />
                             </div>
                           ))}
+                          {live.pending?.action.type === 'reply' &&
+                            live.pending.action.eventId === m.id &&
+                            live.error &&
+                            !live.busy && (
+                              <p className="rf-reply-failure" role="status">
+                                暂未确认保存 <button onClick={() => void live.retry()}>重试</button>
+                              </p>
+                            )}
                           {m.owner === 'you' && m.replyStatus && m.replyStatus !== 'succeeded' && (
                             <p className="rf-ai-reply-state">
                               {m.replyStatus === 'queued' || m.replyStatus === 'running'
@@ -1190,6 +1267,15 @@ export function JournalApp() {
                                 : '这条回复暂时没能送达'}
                             </p>
                           )}
+                          {live.failedReply?.action.type === 'reply' &&
+                            live.failedReply.action.eventId === m.id && (
+                              <p className="rf-reply-failure" role="status">
+                                未发送：{live.failedReply.action.text}{' '}
+                                <button disabled={live.busy} onClick={() => void live.retry()}>
+                                  重试
+                                </button>
+                              </p>
+                            )}
                           {canReply(m) && (
                             <button
                               className="rf-comment-button"

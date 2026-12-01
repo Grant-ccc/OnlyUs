@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
-import { MysqlChatStore } from '../src/store.js';
+import { MysqlChatStore, toMessage } from '../src/store.js';
 import { MysqlChatAi } from '../src/ai-chat.js';
 import {
   AiError,
@@ -288,6 +288,61 @@ test(
       assert((await delayed().overview()).receipts[lastDelivered.id]);
       await delayed().advance();
       assert.equal(calls, beforeDelayed + 1);
+      // A batch is generated once; each later bubble is durable and resumable.
+      const batch = await create();
+      const readBatch = async () => {
+        const [rows] = await pool.execute<RowDataPacket[]>('SELECT * FROM messages WHERE conversation_id=? ORDER BY sequence',[batch.conversationId]);
+        return {messages:rows.map(toMessage)};
+      };
+      const batchAi = new MysqlChatAi(pool, { ...config, monthlyLimit: 5 }, provider, {
+        userId,
+        relationshipId,
+      });
+      generatedText = '先休息。\n\n明天再处理。\n\n早点睡。';
+      const beforeBatch = calls;
+      const firstPart = await batchAi.reply(batch.conversationId, batch.sourceId, false);
+      assert.equal(firstPart.message?.text, '先休息。');
+      assert.equal(firstPart.message?.replyGroupId, batch.sourceId);
+      let batchHistory = await readBatch();
+      assert.equal(batchHistory.messages.filter((m) => m.role === 'assistant').length, 1);
+      await pool.execute(
+        'UPDATE chat_reply_parts SET due_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 MINUTE) WHERE source_message_id=?',
+        [batch.sourceId],
+      );
+      await new MysqlChatAi(pool, config, provider, { userId, relationshipId }).deliverParts();
+      batchHistory = await readBatch();
+      assert.deepEqual(
+        batchHistory.messages.filter((m) => m.role === 'assistant').map((m) => m.text),
+        ['先休息。', '明天再处理。'],
+      );
+      // Restart does not dump the remaining overdue parts or generate again.
+      await batchAi.deliverParts();
+      assert.equal(
+        (await readBatch()).messages.length,
+        batchHistory.messages.length,
+      );
+      assert.equal(calls, beforeBatch + 1);
+      await pool.execute(
+        "INSERT INTO messages(id,conversation_id,role,text) VALUES (?,?,'user','插话')",
+        [randomUUID(), batch.conversationId],
+      );
+      await pool.execute(
+        'UPDATE chat_reply_parts SET due_at=UTC_TIMESTAMP(3) WHERE source_message_id=?',
+        [batch.sourceId],
+      );
+      await batchAi.deliverParts();
+      assert.equal(
+        (await readBatch()).messages.filter(
+          (m) => m.role === 'assistant',
+        ).length,
+        2,
+      );
+      const readOne = batchHistory.messages.find((m) => m.role === 'assistant')!;
+      await batchAi.markRead(batch.conversationId, [readOne.id]);
+      const overview = await batchAi.overview();
+      assert(overview.receipts[readOne.id]);
+      assert(overview.unreadIds.includes(batchHistory.messages.at(-1)!.id));
+      generatedText = '测试回复，不是真实 AI。';
       // Crash-style persisted running row is never automatically dispatched a second time.
       const stalled = await create();
       await pool.execute(

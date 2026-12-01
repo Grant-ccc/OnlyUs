@@ -91,6 +91,7 @@ export const JournalStateSchema = z.object({
 });
 export type JournalState = z.infer<typeof JournalStateSchema>;
 export const JournalSnapshotSchema = z.object({
+  readIds: z.array(z.uuid()).default([]),
   version: z.number().int().positive(),
   state: JournalStateSchema,
   daily: DailySnapshotSchema,

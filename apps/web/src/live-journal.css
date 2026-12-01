@@ -678,3 +678,20 @@
 .rf-toast {
   bottom: 64px;
 }
+.rf-reply-failure {
+  margin: 6px 0 0;
+  text-align: right;
+  font-size: 11px;
+  color: #9e5d50;
+}
+.rf-reply-failure button {
+  text-decoration: underline;
+  padding: 4px 8px;
+}
+.rf-phone .rf-reply-sheet {
+  z-index: 20;
+  bottom: 52px;
+}
+.rf-phone.rf-keyboard .rf-reply-sheet {
+  bottom: 0;
+}

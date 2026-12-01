@@ -62,6 +62,17 @@ class TestStore implements ChatStore {
     this.messages.push(message);
     return { message, duplicate: false };
   }
+  async recent(id: string, before: number | undefined, limit: number) {
+    await this.ready();
+    if (id !== this.id) throw new StoreError('NOT_FOUND', '会话不存在');
+    const rows = this.messages.filter((m) => before === undefined || m.sequence < before);
+    const messages = rows.slice(-limit);
+    return {
+      messages,
+      nextCursor: messages[0]?.sequence ?? before ?? 0,
+      hasMore: rows.length > limit,
+    };
+  }
   async close() {
     this.closed = true;
   }
@@ -203,6 +214,12 @@ test('messages are validated, idempotent and cursor paginated', async () => {
     const next = await app.inject({ url: `${url}?after=${history.json().nextCursor}&limit=2` });
     assert.equal(next.json().messages.length, 1);
     assert.equal(next.json().hasMore, false);
+    const latest = await app.inject({ url: `${url}?latest=1&limit=2` });
+    assert.equal(latest.json().messages.length, 2);
+    assert.equal(latest.json().messages[1].sequence, 3);
+    const older = await app.inject({ url: `${url}?before=${latest.json().nextCursor}&limit=2` });
+    assert.equal(older.json().messages.length, 1);
+    assert.equal(older.json().messages[0].sequence, 1);
   } finally {
     await app.close();
   }
@@ -227,6 +244,13 @@ test('rejects empty/oversized messages, extra fields and invalid cursors', async
       'limit=101',
       'limit=0',
       'after=1;DROP',
+      'before=0',
+      'before=-1',
+      'before=1.5',
+      'before=9007199254740992',
+      'after=0&latest=1',
+      'after=0&before=2',
+      'latest=wrong',
     ])
       assert.equal((await app.inject({ url: `${url}?${query}` })).statusCode, 400);
     assert.equal(

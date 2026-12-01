@@ -69,6 +69,12 @@ test(
       await act({ type: 'memo-reflection', id: data.state.memos[0]!.id, reflection: '合成心得' });
       await act({ type: 'avatar', theme: 'ears' });
       const event = data.published[0]!;
+      const versionBeforeRead = data.version;
+      await journal.markRead([event.id, randomUUID()]);
+      const readSnapshot = await journal.read();
+      assert(readSnapshot.readIds.includes(event.id));
+      assert.equal(readSnapshot.version, versionBeforeRead);
+      assert.equal(readSnapshot.readIds.length, 1);
       await act({ type: 'reply', eventId: event.id, text: '一次回复' });
       await assert.rejects(() => act({ type: 'reply', eventId: event.id, text: '第二次回复' }), {
         code: 'REQUEST_CONFLICT',
@@ -87,6 +93,7 @@ test(
       assert.equal(restarted.state.memos[0]!.completedAt, now.toISOString());
       assert.equal(restarted.state.habits.find((h) => h.name === '阅读')!.icon, 'book');
       assert.equal(restarted.state.replies[event.id]!.text, '一次回复');
+      assert(restarted.readIds.includes(event.id));
       assert.equal(restarted.daily.settings.nextItem, 'scarf');
       assert(restarted.published.every((p) => Date.parse(p.createdAt) <= now.getTime()));
       assert.equal(restarted.daily.events.find((e) => e.id === event.id)!.reaction, 'wow');

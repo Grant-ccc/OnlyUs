@@ -21,6 +21,7 @@ export const MessageSchema = z.object({
   status: z.enum(['saved', 'waiting', 'failed']),
   createdAt: z.iso.datetime(),
   replyToMessageId: IdSchema.nullable().optional(),
+  replyGroupId: IdSchema.nullable().optional(),
   version: z.number().int().positive().optional(),
 });
 export const ConversationSchema = z.object({

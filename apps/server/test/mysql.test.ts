@@ -37,6 +37,13 @@ test(
       const second = await store.history(conversation.id, first.nextCursor, 1);
       assert.equal(second.messages[0]?.text, '第二条');
       assert.equal(second.hasMore, false);
+      const latestPage = await store.recent(conversation.id, undefined, 1);
+      assert.equal(latestPage.messages[0]?.text, '第二条');
+      assert.equal(latestPage.hasMore, true);
+      const older = await store.recent(conversation.id, latestPage.nextCursor, 1);
+      assert.equal(older.messages[0]?.id, first.messages[0]?.id);
+      assert.equal(older.hasMore, false);
+      await assert.rejects(() => store.recent(randomUUID(), undefined, 10), { code: 'NOT_FOUND' });
       await assert.rejects(() => store.history(randomUUID(), 0, 10), { code: 'NOT_FOUND' });
       const reconnected = new MysqlChatStore();
       try {

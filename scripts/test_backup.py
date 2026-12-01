@@ -33,6 +33,9 @@ def main():
         mysql(source, b"INSERT INTO journal_states (relationship_id,state) VALUES ('r','{\"avatar\":\"ears\",\"posts\":[]}');"
               b"INSERT INTO journal_requests (relationship_id,request_id,body_hash) VALUES ('r','test-request','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');")
         mysql(source, b"INSERT INTO journal_reply_jobs (post_id,relationship_id,due_at,state,reply_text,budget_period_id) VALUES ('post1','r','2026-11-29 09:30:30','succeeded','fixture reply','b');")
+        mysql(source, b"INSERT INTO journal_reads(relationship_id,event_id) VALUES ('r','d1');"
+              b"UPDATE messages SET reply_group_id='m1' WHERE id='m2';"
+              b"INSERT INTO chat_reply_parts(id,conversation_id,source_message_id,part_index,text,due_at) VALUES ('part1','c1','m1',1,'pending fixture','2026-12-01 10:00:00');")
         snapshot = isolated_dump(source)
         archive = pack(snapshot, Path(directory))
         corrupt = Path(directory) / 'corrupt.zip'
@@ -61,6 +64,7 @@ def main():
             assert mysql(target, query).splitlines() == [b'1.250000\t0.010000', b'2']
             assert mysql(target, b"SELECT id,reply_to_message_id,version,text FROM messages WHERE id='m2';").decode().strip() == 'm2\tm1\t2\t替换后的回复'
             assert mysql(source, query).splitlines() == [b'2.500000\t0.010000', b'3']
+            assert mysql(target, b"SELECT event_id FROM journal_reads; SELECT state FROM chat_reply_parts; SELECT reply_group_id FROM messages WHERE id='m2';").splitlines() == [b'd1',b'queued',b'm1']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
             assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']
         mysql(source, b'DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '

@@ -22,6 +22,7 @@ export interface ChatStore {
   conversations(): Promise<Conversation[]>;
   createConversation(title: string): Promise<Conversation>;
   history(conversationId: string, after: number, limit: number): Promise<History>;
+  recent?(conversationId: string, before: number | undefined, limit: number): Promise<History>;
   saveMessage(
     conversationId: string,
     message: SendMessage,
@@ -47,6 +48,7 @@ export function toMessage(row: RowDataPacket): Message {
     status: row.status,
     createdAt: date(row.created_at),
     replyToMessageId: row.reply_to_message_id ?? null,
+    replyGroupId: row.reply_group_id ?? null,
     version: row.version,
   };
 }
@@ -54,6 +56,9 @@ export function toMessage(row: RowDataPacket): Message {
 export class MysqlChatStore implements ChatStore {
   constructor(public pool: Pool = mysql.createPool(getConfig().database)) {}
   async ready() {
+    await this.pool.query('SELECT reply_group_id FROM messages LIMIT 0');
+    await this.pool.query('SELECT event_id FROM journal_reads LIMIT 0');
+    await this.pool.query('SELECT part_index FROM chat_reply_parts LIMIT 0');
     await this.pool.query('SELECT context_since FROM conversations LIMIT 0');
     await this.pool.query('SELECT read_at,due_at FROM chat_deliveries LIMIT 0');
     await this.pool.query('SELECT id FROM conversations LIMIT 0');
@@ -125,6 +130,19 @@ export class MysqlChatStore implements ChatStore {
     const messages = rows.slice(0, limit).map(toMessage);
     return { messages, nextCursor: messages.at(-1)?.sequence ?? after, hasMore };
   }
+  async recent(conversationId: string, before: number | undefined, limit: number) {
+    await this.owned(conversationId);
+    const [rows] = await this.pool.execute<RowDataPacket[]>(
+      `SELECT * FROM messages WHERE conversation_id=? ${before === undefined ? '' : 'AND sequence<?'} ORDER BY sequence DESC LIMIT ${limit + 1}`,
+      before === undefined ? [conversationId] : [conversationId, before],
+    );
+    const messages = rows.slice(0, limit).reverse().map(toMessage);
+    return {
+      messages,
+      nextCursor: messages[0]?.sequence ?? before ?? 0,
+      hasMore: rows.length > limit,
+    };
+  }
   async saveMessage(conversationId: string, input: SendMessage) {
     const connection = await this.pool.getConnection();
     try {
@@ -142,6 +160,11 @@ export class MysqlChatStore implements ChatStore {
         'SELECT id FROM messages WHERE conversation_id=? AND client_request_id=?',
         [conversationId, input.clientRequestId],
       );
+      if (!duplicate.length)
+        await connection.execute(
+          "UPDATE chat_reply_parts SET state='cancelled' WHERE conversation_id=? AND state='queued'",
+          [conversationId],
+        );
       if (
         !duplicate.length &&
         last[0] &&

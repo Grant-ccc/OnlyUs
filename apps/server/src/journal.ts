@@ -36,6 +36,10 @@ export class MysqlJournal {
       [this.relationship],
     );
     const row = rows[0]!;
+    const [reads] = await this.pool.execute<RowDataPacket[]>(
+      'SELECT event_id FROM journal_reads WHERE relationship_id=?',
+      [this.relationship],
+    );
     const [events] = await this.pool.execute<RowDataPacket[]>(
       "SELECT id,text,occurred_at,DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE relationship_id=? AND occurred_at<=? ORDER BY occurred_at DESC,id DESC LIMIT 200",
       [this.relationship, this.clock()],
@@ -59,6 +63,7 @@ export class MysqlJournal {
       }
     }
     return {
+      readIds: reads.map((r) => r.event_id),
       version: row.version,
       state,
       daily,
@@ -69,6 +74,16 @@ export class MysqlJournal {
         createdAt: new Date(e.occurred_at).toISOString(),
       })),
     };
+  }
+  async markRead(ids: string[]) {
+    // Read receipts do not change the journal write version or block a reply.
+    for (const id of ids)
+      await this.pool.execute(
+        `INSERT IGNORE INTO journal_reads(relationship_id,event_id)
+         SELECT relationship_id,id FROM daily_events WHERE id=? AND relationship_id=? AND occurred_at<=?`,
+        [id, this.relationship, this.clock()],
+      );
+    return { ok: true };
   }
   async act(input: JournalCommand) {
     await this.read();
@@ -134,6 +149,10 @@ export class MysqlJournal {
             if (!events[0]) throw new StoreError('NOT_FOUND', '这条内容不存在或尚未发生。');
             if (state.replies[a.eventId]) conflict('这条内容已经回复过了。');
             state.replies[a.eventId] = { text: a.text, createdAt };
+            await db.execute(
+              'INSERT IGNORE INTO journal_reads(relationship_id,event_id) VALUES (?,?)',
+              [this.relationship, a.eventId],
+            );
             break;
           }
           case 'habit-add':

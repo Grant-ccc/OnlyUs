@@ -1,4 +1,6 @@
 import { transport } from './lan';
+import { cached, cache, ChatCacheSchema } from './local-cache';
+import { z } from 'zod';
 import { JournalNav } from './JournalNav';
 import { avatarSource, avatarPairs } from './reference-flow/AvatarPair';
 import {
@@ -24,6 +26,8 @@ import {
   bootstrap,
   health,
   loadHistory,
+  recentHistory,
+  newMessages,
   sendMessage,
   aiInfo,
   generateReply,
@@ -169,6 +173,7 @@ function replacementCheckNeeded(sourceId: string): ReplacementStatus {
 
 export function App() {
   const keyboardVisible = useKeyboardVisible();
+  const [initialCache] = useState(() => cached('chat', ChatCacheSchema));
   const [pairing, setPairing] = useState('');
   const [connectionAddress, setConnectionAddress] = useState('');
   const [pairingError, setPairingError] = useState('');
@@ -193,12 +198,29 @@ export function App() {
     ),
     [tab, setTab] = useState<Tab>('日常记录');
   const [service, setService] = useState<ServiceHealth | null>(null),
-    [conversations, setConversations] = useState<Conversation[]>([]),
-    [conversationId, setConversationId] = useState('');
-  const [receipts, setReceipts] = useState<Record<string, string>>({});
-  const [messages, setMessages] = useState<Message[]>([]),
+    [conversations, setConversations] = useState<Conversation[]>(initialCache?.conversations ?? []),
+    [conversationId, setConversationId] = useState(initialCache?.conversationId ?? '');
+  const [receipts, setReceipts] = useState<Record<string, string>>(initialCache?.receipts ?? {});
+  const [messages, setMessages] = useState<Message[]>(initialCache?.messages ?? []),
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState('');
+  const [hasMore, setHasMore] = useState(initialCache?.hasMore ?? false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderBusy = useRef(false),
+    prepend = useRef<number | null>(null),
+    nearBottom = useRef(true);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  useEffect(() => {
+    if (conversationId && conversations.length)
+      cache('chat', {
+        conversations,
+        conversationId,
+        messages: messages.slice(-10),
+        receipts,
+        hasMore: hasMore || messages.length > 10,
+      });
+  }, [conversationId, conversations, messages, receipts, hasMore]);
   const [draft, setDraft] = useState(''),
     [outbox, setOutbox] = useState<SendMessage | null>(null),
     [sending, setSending] = useState(false),
@@ -219,19 +241,21 @@ export function App() {
     setLoading(true);
     setLoadError('');
     try {
-      const status = await health();
+      const [status, list] = await Promise.all([health(), bootstrap()]);
       if (epoch !== requestEpoch.current) return;
       setService(status);
       if (status.database !== 'connected')
         throw new Error('数据库尚未就绪，暂时不能保存或读取聊天。');
-      const list = await bootstrap();
       const selected = list[0];
       if (!selected) throw new Error('没有可用会话');
-      const data = await loadHistory(selected.id);
+      const slice = await recentHistory(selected.id);
+      const data = slice.messages;
       if (epoch !== requestEpoch.current) return;
       setConversations(list);
       setConversationId(selected.id);
       setMessages(data);
+      setHasMore(slice.hasMore);
+      setLoading(false);
       setReply(null);
       setReplyError('');
       setReplacement(null);
@@ -285,49 +309,151 @@ export function App() {
     };
   }, [refresh]);
   useLayoutEffect(() => {
-    if (page === 'chat')
-      historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight, behavior: 'instant' });
-  }, [messages, outbox, page, sending, replying, keyboardVisible]);
+    const el = historyRef.current;
+    if (page !== 'chat' || !el) return;
+    if (prepend.current !== null) {
+      el.scrollTop += el.scrollHeight - prepend.current;
+      prepend.current = null;
+      return;
+    }
+    if (nearBottom.current) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+  }, [messages, outbox, page, keyboardVisible]);
+  async function olderMessages() {
+    if (!hasMore || olderBusy.current || !conversationId || !messagesRef.current.length) return;
+    olderBusy.current = true;
+    setLoadingOlder(true);
+    try {
+      const slice = await recentHistory(conversationId, messagesRef.current[0]!.sequence);
+      if (historyRef.current) prepend.current = historyRef.current.scrollHeight;
+      setMessages((old) => slice.messages.reduce(mergeReply, old));
+      setHasMore(slice.hasMore);
+    } catch {
+      /* Keep the current page; pulling again retries this read. */
+    } finally {
+      olderBusy.current = false;
+      setLoadingOlder(false);
+    }
+  }
   useEffect(() => {
-    if (!conversationId || !connectedForPolling()) return;
+    if (!conversationId || service?.database !== 'connected') return;
     let alive = true,
       busy = false;
     async function poll() {
       if (busy || document.hidden) return;
       busy = true;
       try {
-        const [history, overview] = await Promise.all([
-          loadHistory(conversationId),
+        const cursor = messagesRef.current.at(-1)?.sequence ?? 0;
+        const [slice, overview] = await Promise.all([
+          newMessages(conversationId, cursor),
           transport('/api/chat/overview'),
         ]);
         if (!alive) return;
-        setMessages((old) => (JSON.stringify(old) === JSON.stringify(history) ? old : history));
-        if (overview.status === 200) setReceipts(overview.data.receipts);
-        const el = historyRef.current;
-        if (page === 'chat' && el && el.scrollHeight - el.scrollTop - el.clientHeight < 50)
-          await transport(`/api/conversations/${conversationId}/read`, {
-            method: 'POST',
-            body: '{}',
-          });
-        const last = history.filter((m) => m.role === 'user').at(-1);
-        if (last && !history.some((m) => m.replyToMessageId === last.id))
+        if (slice.messages.length) setMessages((old) => slice.messages.reduce(mergeReply, old));
+        if (overview.status === 200) {
+          setReceipts(overview.data.receipts);
+          cache('chat-overview', overview.data);
+          window.dispatchEvent(new Event('bys:chat-read'));
+        }
+        const last = messagesRef.current.filter((m) => m.role === 'user').at(-1);
+        if (last && !messagesRef.current.some((m) => m.replyToMessageId === last.id))
           setReply(await replyStatus(conversationId, last.id));
       } catch {
-        /* Keep confirmed history on a transient outage. */
+        /* Cached history remains visible through a temporary outage. */
       } finally {
         busy = false;
       }
     }
-    function connectedForPolling() {
-      return service?.database === 'connected';
-    }
     void poll();
-    const timer = setInterval(() => void poll(), 3000);
+    const timer = setInterval(() => void poll(), 1500);
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [conversationId, page, service?.database]);
+  }, [conversationId, service?.database]);
+  useEffect(() => {
+    if (page !== 'chat' || !conversationId) return;
+    const root = historyRef.current;
+    if (!root) return;
+    const queued = new Set<string>(),
+      timers = new Map<Element, ReturnType<typeof setTimeout>>();
+    const seen = new Set(cached('chat-read-ids', z.array(z.string())) ?? []);
+    // Unacknowledged local reads are resent after re-entry, even while their badge is hidden.
+    const acknowledged = new Set(Object.keys(receipts));
+    for (const id of seen)
+      if (!acknowledged.has(id) && messages.some((m) => m.id === id && m.role === 'assistant'))
+        queued.add(id);
+    let flushing = false;
+    async function flush() {
+      if (!queued.size || flushing) return;
+      flushing = true;
+      const ids = [...queued].slice(0, 100);
+      try {
+        const r = await transport(`/api/conversations/${conversationId}/read`, {
+          method: 'POST',
+          body: JSON.stringify({ ids }),
+        });
+        if (r.status === 200) {
+          for (const id of ids) queued.delete(id);
+          const now = new Date().toISOString();
+          setReceipts((old) => ({ ...old, ...Object.fromEntries(ids.map((id) => [id, now])) }));
+        }
+      } catch {
+        /* Retry receipts, never the model call. */
+      } finally {
+        flushing = false;
+      }
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = (e.target as HTMLElement).dataset.messageId!;
+          if (
+            e.isIntersecting &&
+            e.intersectionRect.height >=
+              Math.min(
+                e.boundingClientRect.height * 0.55,
+                (e.rootBounds?.height ?? innerHeight) * 0.55,
+              ) &&
+            !seen.has(id)
+          ) {
+            if (!timers.has(e.target))
+              timers.set(
+                e.target,
+                setTimeout(() => {
+                  if (!document.hidden) {
+                    seen.add(id);
+                    queued.add(id);
+                    cache('chat-read-ids', [...seen]);
+                    window.dispatchEvent(new Event('bys:chat-read'));
+                    void flush();
+                  }
+                  timers.delete(e.target);
+                }, 300),
+              );
+          } else {
+            clearTimeout(timers.get(e.target));
+            timers.delete(e.target);
+          }
+        }
+      },
+      { root, threshold: [0, 0.01, 0.1, 0.25, 0.55] },
+    );
+    const observe = () => {
+      if (!document.hidden) {
+        observer.disconnect();
+        root.querySelectorAll('[data-message-id]').forEach((el) => observer.observe(el));
+      }
+    };
+    observe();
+    document.addEventListener('visibilitychange', observe);
+    const timer = setInterval(() => void flush(), 2000);
+    return () => {
+      observer.disconnect();
+      timers.forEach(clearTimeout);
+      document.removeEventListener('visibilitychange', observe);
+      clearInterval(timer);
+    };
+  }, [page, conversationId, messages.map((m) => m.id).join(',')]);
   async function askForReply(messageId: string, retry = false, checkOnly = false) {
     if (replyRef.current || !conversationId) return;
     replyRef.current = true;
@@ -411,7 +537,7 @@ export function App() {
       setOutbox(null);
       setDraft('');
       setReply(null);
-      if (service?.ai === 'configured') await askForReply(saved.id);
+      if (service?.ai === 'configured') void askForReply(saved.id);
     } catch (error) {
       setSendError(error instanceof Error ? error.message : '保存结果尚未确认，请重试。');
     } finally {
@@ -496,9 +622,12 @@ export function App() {
         <h2>{title}</h2>
         {sub && <small>{sub}</small>}
       </div>
-      <button className="icon-button" onClick={() => go('settings')} aria-label="设置">
-        <Icon name="gear" />
-      </button>
+      {page !== 'chat' && (
+        <button className="icon-button" onClick={() => go('settings')} aria-label="设置">
+          <Icon name="gear" />
+        </button>
+      )}
+      {page === 'chat' && <span className="chat-header-spacer" aria-hidden="true" />}
     </header>
   );
   async function connectPhone() {
@@ -636,7 +765,7 @@ export function App() {
           <strong>我们的便笺</strong>
           <span>{journalDate.format().replace('/', '·')}</span>
         </div>
-        {(!connected || !aiEnabled) && (
+        {(!connected || !aiEnabled) && !messages.length && (
           <div className="chat-banner" role="status">
             <strong>
               {loading ? '正在读取聊天…' : connected ? '暂时只能保存消息' : '暂时无法连接'}
@@ -655,7 +784,26 @@ export function App() {
             )}
           </div>
         )}
-        <div className="chat-history" ref={historyRef} aria-live="polite">
+        <div
+          className="chat-history"
+          ref={historyRef}
+          aria-live="polite"
+          onScroll={() => {
+            const el = historyRef.current;
+            if (!el) return;
+            nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+            if (el.scrollTop < 30) void olderMessages();
+          }}
+        >
+          {hasMore && (
+            <button
+              className="chat-older text-button"
+              disabled={loadingOlder}
+              onClick={() => void olderMessages()}
+            >
+              {loadingOlder ? '…' : '更早消息'}
+            </button>
+          )}
           {connected && !messages.length && !outbox && (
             <div className="first-message">
               <Plush />
@@ -664,7 +812,11 @@ export function App() {
             </div>
           )}
           {messages.map((m) => (
-            <div className={`message ${m.role === 'user' ? 'you' : 'him'}`} key={m.id}>
+            <div
+              className={`message ${m.role === 'user' ? 'you' : 'him'}`}
+              key={m.id}
+              data-message-id={m.role === 'assistant' ? m.id : undefined}
+            >
               <Avatar you={m.role === 'user'} />
               <div className="message-body">
                 <div className="bubble">{m.text}</div>
@@ -680,33 +832,7 @@ export function App() {
               </div>
             </div>
           ))}
-          {messages.length > 0 &&
-            receipts[messages.at(-1)!.id] &&
-            Date.now() -
-              Math.max(
-                Date.parse(messages.at(-1)!.createdAt),
-                Date.parse(receipts[messages.at(-1)!.id]!),
-              ) >=
-              600000 && <p className="chat-session-end">这一段对话已收好，下次聊点新的。</p>}
-          {replyPhase === 'checking' && (
-            <div className="reply-control" role="status">
-              正在检查记录…
-            </div>
-          )}
-          {replyPhase === 'typing' && (
-            <div className="message him">
-              <Avatar />
-              <div className="bubble" role="status">
-                {lastUser && receipts[lastUser.id] ? '正在回复…' : '正在送达…'}
-              </div>
-            </div>
-          )}
-          {aiEnabled && needsReply && !replying && reply?.state === 'running' && (
-            <div className="reply-control" role="status">
-              {lastUser && receipts[lastUser.id] ? '已读，稍后回复' : '消息已送达'}
-            </div>
-          )}
-          {aiEnabled && needsReply && !replying && reply?.state !== 'running' && (
+          {aiEnabled && needsReply && !replying && (replyError || reply?.state === 'failed') && (
             <div className="reply-control">
               <p role="status">{replyError || reply?.error?.message || '这条消息尚未收到回复。'}</p>
               {(!reply || reply.state === 'idle') && !replyError && (
@@ -726,7 +852,7 @@ export function App() {
               )}
             </div>
           )}
-          {aiEnabled && lastUser && lastReply?.version && !replying && (
+          {aiEnabled && lastUser && lastReply?.version && !lastReply.replyGroupId && !replying && (
             <div
               className={`reply-control${!latestReplacement?.error && latestReplacement?.state !== 'running' ? ' journal-regenerate' : ''}`}
             >

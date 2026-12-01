@@ -61,6 +61,18 @@ export async function loadHistory(id: string): Promise<Message[]> {
   }
   throw new Error('历史记录过多，分段历史加载功能尚待接入');
 }
+export async function recentHistory(id: string, before?: number) {
+  return HistorySchema.parse(
+    await request(
+      `/api/conversations/${id}/messages?${before === undefined ? 'latest=1' : `before=${before}`}&limit=10`,
+    ),
+  );
+}
+export async function newMessages(id: string, after: number) {
+  return HistorySchema.parse(
+    await request(`/api/conversations/${id}/messages?after=${after}&limit=100`),
+  );
+}
 export async function sendMessage(id: string, input: SendMessage): Promise<Message> {
   const data = await request(`/api/conversations/${id}/messages`, {
     method: 'POST',

@@ -363,3 +363,14 @@
 .journal-theme .bottom-nav button.active {
   background: #f6d6b9;
 }
+.journal-theme .chat-older {
+  display: block;
+  margin: 0 auto 10px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.chat-header-spacer {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}

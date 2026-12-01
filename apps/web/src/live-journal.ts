@@ -9,6 +9,8 @@ import {
   type DailySettings,
 } from '@bys/shared';
 import { transport } from './lan';
+import { cache, cached } from './local-cache';
+import { z } from 'zod';
 import { ApiRequestError, configureDaily, reactDaily } from './api';
 
 const pendingKey = 'bys:journal-pending';
@@ -36,45 +38,150 @@ function pendingRead(): JournalCommand | null {
   }
 }
 export function useLiveJournal() {
-  const [data, setData] = useState<JournalSnapshot | null>(null),
+  const [data, setData] = useState<JournalSnapshot | null>(() =>
+      cached('journal', JournalSnapshotSchema),
+    ),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(!data),
     [pending, setPending] = useState<JournalCommand | null>(pendingRead);
-  const epoch = useRef(0);
+  const [failedReply, setFailedReply] = useState<JournalCommand | null>(() =>
+    cached('failed-reply', JournalCommandSchema),
+  );
   const acting = useRef(false),
     mounted = useRef(true),
     current = useRef(data);
+  const readQueue = useRef(new Set(cached('journal-read-queue', z.array(z.uuid())) ?? []));
+  const terminal = useRef(false);
   current.current = data;
   const accept = useCallback((snapshot: JournalSnapshot) => {
     if (!mounted.current) return;
-    setData((old) => (old && old.version > snapshot.version ? old : snapshot));
+    const next = {
+      ...snapshot,
+      readIds: [...new Set([...snapshot.readIds, ...readQueue.current])],
+    };
+    setData((old) => {
+      if (old && old.version > next.version) return old;
+      cache('journal', next);
+      return next;
+    });
     localStorage.setItem('bys:avatar-pair', snapshot.state.avatar);
-    setError('');
   }, []);
+  const markRead = useCallback((ids: string[]) => {
+    for (const id of ids) readQueue.current.add(id);
+    cache('journal-read-queue', [...readQueue.current]);
+    setData((old) => {
+      if (!old) return old;
+      const next = { ...old, readIds: [...new Set([...old.readIds, ...ids])] };
+      cache('journal', next);
+      return next;
+    });
+  }, []);
+  const flushReads = useCallback(async () => {
+    if (!readQueue.current.size) return;
+    const ids = [...readQueue.current].slice(0, 200);
+    try {
+      const response = await transport('/api/journal/read', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      });
+      if (response.status !== 200) return;
+      for (const id of ids) readQueue.current.delete(id);
+      cache('journal-read-queue', [...readQueue.current]);
+    } catch {
+      /* Local receipts survive temporary offline use. */
+    }
+  }, []);
+  const send = useCallback(
+    async (command: JournalCommand) => {
+      if (acting.current) return false;
+      acting.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        localStorage.setItem(pendingKey, JSON.stringify(command));
+        setPending(command);
+        let snapshot: JournalSnapshot;
+        try {
+          snapshot = await api(command);
+        } catch (e) {
+          if (!(e instanceof ApiRequestError) || e.code !== 'REQUEST_CONFLICT') throw e;
+          // The receipt lookup on the server precedes its version check. A 409 means
+          // this ID was not accepted, so refresh and rebase that same operation.
+          const fresh = await api();
+          const a = command.action;
+          if (a.type === 'reply' && fresh.state.replies[a.eventId]?.text === a.text)
+            snapshot = fresh;
+          else {
+            command = { ...command, version: fresh.version };
+            localStorage.setItem(pendingKey, JSON.stringify(command));
+            setPending(command);
+            snapshot = await api(command);
+          }
+        }
+        accept(snapshot);
+        localStorage.removeItem(pendingKey);
+        setPending(null);
+        if (command.action.type === 'reply') {
+          setFailedReply(null);
+          cache('failed-reply', null);
+        }
+        terminal.current = false;
+        return true;
+      } catch (e) {
+        terminal.current = e instanceof ApiRequestError && e.status >= 400 && e.status < 500;
+        if (terminal.current) {
+          if (command.action.type === 'reply') {
+            setFailedReply(command);
+            cache('failed-reply', command);
+          }
+          localStorage.removeItem(pendingKey);
+          setPending(null);
+          try {
+            accept(await api());
+          } catch {
+            /* Preserve last confirmed data. */
+          }
+        }
+        if (mounted.current)
+          setError(
+            e instanceof Error && /[\u3400-\u9fff]/.test(e.message)
+              ? e.message
+              : '暂未确认保存，连接恢复后会自动核对。',
+          );
+        return false;
+      } finally {
+        acting.current = false;
+        if (mounted.current) setBusy(false);
+      }
+    },
+    [accept],
+  );
   const refresh = useCallback(async () => {
     if (acting.current) return;
-    const request = ++epoch.current;
+    const old = pendingRead();
+    if (old && !terminal.current) await send(old);
+    if (acting.current) return;
     try {
-      const next = await api();
-      if (request === epoch.current) accept(next);
+      accept(await api());
+      if (!pendingRead()) setError('');
     } catch (e) {
-      if (mounted.current)
-        setError(
-          e instanceof Error && /[\u3400-\u9fff]/.test(e.message)
-            ? e.message
-            : '暂时无法连接电脑，请检查两端组网和电脑服务，或在设置里核对连接。',
-        );
+      if (mounted.current && !current.current)
+        setError(e instanceof Error ? e.message : '暂时无法连接电脑。');
     } finally {
       if (mounted.current) setLoading(false);
     }
-  }, [accept]);
+    void flushReads();
+  }, [accept, send, flushReads]);
   useEffect(() => {
     mounted.current = true;
     void refresh();
     const tick = setInterval(() => {
       if (!document.hidden) void refresh();
     }, 10000);
+    const receiptTick = setInterval(() => {
+      if (!document.hidden) void flushReads();
+    }, 1500);
     const focus = () => {
       if (!document.hidden) void refresh();
     };
@@ -83,60 +190,37 @@ export function useLiveJournal() {
     return () => {
       mounted.current = false;
       clearInterval(tick);
+      clearInterval(receiptTick);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);
     };
-  }, [refresh]);
+  }, [refresh, flushReads]);
   const mutate = async (action: JournalAction, retry = false) => {
     if (acting.current) return false;
     const old = pendingRead();
     if (old && !retry) {
-      setError('上次保存结果尚未确认，请先点“重试上次保存”。');
+      setError('上一条内容仍在核对，请稍后再试。');
       return false;
     }
     if (!current.current) {
       setError('请先连接电脑并读取手账。');
       return false;
     }
-    const command =
+    if (action.type === 'reply') markRead([action.eventId]);
+    return send(
       retry && old
         ? old
-        : { requestId: crypto.randomUUID(), version: current.current.version, action };
-    epoch.current++;
-    acting.current = true;
-    setBusy(true);
-    // Persist before sending so a response lost during navigation can be retried with the same ID.
-    try {
-      localStorage.setItem(pendingKey, JSON.stringify(command));
-      setPending(command);
-      accept(await api(command));
-      localStorage.removeItem(pendingKey);
-      setPending(null);
-      return true;
-    } catch (e) {
-      if (e instanceof ApiRequestError && e.status >= 400 && e.status < 500) {
-        localStorage.removeItem(pendingKey);
-        setPending(null);
-      }
-      setError(
-        e instanceof Error && /[\u3400-\u9fff]/.test(e.message)
-          ? e.message
-          : '保存结果尚未确认，请重试上次保存。',
-      );
-      return false;
-    } finally {
-      acting.current = false;
-      setBusy(false);
-    }
+        : { requestId: crypto.randomUUID(), version: current.current.version, action },
+    );
   };
   const dailyWrite = async (action: () => Promise<unknown>) => {
     if (acting.current || !data) return false;
-    epoch.current++;
     acting.current = true;
     setBusy(true);
     try {
       await action();
       accept(await api());
+      setError('');
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : '操作没有确认保存，请刷新核对。');
@@ -146,15 +230,37 @@ export function useLiveJournal() {
       setBusy(false);
     }
   };
+  // Only the reply is optimistic; the persisted command retains its stable request ID.
+  const action = pending?.action;
+  const visible =
+    data && action?.type === 'reply' && !data.state.replies[action.eventId]
+      ? {
+          ...data,
+          state: {
+            ...data.state,
+            replies: {
+              ...data.state.replies,
+              [action.eventId]: { text: action.text, createdAt: new Date().toISOString() },
+            },
+          },
+        }
+      : data;
   return {
-    data,
+    data: visible,
     error,
     busy,
     loading,
     pending,
+    failedReply,
+    markRead,
     refresh,
     mutate,
-    retry: () => (pending ? mutate(pending.action, true) : Promise.resolve(false)),
+    retry: () =>
+      pending
+        ? mutate(pending.action, true)
+        : failedReply
+          ? send(failedReply)
+          : Promise.resolve(false),
     react: (id: string, value: DailyReaction) => dailyWrite(() => reactDaily(id, value)),
     configure: (settings: DailySettings) => dailyWrite(() => configureDaily(settings)),
   };
