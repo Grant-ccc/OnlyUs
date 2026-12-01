@@ -29,7 +29,9 @@ test(
       key: 'fixture-not-real',
       baseUrl: 'https://api.deepseek.com',
       model: 'deepseek-flash',
-      monthlyLimit: 0.08,
+      // Leave headroom for the full owner preset and uncertain-call reservations.
+      // Budget rejection and competing reservations are exercised explicitly below.
+      monthlyLimit: 1,
     };
     let calls = 0,
       fail = '',

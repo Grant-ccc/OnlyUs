@@ -7,6 +7,7 @@ import { MysqlDailyCompanion } from '../src/daily.js';
 import { MysqlJournal } from '../src/journal.js';
 import { MysqlJournalReplies } from '../src/journal-replies.js';
 import { AiError, type AiProvider } from '../src/ai-provider.js';
+import { CHARACTER_PROMPT } from '../src/character.js';
 
 test(
   'journal AI: durable 30–90s queue, one contextual response across workers, budget and uncertain-call protection',
@@ -28,7 +29,7 @@ test(
     const provider: AiProvider = {
       async complete(turns) {
         calls++;
-        assert(turns[0]!.content.includes('李泽言'));
+        assert(turns[0]!.content.startsWith(CHARACTER_PROMPT));
         assert(turns.at(-1)!.content.includes('手账'));
         await new Promise((r) => setTimeout(r, 20));
         if (reject) throw new AiError('AI_UNCERTAIN', 'synthetic');

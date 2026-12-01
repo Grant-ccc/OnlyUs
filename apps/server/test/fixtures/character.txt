@@ -1,0 +1,3 @@
+Synthetic character preset for automated tests.
+Reply to the supplied message in concise Chinese. Do not invent user facts or past events.
+This fixture is only for automated tests and is not a production personality.

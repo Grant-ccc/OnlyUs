@@ -7,7 +7,9 @@ import {
   context,
   inputBound,
   type AiConfig,
+  APP_CONTEXT_RULES,
 } from '../src/ai-provider.js';
+import { CHARACTER_PROMPT, CHARACTER_VERSION } from '../src/character.js';
 
 const config: AiConfig = {
   key: 'test-secret-never-real',
@@ -139,5 +141,27 @@ test('context bounds preserve the latest user message and exclude injected syste
   ]);
   assert.equal(turns.at(-1)?.content, '最新一条');
   assert.ok(!JSON.stringify(turns).includes('untrusted override'));
-  assert.ok(inputBound(turns) < 20000);
+  const history = turns.filter((turn) => turn.role !== 'system');
+  assert.ok(history.length <= 24);
+  assert.ok(history.reduce((n, turn) => n + Buffer.byteLength(turn.content, 'utf8'), 0) <= 12000);
+  // A longer role preset must be included in cost reservations, never trimmed as history.
+  assert.ok(turns[0]!.content.startsWith(CHARACTER_PROMPT));
+  assert.ok(inputBound(turns) > Buffer.byteLength(CHARACTER_PROMPT, 'utf8'));
+  assert.ok(inputBound(turns) < Buffer.byteLength(turns[0]!.content, 'utf8') + 14000);
+});
+
+test('private preset and app boundaries reach shared context without a bundled old role', () => {
+  const turns = context([{ role: 'user', content: '今天有点累，想听你说句话。' }]);
+  const system = turns[0]!.content;
+  assert.match(CHARACTER_VERSION, /^li-zeyan-private-[a-f0-9]{12}$/);
+  assert.match(CHARACTER_PROMPT, /Synthetic character preset for automated tests/);
+  assert.ok(!CHARACTER_PROMPT.includes('同城、各自住'));
+  assert.ok(!CHARACTER_PROMPT.includes('你比她大六岁'));
+  assert.equal(system.indexOf(CHARACTER_PROMPT), 0);
+  assert.ok(system.includes(APP_CONTEXT_RULES));
+  assert.ok(system.indexOf(APP_CONTEXT_RULES) > CHARACTER_PROMPT.length);
+  assert.ok(system.includes('本次可引用的角色日程与外出事件：无'));
+  assert.match(APP_CONTEXT_RULES, /示例只说明人物习惯和语气/);
+  assert.match(APP_CONTEXT_RULES, /如实简短说明是应用内 AI 角色/);
+  assert.deepEqual(turns.slice(1), [{ role: 'user', content: '今天有点累，想听你说句话。' }]);
 });

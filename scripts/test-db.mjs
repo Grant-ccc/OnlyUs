@@ -3,6 +3,8 @@ const child = spawn(
   process.execPath,
   [
     '--import',
+    './scripts/test-character.mjs',
+    '--import',
     'tsx',
     '--test',
     'apps/server/test/mysql.test.ts',
