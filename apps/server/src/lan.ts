@@ -8,20 +8,28 @@ import { getConfig, projectRoot } from './config.js';
 import { MysqlChatStore } from './store.js';
 import { aiConfig, DeepSeekProvider } from './ai-provider.js';
 import { MysqlChatAi } from './ai-chat.js';
-import { deviceIpv4, tailscaleIpv4, validDeviceToken } from './lan-policy.js';
+import { deviceIpv4, privateIpv4, tailscaleIpv4, validDeviceToken } from './lan-policy.js';
 import { MysqlDailyCompanion } from './daily.js';
 const settings = z.object({
   host: z.string().refine(deviceIpv4),
   port: z.number().int().min(1024).max(65535),
   token: z.string().refine(validDeviceToken),
 });
-const profile = process.argv.includes('--tailscale') ? 'tailscale' : 'lan';
+if (process.argv.includes('--tailscale') && process.argv.includes('--easytier'))
+  throw new Error('Choose one network profile');
+const profile = process.argv.includes('--easytier')
+  ? 'easytier'
+  : process.argv.includes('--tailscale')
+    ? 'tailscale'
+    : 'lan';
 try {
   const local = settings.parse(
     JSON.parse(await readFile(resolve(projectRoot, `.local/${profile}/server.json`), 'utf8')),
   );
   if (profile === 'tailscale' && !tailscaleIpv4(local.host))
     throw new Error('Tailscale address required');
+  if (profile === 'easytier' && !privateIpv4(local.host))
+    throw new Error('EasyTier private address required');
   const [cert, key] = await Promise.all(
     ['cert.pem', 'key.pem'].map((name) =>
       readFile(resolve(projectRoot, `.local/${profile}`, name)),
@@ -46,13 +54,15 @@ try {
     process.once(signal, () => {
       void app.close();
     });
-  await app.listen({ host: local.host, port: local.port });
+  // EasyTier no-TUN maps packets for its virtual IP to loopback. Keep this API
+  // off physical interfaces; Host, TLS pin and device authentication still apply.
+  await app.listen({ host: profile === 'easytier' ? '127.0.0.1' : local.host, port: local.port });
   console.log(
     `Phone HTTPS API ready at https://${local.host}:${local.port}; pairing configuration stays in .local/${profile}/手机连接配置.txt`,
   );
 } catch {
   console.error(
-    'Phone API could not start. Run the matching setup:lan or setup:tailscale and check the chosen LAN address, port, certificate and MySQL. No secret values were printed.',
+    'Phone API could not start. Run the matching network setup and check the address, port, certificate and MySQL. No secret values were printed.',
   );
   process.exitCode = 1;
 }

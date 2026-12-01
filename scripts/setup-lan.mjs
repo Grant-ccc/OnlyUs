@@ -6,7 +6,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tailscale = process.argv.includes('--tailscale');
-const profile = tailscale ? 'tailscale' : 'lan';
+const easytier = process.argv.includes('--easytier');
+if (tailscale && easytier) throw new Error('Choose one network profile');
+const profile = easytier ? 'easytier' : tailscale ? 'tailscale' : 'lan';
 const directory = resolve(root, `.local/${profile}`);
 import { isIP } from 'node:net';
 const privateIp = (value) =>
@@ -44,6 +46,11 @@ if (tailscale) {
     );
     process.exit(1);
   }
+}
+if (easytier) {
+  const network = JSON.parse(await readFile(resolve(directory, 'network.json'), 'utf8'));
+  if (!privateIp(network.host)) throw new Error('EasyTier requires a private IPv4 address');
+  candidates = [{ name: 'EasyTier no-TUN', address: network.host }];
 }
 const hostFlag = process.argv.indexOf('--host');
 const host =
@@ -93,7 +100,7 @@ if (!reuse) {
       '-nodes',
       '-sha256',
       '-days',
-      tailscale ? '365' : '30',
+      tailscale || easytier ? '365' : '30',
       '-subj',
       '/CN=By Your Side Local Trial',
       '-addext',
@@ -110,7 +117,7 @@ if (!reuse) {
 }
 const config = {
   host,
-  port: old?.port || (tailscale ? 17403 : 17402),
+  port: old?.port || (easytier ? 17404 : tailscale ? 17403 : 17402),
   token: reuse ? old.token : randomBytes(32).toString('base64url'),
 };
 const cert = new X509Certificate(await readFile(resolve(directory, 'cert.pem')));

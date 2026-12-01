@@ -6,9 +6,22 @@ import { checkServerIdentity } from 'node:tls';
 import { X509Certificate, randomUUID } from 'node:crypto';
 import { MysqlChatStore } from '../apps/server/src/store.ts';
 const args = process.argv.slice(2);
-if (args.some((arg) => !['--health', '--tailscale'].includes(arg)))
-  throw new Error('Usage: npm run test:lan -- [--health] [--tailscale]');
-const profile = args.includes('--tailscale') ? 'tailscale' : 'lan';
+if (
+  args.some(
+    (arg) => !['--health', '--tailscale', '--easytier', '--local', '--forwarded'].includes(arg),
+  )
+)
+  throw new Error('Usage: check-lan [--health] [--tailscale|--easytier] [--local|--forwarded]');
+if (args.includes('--tailscale') && args.includes('--easytier'))
+  throw new Error('Choose one profile');
+if ((args.includes('--local') || args.includes('--forwarded')) && !args.includes('--easytier'))
+  throw new Error('Loopback probes require EasyTier');
+if (args.includes('--local') && args.includes('--forwarded')) throw new Error('Choose one probe');
+const profile = args.includes('--easytier')
+  ? 'easytier'
+  : args.includes('--tailscale')
+    ? 'tailscale'
+    : 'lan';
 const healthOnly = args.includes('--health');
 const local = JSON.parse(
   await readFile(new URL(`../.local/${profile}/server.json`, import.meta.url), 'utf8'),
@@ -19,21 +32,23 @@ function request(path, data, token = local.token, expectedPin = fingerprint, ori
   return new Promise((resolve, reject) => {
     const req = https.request(
       {
-        hostname: local.host,
-        port: local.port,
+        hostname:
+          args.includes('--local') || args.includes('--forwarded') ? '127.0.0.1' : local.host,
+        port: args.includes('--forwarded') ? 19404 : local.port,
         path,
         method: data === undefined ? 'GET' : 'POST',
         ca: cert,
         agent: false,
         checkServerIdentity(host, peer) {
           return (
-            checkServerIdentity(host, peer) ||
+            checkServerIdentity(local.host, peer) ||
             (peer.fingerprint256 !== expectedPin
               ? new Error('CERTIFICATE_PIN_MISMATCH')
               : undefined)
           );
         },
         headers: {
+          Host: `${local.host}:${local.port}`,
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(origin ? { Origin: origin } : {}),
@@ -76,7 +91,7 @@ try {
   assert.equal(health.data.database, 'connected');
   if (healthOnly) {
     console.log(
-      `LAN HTTPS and MySQL are reachable from this PC. AI: ${health.data.ai}. No writes or model calls.`,
+      `${args.includes('--forwarded') ? 'EasyTier forwarded' : 'Local'} HTTPS and MySQL are reachable from this PC. AI: ${health.data.ai}. No writes or model calls. Phone access remains unverified.`,
     );
   } else {
     await request('/api/bootstrap');

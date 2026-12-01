@@ -36,7 +36,10 @@
     "setup:tailscale": "node scripts/setup-lan.mjs --tailscale",
     "dev:tailscale": "npm run build -w @bys/shared && tsx apps/server/src/lan.ts --tailscale",
     "test:tailscale": "node --import tsx scripts/check-lan.mjs --tailscale --health",
-    "start:tailscale": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-tailscale.ps1"
+    "start:tailscale": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-tailscale.ps1",
+    "setup:easytier": "node scripts/setup-easytier.mjs",
+    "start:easytier": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-easytier.ps1",
+    "test:easytier": "node --import tsx scripts/check-lan.mjs --easytier --local --health"
   },
   "devDependencies": {
     "@capacitor/cli": "8.4.3",

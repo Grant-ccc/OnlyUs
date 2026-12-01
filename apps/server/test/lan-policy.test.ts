@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { privateIpv4, tailscaleIpv4, deviceIpv4 } from '../src/lan-policy.js';
 test('phone addresses allow private LAN and only the Tailscale CGNAT IPv4 pool', () => {
-  for (const host of ['10.0.0.1', '172.16.0.1', '172.31.255.255', '192.168.0.1']) {
+  for (const host of ['10.0.0.1', '10.126.231.1', '172.16.0.1', '172.31.255.255', '192.168.0.1']) {
     assert(privateIpv4(host));
     assert(deviceIpv4(host));
   }

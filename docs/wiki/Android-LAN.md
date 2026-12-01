@@ -2,25 +2,40 @@
 
 [返回首页](Home.md) · [v0.1 范围与验收](Trial-Scope.md)
 
-## 私人组网适配（2026-11-30）
+## 当前私人组网：EasyTier（2026-12-01）
 
-所有者选择 Tailscale 作为跨网络自用方案，并要求新增软件仅安装到 D 盘。电脑端官方 MSI 的摘要与发布者签名已核对，程序安装位置已核对为 `D:\Apps\Tailscale`；本轮先前误装的 C 盘程序已通过官方 MSI 卸载，不直接搬动程序文件。电脑与手机需登录同一个私人网络，账号登录由所有者完成。[Windows 官方说明](https://tailscale.com/docs/install/windows) · [Android 官方说明](https://tailscale.com/docs/install/android)
+所有者改选 EasyTier，要求新增软件只装 D 盘并删除 Tailscale。旧客户端已通过官方 MSI 卸载（退出码 0），核对服务、进程和程序文件移除，旧 MSI 也已删除；私有诊断日志保留。D 盘受保护的空安装目录仍在，不代表软件仍安装。手机上的 Tailscale 需由所有者自行卸载。
 
-Tailscale 为设备分配相对稳定的私人地址，来自 `100.64.0.0/10`。App、后端和配对脚本新增这个有限地址段，继续执行 HTTPS 证书／有效期／主机名验证及独立设备凭据；地址属于 CGNAT 不意味着单靠地址即可认证。没有启用公开隧道、出口节点或子网路由，原热点服务仍可沿用。[地址说明](https://tailscale.com/docs/concepts/tailscale-ip-addresses)
+电脑采用官方 **EasyTier 2.6.4** x86_64 便携版，位置 `D:\Apps\EasyTier\easytier-windows-x86_64`；安卓 arm64 官方 APK 在 `D:\Installers\EasyTier`。两个包均核对 GitHub release 提供的 SHA-256，不使用第三方重打包客户端。[官方发布](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4)
 
-准备步骤（账号连接后执行）：
+电脑使用 **no-TUN** 模式：EasyTier 将发往本节点虚拟地址的 TCP 访问转到本机回环，避免再安装 Windows 虚拟网卡。手账 HTTPS 服务只监听 `127.0.0.1:17404`，EasyTier TCP 白名单仅开放 17404，UDP 白名单只含不可供应用使用的 0 端口；不导出局域网、不开出口节点、不替其他网络转发、不修改系统 DNS、不自动映射路由器端口。网络名称／随机密钥和原有 HTTPS 指纹／设备凭据共同保留，不关闭加密或 TLS 检查。[官方 no-TUN 说明](https://easytier.cn/guide/network/no-root.html)
+
+### 启动与配对
 
 ```powershell
-npm run setup:tailscale
-npm run start:tailscale
-npm run test:tailscale
-# 可选：完成连接验收后设置登录电脑自动启动
-npm run start:tailscale -- -InstallLogonTask
+# 首次：传入已验证可用的共享节点 URL；不填示例网络密钥
+npm run setup:easytier -- tcp://你的共享节点:11010
+npm run start:easytier
+npm run test:easytier
+# 当前用户登录电脑后启动；本机已注册此任务
+npm run start:easytier -- -InstallLogonTask
 ```
 
-配对生成器只读取本机 Tailscale daemon 的已登录状态与所属地址，不猜测其他 VPN 网卡。生成 `.local/tailscale/手机连接配置.txt`，默认监听私人地址的 17403 端口，与 `.local/lan/` 的旧热点配置、17402 端口分开保存。文件含凭据，仅在自己的手机导入一次，不发聊天、不上传 GitHub。Tailscale 配对证书有效 365 天；相同地址且证书仍有效时保留原凭据，证书过期或显式轮换后仍需重新配对。Tailscale 设备授权到期时也可能需要重新登录。
+- 共享节点可更换或多个并用；两端使用同一列表。当前电脑已连通两个国内社区节点。社区节点可中继，不能承诺永久可用或固定延迟；私聊仍通过端到端 TLS，不把组网共享节点当作聊天服务。
+- `.local/easytier/network.json`、`pc.toml`、`phone.toml`、`手机组网说明.txt` 及 `手机连接配置.txt` 均为私人文件，已被 Git 忽略。重复运行保留网络身份，HTTPS 配对同地址且证书有效时复用；证书 365 天，过期／轮换仍需重新配对。
+- 手机所需的配置副本在 `D:\Installers\EasyTier\手机配置`。只传到自己的手机，不发聊天或 GitHub。手机 EasyTier 选本地模式，无需账号；导入 `phone.toml`，或按私人说明填写名称／密钥／静态地址／初始节点，启动并由所有者允许 Android VPN 连接。官方 GUI 源码提供 TOML 导入入口。
+- EasyTier 显示电脑 `bys-pc` 后，在「在你身边 → 设置 → 连接我的电脑」导入 `手机连接配置.txt`。已有 App 支持该 RFC1918 地址，不因本次电脑端接入而重打 APK。
+- 已注册 `ByYourSide-EasyTier` 当前用户登录任务。电脑仍必须开机联网、不休眠，MySQL／Docker 需运行；未承诺电脑关机后继续提供服务。手机需保持 EasyTier VPN；其他 VPN 同时使用是否兼容由 Android 实际表现决定。
 
-组网软件保持连接时，手机可换 Wi-Fi 或流量，电脑需保持开机、联网、不休眠且后端与数据库运行。电脑健康、编译检查及模拟验证不代表手机跨网络已连通；实际账号接入、手机流量与校园网互通仍分别验收。客户端窗口未显示时先排查客户端初始化，不能将“Windows 服务运行”误写成“已加入私人网络”。
+### 本轮验证与待验收
+
+类型检查、17 项常规测试通过（5 项独立数据库用例未在常规命令中启用）。本机 EasyTier 启动、两个共享节点连接、HTTPS／MySQL 只读健康、缺失／错误凭据拒绝、错误证书指纹拒绝及恶意 Origin 拒绝均通过。使用第二个独立 no-TUN 节点经真实共享中继访问电脑虚拟地址，相同安全检查也通过；随后关闭临时节点。重复启动未增加服务进程，也未改变配对。
+
+这只是**电脑上的双节点实测**，不是手机真机跨网验收。尚需手机安装／导入、读取原真实记录、切换流量及重新打开验证。旧 `.local/lan/` 配置和热点进程保留，本次检查发现其旧地址已不可达，未擅自改成其他网卡；当前使用新 EasyTier 配对。
+
+### 历史方案
+
+此前 Tailscale 已完成有限 `100.64.0.0/10` 地址适配，但 Windows Tunnel 驱动 Code 31，手机登录按钮也未成功，未完成组网；现已卸载并停用。相关旧命令仅留作历史兼容，不是当前使用流程。1052 APK 曾为地址适配构建，EasyTier 采用原本就允许的 RFC1918 地址。
 
 ## 方案与当前边界
 
