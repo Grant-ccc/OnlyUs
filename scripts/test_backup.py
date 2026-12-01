@@ -67,7 +67,7 @@ def main():
             assert mysql(target, b"SELECT event_id FROM journal_reads; SELECT state FROM chat_reply_parts; SELECT reply_group_id FROM messages WHERE id='m2';").splitlines() == [b'd1',b'queued',b'm1']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
             assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']
-        mysql(source, b'DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
+        mysql(source, b'DROP TABLE journal_reads; DROP TABLE chat_reply_parts; DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
               b"DELETE FROM schema_migrations WHERE name IN ('003_daily_companion.sql','004_journal.sql','005_journal_companion.sql');")
         legacy_snapshot = isolated_dump(source)
         with isolated_database() as legacy_target:

@@ -9,6 +9,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } }),
       errors = [];
+    if (process.env.BYS_NATIVE_TEST === '1')
+      await p.addInitScript(() => {
+        window.androidBridge = {};
+        let listener;
+        window.__keyboard = (visible) => listener?.({ visible });
+        window.Capacitor = {
+          getPlatform: () => 'android',
+          isNativePlatform: () => true,
+          PluginHeaders: [
+            {
+              name: 'LanApi',
+              methods: ['connection', 'configure', 'forget', 'request'].map((name) => ({
+                name,
+                rtype: 'promise',
+              })),
+            },
+            {
+              name: 'KeyboardState',
+              methods: [
+                { name: 'addListener', rtype: 'callback' },
+                { name: 'removeListener', rtype: 'promise' },
+              ],
+            },
+          ],
+          nativeCallback(plugin, method, options, callback) {
+            listener = callback;
+            callback({ visible: false });
+            return 'keyboard';
+          },
+          async nativePromise(plugin, method, options) {
+            if (plugin === 'KeyboardState') return;
+            if (method === 'request') {
+              const r = await fetch(options.path, {
+                method: options.method,
+                headers: { 'Content-Type': 'application/json' },
+                ...(options.method === 'POST' ? { body: options.body } : {}),
+              });
+              return { status: r.status, data: await r.json() };
+            }
+            return { configured: true, server: 'https://192.168.50.10:17402' };
+          },
+        };
+      });
     p.on('pageerror', (e) => errors.push(e.message));
     const data = await (await p.request.get(base + '/api/journal')).json();
     data.state.posts = [];
@@ -119,9 +162,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.waitForTimeout(700);
     await p.locator('.rf-comment-button').first().click();
     await p.getByLabel('回复内容', { exact: true }).fill('即时显示的合成回复');
+    if (process.env.BYS_NATIVE_TEST === '1') {
+      await p.evaluate(() => window.__keyboard(true));
+      assert.equal(await p.locator('.journal-nav').count(), 0);
+      assert.equal(
+        await p.locator('.rf-reply-sheet').evaluate((e) => getComputedStyle(e).bottom),
+        '0px',
+      );
+    }
     await p.locator('.rf-reply-sheet').getByRole('button', { name: '发送', exact: true }).click();
     await p.getByText('即时显示的合成回复', { exact: true }).waitFor({ timeout: 800 });
     assert.equal(await p.locator('.rf-reply-sheet').count(), 0);
+    if (process.env.BYS_NATIVE_TEST === '1') await p.evaluate(() => window.__keyboard(false));
     assert.equal(await p.getByText('上次保存结果尚未确认。', { exact: true }).count(), 0);
     await p.waitForTimeout(2200);
     assert.equal(writes, 1);
