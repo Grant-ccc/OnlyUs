@@ -105,6 +105,14 @@ test(
       const id = await create(),
         ai = worker();
       for (let i = 1; i <= 5; i++) messageIds.push(await send(ai, id, `批次消息 ${i}`));
+      const [waiting] = await pool.execute<RowDataPacket[]>(
+        'SELECT due_at FROM chat_deliveries WHERE conversation_id=?',
+        [id],
+      );
+      for (const delivery of waiting) {
+        const delay = new Date(delivery.due_at).getTime() - Date.now();
+        assert(delay >= 478000 && delay <= 1800000, 'busy messages wait 8–30 minutes');
+      }
       await due(id);
       const first = ai.advance();
       await started;
@@ -163,7 +171,7 @@ test(
         [messageIds[4]],
       );
       assert.equal(remaining[0]!.availability, 'free');
-      assert(new Date(remaining[0]!.due_at).getTime() - Date.now() <= 1800);
+      assert(new Date(remaining[0]!.due_at).getTime() - Date.now() <= 61000);
       await due(id);
       await free.advance();
       assert((await free.overview()).receipts[messageIds[4]!]);

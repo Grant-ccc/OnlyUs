@@ -12,10 +12,10 @@ export function replyDelay(kind: string, random = Math.random, label = ''): numb
     availability === 'sleep'
       ? [180, 300]
       : availability === 'busy'
-        ? [30, 90]
+        ? [8 * 60, 30 * 60]
         : availability === 'away'
           ? [8, 25]
-          : [0, 1.5];
+          : [0, 60];
   return Math.round((min! + random() * (max! - min!)) * 1000);
 }
 export function readBatchGap(kind: string, random = Math.random, label = ''): number {

@@ -4,8 +4,10 @@ import { replyDelay, replyAvailability, readBatchGap, sessionEnded } from '../sr
 test('reply cooling follows current activity; session closes only after both read and ten idle minutes', () => {
   assert.equal(
     replyDelay('work', () => 0),
-    30000,
+    480000,
   );
+  assert.equal(replyDelay('work', () => 1), 1800000);
+  assert.equal(replyDelay('work', () => 0.5), 1140000);
   assert.equal(
     replyDelay('sleep', () => 1),
     300000,
@@ -34,8 +36,9 @@ test('free moments accelerate reading even inside work slots; gaps separate unre
   );
   assert.equal(
     replyDelay('rest', () => 1),
-    1500,
+    60000,
   );
+  assert.equal(replyDelay('rest', () => 0.5), 30000);
   assert(readBatchGap('work', () => 0) > readBatchGap('rest', () => 1));
   assert(readBatchGap('rest', () => 0) >= 1200);
 });
