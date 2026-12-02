@@ -56,6 +56,9 @@ export function toMessage(row: RowDataPacket): Message {
 export class MysqlChatStore implements ChatStore {
   constructor(public pool: Pool = mysql.createPool(getConfig().database)) {}
   async ready() {
+    await this.pool.query(
+      'SELECT batch_source_id,claimed_at,availability FROM chat_deliveries LIMIT 0',
+    );
     await this.pool.query('SELECT reply_group_id FROM messages LIMIT 0');
     await this.pool.query('SELECT event_id FROM journal_reads LIMIT 0');
     await this.pool.query('SELECT part_index FROM chat_reply_parts LIMIT 0');

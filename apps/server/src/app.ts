@@ -47,6 +47,21 @@ export function buildApp(
   let dailyTimer: ReturnType<typeof setInterval> | undefined;
   let dailyProgress: Promise<void> | undefined;
   let partsProgress: Promise<void> | undefined;
+  let chatProgress: Promise<void> | undefined;
+  const chatTimer =
+    options.ai?.advance && options.dailyTimer !== false
+      ? setInterval(() => {
+          if (!chatProgress)
+            chatProgress = options.ai!.advance!()
+              .catch(() => {
+                app.log.warn({ code: 'CHAT_DEFERRED' }, 'Chat progression deferred');
+              })
+              .finally(() => {
+                chatProgress = undefined;
+              });
+        }, 500)
+      : undefined;
+  chatTimer?.unref();
   const partsTimer =
     options.ai?.deliverParts && options.dailyTimer !== false
       ? setInterval(() => {
@@ -69,7 +84,6 @@ export function buildApp(
           await store.bootstrap();
           await options.daily!.advance();
           await options.journalReplies?.advance();
-          await options.ai?.advance?.();
         } catch {
           app.log.warn(
             { code: 'DAILY_DEFERRED' },
@@ -347,6 +361,8 @@ export function buildApp(
     },
   );
   app.addHook('onClose', async () => {
+    clearInterval(chatTimer);
+    await chatProgress;
     clearInterval(partsTimer);
     await partsProgress;
     await store.close();

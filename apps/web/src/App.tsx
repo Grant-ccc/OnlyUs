@@ -201,6 +201,9 @@ export function App() {
     [conversations, setConversations] = useState<Conversation[]>(initialCache?.conversations ?? []),
     [conversationId, setConversationId] = useState(initialCache?.conversationId ?? '');
   const [receipts, setReceipts] = useState<Record<string, string>>(initialCache?.receipts ?? {});
+  const [localReadIds, setLocalReadIds] = useState(
+    () => new Set(cached('chat-read-ids', z.array(z.string())) ?? []),
+  );
   const [messages, setMessages] = useState<Message[]>(initialCache?.messages ?? []),
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState('');
@@ -375,7 +378,7 @@ export function App() {
     const root = historyRef.current;
     if (!root) return;
     const queued = new Set<string>(),
-      timers = new Map<Element, ReturnType<typeof setTimeout>>();
+      visible = new Map<string, number>();
     const seen = new Set(cached('chat-read-ids', z.array(z.string())) ?? []);
     // Unacknowledged local reads are resent after re-entry, even while their badge is hidden.
     const acknowledged = new Set(Object.keys(receipts));
@@ -413,32 +416,38 @@ export function App() {
               Math.min(
                 e.boundingClientRect.height * 0.55,
                 (e.rootBounds?.height ?? innerHeight) * 0.55,
-              ) &&
-            !seen.has(id)
+              )
           ) {
-            if (!timers.has(e.target))
-              timers.set(
-                e.target,
-                setTimeout(() => {
-                  if (!document.hidden) {
-                    seen.add(id);
-                    queued.add(id);
-                    cache('chat-read-ids', [...seen]);
-                    window.dispatchEvent(new Event('bys:chat-read'));
-                    void flush();
-                  }
-                  timers.delete(e.target);
-                }, 300),
-              );
-          } else {
-            clearTimeout(timers.get(e.target));
-            timers.delete(e.target);
-          }
+            if (!visible.has(id)) visible.set(id, Date.now());
+          } else visible.delete(id);
         }
       },
       { root, threshold: [0, 0.01, 0.1, 0.25, 0.55] },
     );
+    const readNext = () => {
+      if (document.hidden) return;
+      const next = messages
+        .filter(
+          (m) =>
+            m.role === 'assistant' &&
+            !seen.has(m.id) &&
+            visible.has(m.id) &&
+            Date.now() - visible.get(m.id)! >= 1000,
+        )
+        .sort((a, b) => a.sequence - b.sequence)
+        .slice(0, 2);
+      if (!next.length) return;
+      for (const m of next) {
+        seen.add(m.id);
+        queued.add(m.id);
+      }
+      cache('chat-read-ids', [...seen]);
+      setLocalReadIds(new Set(seen));
+      window.dispatchEvent(new Event('bys:chat-read'));
+      void flush();
+    };
     const observe = () => {
+      visible.clear();
       if (!document.hidden) {
         observer.disconnect();
         root.querySelectorAll('[data-message-id]').forEach((el) => observer.observe(el));
@@ -446,10 +455,13 @@ export function App() {
     };
     observe();
     document.addEventListener('visibilitychange', observe);
-    const timer = setInterval(() => void flush(), 2000);
+    const timer = setInterval(() => {
+      readNext();
+      void flush();
+    }, 1200);
     return () => {
       observer.disconnect();
-      timers.forEach(clearTimeout);
+      visible.clear();
       document.removeEventListener('visibilitychange', observe);
       clearInterval(timer);
     };
@@ -638,6 +650,7 @@ export function App() {
       // Changing servers must not retain a previous server's messages or pending send.
       requestEpoch.current++;
       setMessages([]);
+      setLocalReadIds(new Set());
       setOutbox(null);
       setConversationId('');
       setService(null);
@@ -827,7 +840,15 @@ export function App() {
                     hour: '2-digit',
                     minute: '2-digit',
                   })}
-                  {m.role === 'user' && <span> · {receipts[m.id] ? '已读' : '未读'}</span>}
+                  {m.role !== 'system' && (
+                    <span>
+                      {' '}
+                      ·{' '}
+                      {receipts[m.id] || (m.role === 'assistant' && localReadIds.has(m.id))
+                        ? '已读'
+                        : '未读'}
+                    </span>
+                  )}
                 </time>
               </div>
             </div>
@@ -996,6 +1017,7 @@ export function App() {
                         setPairing('');
                         setConnectionAddress('');
                         setMessages([]);
+                        setLocalReadIds(new Set());
                         setOutbox(null);
                         setConversationId('');
                         setService(null);

@@ -59,3 +59,5 @@ React、TypeScript、MySQL 已选定；后端采用 Node.js + Fastify，数据�
 - [暖红效果图](https://github.com/Grant-ccc/by-your-side/tree/main/效果图_暖红版)
 
 `docs/wiki/` 是公开技术与产品文档源，GitHub Wiki 是发布副本。只描述应用能力，不收录个人身份、真实日程、私聊、个人外貌或私人关系经历。修改先进入主仓库，再同步 Wiki，避免两份各自演进。已实现内容与后续规划按当前状态分别标明。
+
+- [分批已读与忙闲回复](Read-Reply-Timing.md)

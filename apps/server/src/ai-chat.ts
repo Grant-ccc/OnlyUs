@@ -1,4 +1,4 @@
-import { replyDelay } from './chat-timing.js';
+import { replyDelay, replyAvailability, readBatchGap } from './chat-timing.js';
 import { replyParts, partDelay } from './chat-parts.js';
 import { groundCurrentReply } from './daily-grounding.js';
 import { randomUUID } from 'node:crypto';
@@ -66,6 +66,7 @@ function failed(code: string): ReplyResult {
 }
 export class MysqlChatAi implements ChatAi {
   readonly configured: boolean;
+  private availabilitySnapshot?: { value: DailySnapshot; at: number };
   constructor(
     private pool: Pool,
     private config: AiConfig,
@@ -99,12 +100,15 @@ export class MysqlChatAi implements ChatAi {
     if (!runs[0]) {
       if (!includeDelivery) return { state: 'idle' };
       const [delivery] = await db.execute<RowDataPacket[]>(
-        'SELECT state FROM chat_deliveries WHERE message_id=?',
+        'SELECT state,batch_source_id,error_code FROM chat_deliveries WHERE message_id=?',
         [sourceId],
       );
+      if (delivery[0]?.batch_source_id && delivery[0].batch_source_id !== sourceId)
+        return this.result(db, conversationId, delivery[0].batch_source_id);
       if (delivery[0] && ['queued', 'dispatched'].includes(delivery[0].state))
         return { state: 'running' };
       if (delivery[0]?.state === 'uncertain') return failed('AI_UNCERTAIN');
+      if (delivery[0]?.state === 'failed') return failed(delivery[0].error_code || 'AI_UNCERTAIN');
       return { state: 'idle' };
     }
     if (runs[0].state === 'running') {
@@ -194,44 +198,115 @@ export class MysqlChatAi implements ChatAi {
       [conversationId, this.principal.relationshipId, ...(ids ?? [])],
     );
   }
+  private async claimReadBatch(conversationId: string) {
+    const db = await this.pool.getConnection();
+    try {
+      await db.beginTransaction();
+      await db.execute('SELECT id FROM conversations WHERE id=? AND relationship_id=? FOR UPDATE', [
+        conversationId,
+        this.principal.relationshipId,
+      ]);
+      const [running] = await db.execute<RowDataPacket[]>(
+        "SELECT message_id FROM chat_deliveries WHERE conversation_id=? AND state='dispatched' LIMIT 1",
+        [conversationId],
+      );
+      if (running.length) {
+        await db.commit();
+        return null;
+      }
+      const [rows] = await db.execute<RowDataPacket[]>(
+        "SELECT d.message_id,d.due_at,m.sequence FROM chat_deliveries d JOIN messages m ON m.id=d.message_id WHERE d.conversation_id=? AND d.state='queued' AND m.role='user' ORDER BY m.sequence LIMIT 2 FOR UPDATE",
+        [conversationId],
+      );
+      if (!rows.length || new Date(rows[0]!.due_at).getTime() > Date.now()) {
+        await db.commit();
+        return null;
+      }
+      const sourceId = rows.at(-1)!.message_id as string;
+      const [last] = await db.execute<RowDataPacket[]>(
+        "SELECT MAX(sequence) AS fence FROM messages WHERE conversation_id=? AND role='user'",
+        [conversationId],
+      );
+      for (const row of rows)
+        await db.execute(
+          "UPDATE chat_deliveries SET state='dispatched',claimed_at=UTC_TIMESTAMP(3),batch_source_id=?,batch_fence=?,error_code=NULL WHERE message_id=? AND state='queued'",
+          [sourceId, last[0]!.fence, row.message_id],
+        );
+      await db.commit();
+      return { sourceId };
+    } catch (e) {
+      await db.rollback();
+      throw e;
+    } finally {
+      db.release();
+    }
+  }
   async advance() {
     await this.deliverParts();
     if (!this.configured || !this.dailySnapshot) return;
-    // A stopped process may have sent a paid request. Surface uncertainty without redispatching.
+    // A crash after the answer committed must not strand a finished batch or call
+    // the model again. Its read receipts and next-batch deadline are already durable.
+    await this.pool.execute(
+      "UPDATE chat_deliveries d JOIN conversations c ON c.id=d.conversation_id SET d.state='completed',d.error_code=NULL WHERE c.relationship_id=? AND d.state='dispatched' AND EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=d.conversation_id AND m.reply_to_message_id=d.batch_source_id AND m.role='assistant')",
+      [this.principal.relationshipId],
+    );
     await this.pool.execute(
       `UPDATE chat_deliveries d JOIN conversations c ON c.id=d.conversation_id
-      SET d.state='uncertain' WHERE c.relationship_id=? AND d.state='dispatched'
-      AND d.read_at<DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 2 MINUTE)
-      AND IS_USED_LOCK(CONCAT('bys-ai-',d.conversation_id)) IS NULL`,
+       SET d.state='uncertain',d.error_code='AI_UNCERTAIN' WHERE c.relationship_id=? AND d.state='dispatched'
+       AND d.claimed_at<DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 2 MINUTE)
+       AND IS_USED_LOCK(CONCAT('bys-ai-',d.conversation_id)) IS NULL`,
       [this.principal.relationshipId],
     );
-    const [jobs] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT d.* FROM chat_deliveries d JOIN conversations c ON c.id=d.conversation_id WHERE c.relationship_id=? AND d.state='queued' AND d.due_at<=UTC_TIMESTAMP(3) ORDER BY d.due_at LIMIT 4`,
+    const [conversations] = await this.pool.execute<RowDataPacket[]>(
+      "SELECT c.id FROM conversations c WHERE c.relationship_id=? AND EXISTS(SELECT 1 FROM chat_deliveries d WHERE d.conversation_id=c.id AND d.state='queued') ORDER BY c.id LIMIT 4",
       [this.principal.relationshipId],
     );
-    for (const job of jobs) {
-      const [claimed] = await this.pool.execute<ResultSetHeader>(
-        "UPDATE chat_deliveries SET state='dispatched',read_at=UTC_TIMESTAMP(3) WHERE message_id=? AND state='queued'",
-        [job.message_id],
-      );
-      if (!claimed.affectedRows) continue;
+    if (!conversations.length) return;
+    const snapshot =
+      this.availabilitySnapshot && Date.now() - this.availabilitySnapshot.at < 3000
+        ? this.availabilitySnapshot.value
+        : await this.dailySnapshot();
+    this.availabilitySnapshot = { value: snapshot, at: Date.now() };
+    const availability = replyAvailability(snapshot.current.kind, snapshot.current.label);
+    // A transition to free time accelerates unread messages; opening an app does not read them.
+    await this.pool.execute(
+      "UPDATE chat_deliveries d JOIN conversations c ON c.id=d.conversation_id SET d.availability=?,d.due_at=? WHERE c.relationship_id=? AND d.state='queued' AND d.availability<>?",
+      [
+        availability,
+        new Date(
+          Date.now() + replyDelay(snapshot.current.kind, Math.random, snapshot.current.label),
+        ),
+        this.principal.relationshipId,
+        availability,
+      ],
+    );
+    for (const conversation of conversations) {
+      const batch = await this.claimReadBatch(conversation.id);
+      if (!batch) continue;
       try {
-        const [source] = await this.pool.execute<RowDataPacket[]>(
-          'SELECT sequence FROM messages WHERE id=?',
-          [job.message_id],
-        );
+        const result = await this.reply(conversation.id, batch.sourceId, false, undefined, true);
+        const state =
+          result.state === 'succeeded'
+            ? 'completed'
+            : result.error?.code === 'AI_UNCERTAIN'
+              ? 'uncertain'
+              : 'failed';
         await this.pool.execute(
-          `UPDATE chat_deliveries d JOIN messages m ON m.id=d.message_id SET d.read_at=COALESCE(d.read_at,UTC_TIMESTAMP(3)) WHERE m.conversation_id=? AND m.sequence<=?`,
-          [job.conversation_id, source[0]!.sequence],
+          "UPDATE chat_deliveries SET state=?,error_code=? WHERE batch_source_id=? AND state='dispatched'",
+          [state, result.error?.code ?? null, batch.sourceId],
         );
-        await this.reply(job.conversation_id, job.message_id, false, undefined, true);
-        await this.pool.execute("UPDATE chat_deliveries SET state='completed' WHERE message_id=?", [
-          job.message_id,
-        ]);
-      } catch {
-        await this.pool.execute("UPDATE chat_deliveries SET state='uncertain' WHERE message_id=?", [
-          job.message_id,
-        ]);
+      } catch (e) {
+        const code = e instanceof AiError ? e.code : 'AI_UNCERTAIN';
+        if (code === 'AI_BUSY')
+          await this.pool.execute(
+            "UPDATE chat_deliveries SET state='queued',batch_source_id=NULL,claimed_at=NULL,due_at=DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE batch_source_id=? AND state='dispatched'",
+            [batch.sourceId],
+          );
+        else
+          await this.pool.execute(
+            "UPDATE chat_deliveries SET state=?,error_code=? WHERE batch_source_id=? AND state='dispatched'",
+            [code === 'AI_UNCERTAIN' ? 'uncertain' : 'failed', code, batch.sourceId],
+          );
       }
     }
   }
@@ -246,11 +321,13 @@ export class MysqlChatAi implements ChatAi {
       );
       for (const c of conversations) {
         const [parts] = await db.execute<RowDataPacket[]>(
-          "SELECT p.*,m.sequence AS source_sequence FROM chat_reply_parts p JOIN messages m ON m.id=p.source_message_id WHERE p.conversation_id=? AND p.state='queued' AND p.due_at<=UTC_TIMESTAMP(3) ORDER BY p.due_at,p.part_index FOR UPDATE",
+          "SELECT p.*,m.sequence AS source_sequence,d.batch_fence FROM chat_reply_parts p JOIN messages m ON m.id=p.source_message_id LEFT JOIN chat_deliveries d ON d.message_id=p.source_message_id WHERE p.conversation_id=? AND p.state='queued' AND p.due_at<=UTC_TIMESTAMP(3) ORDER BY p.due_at,p.part_index FOR UPDATE",
           [c.id],
         );
         for (const p of parts) {
-          if (await this.hasNewerUserMessage(db, c.id, p.source_sequence)) {
+          if (
+            await this.hasNewerUserMessage(db, c.id, Number(p.batch_fence ?? p.source_sequence))
+          ) {
             await db.execute("UPDATE chat_reply_parts SET state='cancelled' WHERE id=?", [p.id]);
             continue;
           }
@@ -289,9 +366,17 @@ export class MysqlChatAi implements ChatAi {
       const previous = await this.result(this.pool, conversationId, sourceId);
       if (previous.state !== 'idle') return previous;
       const snapshot = await this.dailySnapshot();
+      this.availabilitySnapshot = { value: snapshot, at: Date.now() };
       await this.pool.execute(
-        'INSERT IGNORE INTO chat_deliveries(message_id,conversation_id,due_at) VALUES (?,?,?)',
-        [sourceId, conversationId, new Date(Date.now() + replyDelay(snapshot.current.kind))],
+        'INSERT IGNORE INTO chat_deliveries(message_id,conversation_id,due_at,availability) VALUES (?,?,?,?)',
+        [
+          sourceId,
+          conversationId,
+          new Date(
+            Date.now() + replyDelay(snapshot.current.kind, Math.random, snapshot.current.label),
+          ),
+          replyAvailability(snapshot.current.kind, snapshot.current.label),
+        ],
       );
       return { state: 'running' };
     }
@@ -303,6 +388,14 @@ export class MysqlChatAi implements ChatAi {
       locked = Number(locks[0]?.acquired) === 1;
       if (!locked) throw new AiError('AI_BUSY', '这段对话正在生成回复，请稍后查看记录。', 409);
       const source = await this.source(db, conversationId, sourceId);
+      const [members] = dispatch
+        ? await db.execute<RowDataPacket[]>(
+            "SELECT m.* FROM messages m JOIN chat_deliveries d ON d.message_id=m.id WHERE d.batch_source_id=? AND d.state='dispatched' ORDER BY m.sequence",
+            [sourceId],
+          )
+        : [[]];
+      const batch = members as RowDataPacket[];
+
       if (replacement) {
         const existing = await this.savedReply(db, conversationId, sourceId);
         if (existing?.replyGroupId)
@@ -325,7 +418,7 @@ export class MysqlChatAi implements ChatAi {
         )
           return previous;
       }
-      if (await this.hasNewerUserMessage(db, conversationId, source.sequence))
+      if (!batch.length && (await this.hasNewerUserMessage(db, conversationId, source.sequence)))
         throw new AiError('AI_NEWER_MESSAGE', '已有更新的消息，请让他一起回复最新一条。', 409);
       // No second generation while an earlier call is unresolved after a process interruption.
       const [pending] = await db.execute<RowDataPacket[]>(
@@ -338,13 +431,18 @@ export class MysqlChatAi implements ChatAi {
           '存在尚未确认结果的调用，请先核对记录；不会自动重新扣费。',
           409,
         );
-      const [history] = await db.execute<RowDataPacket[]>(
-        "SELECT role,text FROM messages WHERE conversation_id=? AND sequence<=? AND created_at>=COALESCE((SELECT context_since FROM conversations WHERE id=?),'1970-01-01') ORDER BY sequence DESC LIMIT 24",
-        [conversationId, source.sequence, conversationId],
-      );
+      const [history] = batch.length
+        ? await db.execute<RowDataPacket[]>(
+            "SELECT m.role,m.text FROM messages m LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE m.conversation_id=? AND (m.role='assistant' OR (m.role='user' AND m.sequence<? AND d.read_at IS NOT NULL)) AND m.created_at>=COALESCE((SELECT context_since FROM conversations WHERE id=?),'1970-01-01') ORDER BY m.sequence DESC LIMIT 24",
+            [conversationId, batch[0]!.sequence, conversationId],
+          )
+        : await db.execute<RowDataPacket[]>(
+            "SELECT role,text FROM messages WHERE conversation_id=? AND sequence<=? AND created_at>=COALESCE((SELECT context_since FROM conversations WHERE id=?),'1970-01-01') ORDER BY sequence DESC LIMIT 24",
+            [conversationId, source.sequence, conversationId],
+          );
       const daily = this.dailySnapshot ? await this.dailySnapshot() : undefined;
       const turns = context(
-        history.reverse().map((r) => ({ role: r.role, content: r.text })),
+        [...history.reverse(), ...batch].map((r) => ({ role: r.role, content: r.text })),
         new Date(),
         daily,
       );
@@ -436,6 +534,7 @@ export class MysqlChatAi implements ChatAi {
       // Cold delivery and provider latency can cross an activity boundary. Use the
       // fresh shared snapshot for the final state check, without another paid call.
       const deliveryDaily = this.dailySnapshot ? await this.dailySnapshot() : daily;
+      if (deliveryDaily) this.availabilitySnapshot = { value: deliveryDaily, at: Date.now() };
       generated.text = groundCurrentReply(source.text, generated.text, deliveryDaily);
       await db.beginTransaction();
       try {
@@ -444,7 +543,10 @@ export class MysqlChatAi implements ChatAi {
         if (replacement) {
           // Message writes take a shared lock here, so a newer turn cannot slip past this check.
           await db.execute('SELECT id FROM conversations WHERE id=? FOR UPDATE', [conversationId]);
-          if (await this.hasNewerUserMessage(db, conversationId, source.sequence)) {
+          if (
+            !batch.length &&
+            (await this.hasNewerUserMessage(db, conversationId, source.sequence))
+          ) {
             settlementError = 'AI_NEWER_MESSAGE';
           } else {
             const [update] = await db.execute<ResultSetHeader>(
@@ -455,16 +557,47 @@ export class MysqlChatAi implements ChatAi {
             if (update.affectedRows !== 1) throw new Error('Reply changed while generating');
           }
         } else {
-          if (await this.hasNewerUserMessage(db, conversationId, source.sequence)) {
+          if (
+            !batch.length &&
+            (await this.hasNewerUserMessage(db, conversationId, source.sequence))
+          ) {
             settlementError = 'AI_NEWER_MESSAGE';
           } else {
             const parts = replyParts(generated.text),
-              group = parts.length > 1 ? sourceId : null;
+              group = parts.length > 1 || batch.length > 1 ? sourceId : null;
             await db.execute(
               `INSERT INTO messages (id,conversation_id,role,text,status,reply_to_message_id,created_at)
             VALUES (?,?,'assistant',?,'saved',?,UTC_TIMESTAMP(3))`,
               [randomUUID(), conversationId, parts[0]!, sourceId],
             );
+            // The read receipt and first answer commit together. The long availability
+            // wait and provider generation happen while this batch is still unread.
+            if (batch.length) {
+              await db.execute(
+                "UPDATE chat_deliveries SET read_at=COALESCE(read_at,UTC_TIMESTAMP(3)) WHERE batch_source_id=? AND state='dispatched'",
+                [sourceId],
+              );
+              const state = deliveryDaily?.current;
+              await db.execute(
+                "UPDATE chat_deliveries SET due_at=GREATEST(COALESCE(due_at,UTC_TIMESTAMP(3)),?) WHERE conversation_id=? AND state='queued'",
+                [
+                  new Date(
+                    Date.now() +
+                      readBatchGap(state?.kind ?? 'rest', Math.random, state?.label ?? ''),
+                  ),
+                  conversationId,
+                ],
+              );
+            } else {
+              await db.execute(
+                "INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state) VALUES (?,?,UTC_TIMESTAMP(3),'completed') ON DUPLICATE KEY UPDATE read_at=COALESCE(chat_deliveries.read_at,VALUES(read_at))",
+                [sourceId, conversationId],
+              );
+              await db.execute(
+                'UPDATE chat_deliveries SET read_at=COALESCE(read_at,UTC_TIMESTAMP(3)) WHERE conversation_id=? AND batch_source_id=?',
+                [conversationId, sourceId],
+              );
+            }
             if (group)
               await db.execute('UPDATE messages SET reply_group_id=? WHERE reply_to_message_id=?', [
                 group,

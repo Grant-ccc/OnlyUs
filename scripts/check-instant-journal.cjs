@@ -106,7 +106,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }));
     for (let i = 1; i < all.length; i += 2) all[i].replyToMessageId = all[i - 1].id;
     const receipts = {},
-      queries = [];
+      queries = [],
+      readBatches = [];
     await p.route('**/health', (r) =>
       r.fulfill({
         json: { status: 'ok', database: 'connected', ai: 'configured', mode: 'local-development' },
@@ -125,6 +126,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       return r.fulfill({ json: { unread: ids.length, unreadIds: ids, receipts } });
     });
     await p.route('**/api/conversations/*/read', async (r) => {
+      readBatches.push({ ids: r.request().postDataJSON().ids || [], at: Date.now() });
       for (const id of r.request().postDataJSON().ids || [])
         receipts[id] = new Date().toISOString();
       await r.fulfill({ json: { ok: true } });
@@ -210,6 +212,41 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       .click();
     await p.getByText('合成聊天 26', { exact: true }).waitFor();
     assert.equal(await p.locator('.message').count(), 10);
+    assert.equal(
+      await p.locator('.message.him .message-state').filter({ hasText: '未读' }).count(),
+      5,
+    );
+    assert.equal(
+      readBatches.length,
+      0,
+      'opening chat does not instantly mark visible messages read',
+    );
+    await p.waitForFunction(
+      () =>
+        document.querySelectorAll('.message.him .message-state').length &&
+        [...document.querySelectorAll('.message.him .message-state')].some((e) =>
+          e.textContent.includes('已读'),
+        ),
+    );
+    assert(readBatches[0].ids.length <= 2);
+    const firstSequences = readBatches[0].ids.map((id) => all.find((m) => m.id === id).sequence);
+    assert.deepEqual(
+      firstSequences,
+      [...firstSequences].sort((a, b) => a - b),
+    );
+    const firstReadIds = new Set(readBatches[0].ids);
+    await p.waitForFunction(
+      () =>
+        [...document.querySelectorAll('.message.him .message-state')].filter((e) =>
+          e.textContent.includes('已读'),
+        ).length > 2,
+    );
+    assert(readBatches.length >= 2);
+    const newRead = readBatches.find((b) => b.ids.some((id) => !firstReadIds.has(id)));
+    assert(
+      newRead.at - readBatches[0].at >= 900,
+      'visible messages are read in separate timed batches',
+    );
     assert.equal(
       await p.locator('.topbar').getByRole('button', { name: '设置', exact: true }).count(),
       0,

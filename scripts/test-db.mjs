@@ -9,6 +9,7 @@ const child = spawn(
     '--test',
     'apps/server/test/mysql.test.ts',
     'apps/server/test/ai-mysql.test.ts',
+    'apps/server/test/read-batches-mysql.test.ts',
     'apps/server/test/daily-mysql.test.ts',
     'apps/server/test/journal-mysql.test.ts',
     'apps/server/test/journal-replies-mysql.test.ts',

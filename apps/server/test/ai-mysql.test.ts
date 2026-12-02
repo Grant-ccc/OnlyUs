@@ -79,6 +79,10 @@ test(
       const success = await ai.reply(first.conversationId, first.sourceId, false);
       assert.equal(success.state, 'succeeded');
       assert.equal(success.message?.replyToMessageId, first.sourceId);
+      assert(
+        (await ai.overview()).receipts[first.sourceId],
+        'a successful direct retry/reply also persists the user read receipt',
+      );
       assert.equal(
         (await ai.reply(first.conversationId, first.sourceId, true)).message?.id,
         success.message?.id,
