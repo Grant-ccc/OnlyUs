@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { MysqlChatStore, toMessage } from '../src/store.js';
 import { MysqlChatAi } from '../src/ai-chat.js';
+import { chatContext } from '../src/chat-context.js';
 import {
   AiError,
-  context,
   inputBound,
   MAX_OUTPUT,
   type AiConfig,
@@ -236,7 +236,8 @@ test(
       );
       // Leave just enough for one reservation; two different conversations compete for the same budget.
       const reservation =
-        (inputBound(context([{ role: 'user', content: '测试文本' }])) * 2 + (MAX_OUTPUT + 10) * 8) /
+        (inputBound(chatContext([{ role: 'user', content: '测试文本' }])) * 2 +
+          (MAX_OUTPUT + 10) * 8) /
         1e6;
       await pool.execute('UPDATE budget_periods SET spent_amount=? WHERE id=?', [
         config.monthlyLimit - reservation - 0.001,

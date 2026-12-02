@@ -38,6 +38,12 @@ test(
       async complete(turns) {
         calls++;
         contexts.push(turns);
+        assert(turns[0]!.content.includes('Synthetic chat behavior fixture'));
+        assert(
+          turns[0]!.content.includes(
+            kind === 'work' ? 'Synthetic busy entry' : 'Synthetic free entry',
+          ),
+        );
         if (calls === 1) {
           signalStart();
           await gate;

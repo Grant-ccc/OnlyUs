@@ -30,6 +30,7 @@ test(
       async complete(turns) {
         calls++;
         assert(turns[0]!.content.startsWith(CHARACTER_PROMPT));
+        assert(!turns[0]!.content.includes('Synthetic chat behavior fixture'));
         assert(turns.at(-1)!.content.includes('手账'));
         await new Promise((r) => setTimeout(r, 20));
         if (reject) throw new AiError('AI_UNCERTAIN', 'synthetic');

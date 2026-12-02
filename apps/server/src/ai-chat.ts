@@ -1,12 +1,12 @@
 import { replyDelay, replyAvailability, readBatchGap } from './chat-timing.js';
 import { replyParts, partDelay } from './chat-parts.js';
 import { groundCurrentReply } from './daily-grounding.js';
+import { chatContext } from './chat-context.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
 import {
   AiError,
-  context,
   inputBound,
   MAX_OUTPUT,
   type AiConfig,
@@ -473,13 +473,12 @@ export class MysqlChatAi implements ChatAi {
             [conversationId, source.sequence, conversationId],
           );
       const daily = this.dailySnapshot ? await this.dailySnapshot() : undefined;
-      const turns = context(
+      const turns = chatContext(
         [...history.reverse(), ...batch].map((r) => ({ role: r.role, content: r.text })),
         new Date(),
         daily,
+        batch.length ? batch.map((message) => message.text) : [source.text],
       );
-      turns[0]!.content +=
-        '\n聊天发送方式：短回复一条即可；需要接着补充时用空行分成通常1至3条自然、完整的短消息。不要编号、输出JSON、解释分条或强行凑条数，不把每句话都单独拆开。';
       const [previousSession] = await db.execute<RowDataPacket[]>(
         `SELECT role,text FROM messages WHERE conversation_id=? AND created_at<(SELECT context_since FROM conversations WHERE id=?) ORDER BY sequence DESC LIMIT 4`,
         [conversationId, conversationId],

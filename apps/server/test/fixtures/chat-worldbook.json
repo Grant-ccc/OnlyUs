@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "core": "Synthetic chat behavior fixture. Follow the supplied persona; avoid repetitive templates.",
+  "entries": [
+    {
+      "id": "care",
+      "match": { "keywords": ["难受", "累"] },
+      "content": "Synthetic care entry: respond to the specific concern."
+    },
+    {
+      "id": "busy",
+      "match": { "availability": "busy" },
+      "content": "Synthetic busy entry: keep current activity grounded."
+    },
+    {
+      "id": "free",
+      "match": { "availability": "free" },
+      "content": "Synthetic free entry: conversation can end naturally."
+    }
+  ]
+}
