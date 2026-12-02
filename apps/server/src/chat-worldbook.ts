@@ -82,7 +82,7 @@ export function selectChatWorldbook(
 ): { ids: string[]; text: string } {
   if (!source) return { ids: [], text: '' };
   // Only this read batch can activate topic entries, never old turns or recursive entries.
-  const input = activeUserTexts.slice(-2).join('\n').slice(-4000).normalize('NFKC').toLowerCase();
+  const input = activeUserTexts.join('\n').slice(-4000).normalize('NFKC').toLowerCase();
   const selected = source.entries
     .filter((entry) => {
       const match = entry.match;

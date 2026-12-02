@@ -8,7 +8,7 @@ import { MysqlChatAi } from '../src/ai-chat.js';
 import type { AiProvider, ChatTurn } from '../src/ai-provider.js';
 
 test(
-  'durable read batches are chronological and capped; read+reply commit together, free time accelerates backlog',
+  'natural input groups commit read+reply together, preserve chronology and recover across workers',
   { skip: process.env.TEST_MYSQL !== '1' },
   async () => {
     const store = new MysqlChatStore(),
@@ -74,11 +74,16 @@ test(
         { userId, relationshipId },
         snapshot,
       );
-    const due = async (id: string) =>
-      pool.execute(
+    const due = async (id: string) => {
+      await pool.execute(
+        "UPDATE messages m JOIN chat_deliveries d ON d.message_id=m.id SET m.created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 5 SECOND) WHERE d.conversation_id=? AND d.state='queued' AND m.created_at>DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 5 SECOND)",
+        [id],
+      );
+      await pool.execute(
         "UPDATE chat_deliveries SET due_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE conversation_id=? AND state='queued'",
         [id],
       );
+    };
     const create = async () => {
       const id = randomUUID();
       conversations.push(id);
@@ -119,6 +124,18 @@ test(
         const delay = new Date(delivery.due_at).getTime() - Date.now();
         assert(delay >= 478000 && delay <= 1800000, 'busy messages wait 8–30 minutes');
       }
+      await pool.execute(
+        'UPDATE chat_deliveries SET due_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE conversation_id=?',
+        [id],
+      );
+      await ai.advance();
+      assert.equal(calls, 0, 'even a due queue waits for the user to finish consecutive input');
+      // Three consecutive inputs, followed by two genuinely separate groups.
+      for (let i = 0; i < messageIds.length; i++)
+        await pool.execute('UPDATE messages SET created_at=? WHERE id=?', [
+          new Date(Date.now() - [30000, 29000, 28000, 18000, 8000][i]!),
+          messageIds[i],
+        ]);
       await due(id);
       const first = ai.advance();
       await started;
@@ -132,24 +149,26 @@ test(
       release();
       await first;
       const read1 = await ai.overview();
-      assert(messageIds.slice(0, 2).every((mid) => read1.receipts[mid]));
-      assert(messageIds.slice(2).every((mid) => !read1.receipts[mid]));
+      assert(messageIds.slice(0, 3).every((mid) => read1.receipts[mid]));
+      assert(messageIds.slice(3).every((mid) => !read1.receipts[mid]));
+      assert.equal(new Set(messageIds.slice(0, 3).map((mid) => read1.receipts[mid])).size, 1);
       const [answers] = await pool.execute<RowDataPacket[]>(
         "SELECT id,reply_to_message_id FROM messages WHERE conversation_id=? AND role='assistant'",
         [id],
       );
       assert.equal(answers.length, 1);
-      assert.equal(answers[0]!.reply_to_message_id, messageIds[1]);
+      assert.equal(answers[0]!.reply_to_message_id, messageIds[2]);
       assert.equal((await ai.status(id, messageIds[0]!)).message?.id, answers[0]!.id);
       const firstInput = contexts[0]!
         .filter((t) => t.role === 'user')
         .map((t) => t.content)
         .join('|');
       assert(firstInput.includes('批次消息 1') && firstInput.includes('批次消息 2'));
-      assert(!firstInput.includes('批次消息 3'));
+      assert(firstInput.includes('批次消息 3'));
+      assert(!firstInput.includes('批次消息 4'));
       await pool.execute(
         "UPDATE chat_deliveries SET state='dispatched',claimed_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 5 MINUTE) WHERE batch_source_id=?",
-        [messageIds[1]],
+        [messageIds[2]],
       );
       await worker().advance();
       const [recovered] = await pool.execute<RowDataPacket[]>(
@@ -291,11 +310,16 @@ test(
       );
       return rows[0]!;
     };
-    const makeDue = async (id: string) =>
-      pool.execute(
+    const makeDue = async (id: string) => {
+      await pool.execute(
+        "UPDATE messages m JOIN chat_deliveries d ON d.message_id=m.id SET m.created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 5 SECOND) WHERE d.conversation_id=? AND d.state='queued'",
+        [id],
+      );
+      await pool.execute(
         "UPDATE chat_deliveries SET due_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE conversation_id=? AND state='queued'",
         [id],
       );
+    };
     const assertBusy = (row: RowDataPacket) => {
       assert.equal(row.availability, 'busy');
       const ms = new Date(row.due_at).getTime() - Date.now();

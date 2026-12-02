@@ -279,6 +279,10 @@ test(
       await pool.execute('UPDATE chat_deliveries SET due_at=UTC_TIMESTAMP(3) WHERE message_id=?', [
         delayedSource.sourceId,
       ]);
+      await pool.execute(
+        'UPDATE messages SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 5 SECOND) WHERE id=?',
+        [delayedSource.sourceId],
+      );
       await delayed().advance();
       assert.equal(calls, beforeDelayed + 1);
       assert.equal(

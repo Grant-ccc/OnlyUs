@@ -82,6 +82,10 @@ test('chat rule activation is bounded, non-recursive and uses only the active re
   assert.deepEqual(selectChatWorldbook(CHAT_WORLDBOOK, ['累'], 'busy').ids, ['care', 'busy']);
   assert.deepEqual(selectChatWorldbook(CHAT_WORLDBOOK, ['没事了'], 'free').ids, ['free']);
   assert.deepEqual(selectChatWorldbook(CHAT_WORLDBOOK, ['累', '嗯'], 'free').ids, ['care', 'free']);
+  assert.deepEqual(selectChatWorldbook(CHAT_WORLDBOOK, ['累', '嗯', '还有一件事'], 'free').ids, [
+    'care',
+    'free',
+  ]);
   const source = {
     ...CHAT_WORLDBOOK!,
     entries: [

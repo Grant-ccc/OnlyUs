@@ -8,6 +8,7 @@ import {
 import { replyParts, partDelay } from './chat-parts.js';
 import { groundCurrentReply } from './daily-grounding.js';
 import { chatContext } from './chat-context.js';
+import { inputBurst, MAX_BURST_MESSAGES } from './chat-burst.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
@@ -246,20 +247,23 @@ export class MysqlChatAi implements ChatAi {
         await db.commit();
         return null;
       }
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT d.message_id,d.due_at,m.sequence FROM chat_deliveries d JOIN messages m ON m.id=d.message_id WHERE d.conversation_id=? AND d.state='queued' AND m.role='user' ORDER BY m.sequence LIMIT 2 FOR UPDATE",
+      const [rows] = await db.execute<
+        (RowDataPacket & { created_at: Date; due_at: Date; text: string })[]
+      >(
+        `SELECT d.message_id,d.due_at,m.sequence,m.text,m.created_at FROM chat_deliveries d JOIN messages m ON m.id=d.message_id WHERE d.conversation_id=? AND d.state='queued' AND m.role='user' ORDER BY m.sequence LIMIT ${MAX_BURST_MESSAGES + 1} FOR UPDATE`,
         [conversationId],
       );
-      if (!rows.length || new Date(rows[0]!.due_at).getTime() > Date.now()) {
+      const batch = inputBurst(rows, Date.now());
+      if (!batch.length) {
         await db.commit();
         return null;
       }
-      const sourceId = rows.at(-1)!.message_id as string;
+      const sourceId = batch.at(-1)!.message_id as string;
       const [last] = await db.execute<RowDataPacket[]>(
         "SELECT MAX(sequence) AS fence FROM messages WHERE conversation_id=? AND role='user'",
         [conversationId],
       );
-      for (const row of rows)
+      for (const row of batch)
         await db.execute(
           "UPDATE chat_deliveries SET state='dispatched',claimed_at=UTC_TIMESTAMP(3),batch_source_id=?,batch_fence=?,error_code=NULL WHERE message_id=? AND state='queued'",
           [sourceId, last[0]!.fence, row.message_id],
