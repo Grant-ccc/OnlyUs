@@ -291,8 +291,11 @@ test(
       // A batch is generated once; each later bubble is durable and resumable.
       const batch = await create();
       const readBatch = async () => {
-        const [rows] = await pool.execute<RowDataPacket[]>('SELECT * FROM messages WHERE conversation_id=? ORDER BY sequence',[batch.conversationId]);
-        return {messages:rows.map(toMessage)};
+        const [rows] = await pool.execute<RowDataPacket[]>(
+          'SELECT * FROM messages WHERE conversation_id=? ORDER BY sequence',
+          [batch.conversationId],
+        );
+        return { messages: rows.map(toMessage) };
       };
       const batchAi = new MysqlChatAi(pool, { ...config, monthlyLimit: 5 }, provider, {
         userId,
@@ -317,10 +320,7 @@ test(
       );
       // Restart does not dump the remaining overdue parts or generate again.
       await batchAi.deliverParts();
-      assert.equal(
-        (await readBatch()).messages.length,
-        batchHistory.messages.length,
-      );
+      assert.equal((await readBatch()).messages.length, batchHistory.messages.length);
       assert.equal(calls, beforeBatch + 1);
       await pool.execute(
         "INSERT INTO messages(id,conversation_id,role,text) VALUES (?,?,'user','插话')",
@@ -331,17 +331,50 @@ test(
         [batch.sourceId],
       );
       await batchAi.deliverParts();
-      assert.equal(
-        (await readBatch()).messages.filter(
-          (m) => m.role === 'assistant',
-        ).length,
-        2,
-      );
+      assert.equal((await readBatch()).messages.filter((m) => m.role === 'assistant').length, 2);
       const readOne = batchHistory.messages.find((m) => m.role === 'assistant')!;
       await batchAi.markRead(batch.conversationId, [readOne.id]);
       const overview = await batchAi.overview();
       assert(overview.receipts[readOne.id]);
       assert(overview.unreadIds.includes(batchHistory.messages.at(-1)!.id));
+      generatedText = '测试回复，不是真实 AI。';
+      // A provider call can cross a state boundary; the delivery check uses the new
+      // snapshot and never makes a second paid request to fix an obvious contradiction.
+      const stateSource = await create();
+      await pool.execute('UPDATE messages SET text=? WHERE id=?', [
+        '你现在在干嘛？',
+        stateSource.sourceId,
+      ]);
+      generatedText = '在咖啡店喝咖啡。';
+      let stateReads = 0;
+      const grounded = new MysqlChatAi(
+        pool,
+        { ...config, monthlyLimit: 5 },
+        provider,
+        { userId, relationshipId },
+        async () =>
+          ({
+            today: '2026-12-01',
+            day: '2026-12-01',
+            serverTime: new Date().toISOString(),
+            events: [],
+            current: {
+              kind: stateReads++ === 0 ? 'outing' : 'work',
+              label: stateReads === 1 ? '在木窗咖啡馆' : '开会',
+            },
+          }) as unknown as import('@bys/shared').DailySnapshot,
+      );
+      const beforeGrounded = calls;
+      const checked = await grounded.reply(
+        stateSource.conversationId,
+        stateSource.sourceId,
+        false,
+        undefined,
+        true,
+      );
+      assert.equal(checked.message?.text, '在开会。');
+      assert.equal(stateReads, 2);
+      assert.equal(calls, beforeGrounded + 1);
       generatedText = '测试回复，不是真实 AI。';
       // Crash-style persisted running row is never automatically dispatched a second time.
       const stalled = await create();

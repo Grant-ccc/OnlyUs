@@ -1,5 +1,6 @@
 import { replyDelay } from './chat-timing.js';
 import { replyParts, partDelay } from './chat-parts.js';
+import { groundCurrentReply } from './daily-grounding.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
@@ -432,6 +433,10 @@ export class MysqlChatAi implements ChatAi {
         await this.settle(db, runId, reserve, reserve, 'AI_UNCERTAIN');
         return failed('AI_UNCERTAIN');
       }
+      // Cold delivery and provider latency can cross an activity boundary. Use the
+      // fresh shared snapshot for the final state check, without another paid call.
+      const deliveryDaily = this.dailySnapshot ? await this.dailySnapshot() : daily;
+      generated.text = groundCurrentReply(source.text, generated.text, deliveryDaily);
       await db.beginTransaction();
       try {
         let settlementError: string | null = null;

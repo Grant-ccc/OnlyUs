@@ -34,6 +34,22 @@ test(
       assert.equal(new Set(concurrent.map((r) => r.events[0]!.id)).size, 1);
       assert.equal(concurrent[0]!.current.kind, 'afternoon');
       const before = concurrent[0]!;
+      // Upgrade an old saved plan without rewriting its already published moments.
+      await store.pool.execute(
+        "UPDATE daily_days SET plan=JSON_REMOVE(plan,'$.momentVersion') WHERE relationship_id=?",
+        [relationship],
+      );
+      const upgraded = await daily.read();
+      assert.deepEqual(upgraded.events, before.events);
+      const [savedPlans] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=?',
+        [relationship],
+      );
+      const savedPlan =
+        typeof savedPlans[0]!.plan === 'string'
+          ? JSON.parse(savedPlans[0]!.plan)
+          : savedPlans[0]!.plan;
+      assert.equal(savedPlan.momentVersion, 1);
       const selected = await daily.configure({ ...before.settings, nextItem: 'book' });
       await assert.rejects(() => daily.configure({ ...before.settings, nextItem: 'camera' }), {
         code: 'REQUEST_CONFLICT',

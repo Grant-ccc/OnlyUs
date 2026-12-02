@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { activityLabel } from './daily-grounding.js';
 import {
   DAILY_SLOTS,
   type DailyEvent,
@@ -62,6 +63,7 @@ export interface DailyPlan {
   item: DailyItem | null;
   events: DailyEvent[];
   detailsVersion?: number;
+  momentVersion?: number;
 }
 export function makeDailyPlan(day: string, settings: DailySettings): DailyPlan {
   const variant = Number(day.replaceAll('-', '')) % 3;
@@ -100,17 +102,81 @@ export function makeDailyPlan(day: string, settings: DailySettings): DailyPlan {
       reaction: null,
     })),
   };
-  return enrichDailyPlan(plan);
+  return refreshMomentStyle(enrichDailyPlan(plan));
 }
 export function currentDailyState(plan: DailyPlan, day: string, now: Date) {
   const last = plan.events.filter((e) => Date.parse(e.occurredAt) <= now.getTime()).at(-1);
   const next = plan.events.find((e) => Date.parse(e.occurredAt) > now.getTime());
   return {
     kind: last?.kind ?? ('sleep' as DailyKind),
-    label: dailyLabels[last?.kind ?? 'sleep'],
+    label: activityLabel(last, dailyLabels[last?.kind ?? 'sleep']),
     since: last?.occurredAt ?? atTime(day, '00:00'),
     nextAt: next?.occurredAt ?? atTime(nextDay(day), plan.schedule.wake),
   };
+}
+
+// A moment is a small observation shared with one person, not a polished post or
+// a summary of the day. Titles/times/items continue to carry schedule facts.
+export function refreshMomentStyle(plan: DailyPlan, after = -Infinity): DailyPlan {
+  const variant = Number(plan.events[0]!.day.replaceAll('-', '')) % 3;
+  const core: Record<DailyKind, string> = {
+    wake: '咖啡有点烫。',
+    work: '这份资料的字，实在有点小。',
+    lunch: ['番茄酱有点酸。', '蘑菇的味道很香。', '这块鱼煎得还行。'][variant]!,
+    afternoon: '手边的咖啡凉了。',
+    outing: plan.item
+      ? {
+          scarf: '围巾带上了，风有点大。',
+          book: '带了书，包比平时沉一点。',
+          camera: '相机的背带滑下来了。',
+          umbrella: '伞柄握在手里，有点凉。',
+          pen: '钢笔握在手里，有点凉。',
+          earphones: '耳机里刚好放到喜欢的那段。',
+          bag: '折叠袋塞进口袋，鼓了一小块。',
+          wipes: '湿巾放进口袋，鼓了一小块。',
+        }[plan.item]
+      : '外面有一点风。',
+    dinner: ['焦糖刚好有一点苦。', '锅里的汤还在冒热气。', '刚试了一口酱汁。还不错。'][variant]!,
+    rest: '窗外安静下来了。',
+    sleep: '灯关了，有点困。',
+  };
+  const snippets: Record<string, string> = {
+    收好早餐餐具: '水溅到袖口了。',
+    出门前整理: '钥匙刚才还在桌上。',
+    翻看工作资料: '有一页纸，怎么翻都粘在一起。',
+    核对会议安排: '这张便签上，写满了会议时间。',
+    工作间隙: '这杯水已经凉了。',
+    收拾午餐: '窗边照进来一小块太阳。',
+    整理文件: '笔帽掉到桌子下面了。',
+    结束一场会议: '会议室的空调有点冷。',
+    准备出门: '外面的天还亮着。',
+    回到家: '门一关，屋里一下安静了。',
+    整理厨房: '袖口沾了一点水。',
+    晚餐之后: '杯子捧在手里，温度刚好。',
+    翻几页书: '看到一句话，停了一会儿。',
+    听完一首曲子: '刚才那段钢琴，挺好听。',
+    准备休息: '有点困了。',
+  };
+  const shop = plan.events.find((e) => e.title.startsWith('走进'))?.title ?? '';
+  for (const e of plan.events) {
+    if (Date.parse(e.occurredAt) <= after) continue;
+    if (!e.detail) e.text = core[e.kind];
+    else if (snippets[e.title]) e.text = snippets[e.title]!;
+    else if (e.title.startsWith('走进')) e.text = '推门时，铃铛响了一下。';
+    else if (e.title === '在店里停留')
+      e.text = /咖啡/.test(shop)
+        ? '这杯有点苦。'
+        : /书店/.test(shop)
+          ? '这本书边上还有铅笔印。'
+          : /花店/.test(shop)
+            ? '这束花的香味很淡。'
+            : '挑到一颗很圆的橘子。';
+    else if (e.title === '准备离店')
+      e.text = /咖啡/.test(shop) ? '杯底只剩一点咖啡渍。' : '收银台旁边有只猫。';
+    else if (e.title.startsWith('离开')) e.text = '一出门，风就吹过来了。';
+  }
+  plan.momentVersion = 1;
+  return plan;
 }
 
 export function departureText(item: DailyItem | null) {

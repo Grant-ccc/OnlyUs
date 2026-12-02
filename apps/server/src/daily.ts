@@ -10,6 +10,7 @@ import {
 import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
 import {
   currentDailyState,
+  refreshMomentStyle,
   enrichDailyPlan,
   departureText,
   makeDailyPlan,
@@ -78,8 +79,16 @@ export class MysqlDailyCompanion implements DailyCompanion {
       let todayPlan: DailyPlan;
       if (existing[0]) {
         todayPlan = json<DailyPlan>(existing[0].plan);
+        let changed = false;
         if (!todayPlan.detailsVersion) {
           enrichDailyPlan(todayPlan, now.getTime());
+          changed = true;
+        }
+        if (!todayPlan.momentVersion) {
+          refreshMomentStyle(todayPlan, now.getTime());
+          changed = true;
+        }
+        if (changed) {
           await db.execute(
             'UPDATE daily_days SET plan=?,completed=FALSE WHERE relationship_id=? AND day_key=?',
             [JSON.stringify(todayPlan), this.relationshipId, today],
@@ -230,6 +239,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
         plan.events = plan.events.filter((e) => !(e.kind === 'outing' && e.detail));
         plan.item = input.nextItem;
         enrichDailyPlan(plan, now.getTime(), Math.random, 'outing');
+        refreshMomentStyle(plan, now.getTime());
         await db.execute('UPDATE daily_days SET plan=? WHERE relationship_id=? AND day_key=?', [
           JSON.stringify(plan),
           this.relationshipId,
