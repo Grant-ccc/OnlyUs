@@ -104,15 +104,17 @@ export class MysqlDailyCompanion implements DailyCompanion {
       });
       const now = this.clock(),
         today = shanghaiDay(now);
-      // Recover already saved days first so continuity uses their actual due events.
-      await this.publishSavedPlans(db, now, settings);
       const [existing] = await db.execute<RowDataPacket[]>(
         'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
         [this.relationshipId, today],
       );
       let todayPlan: DailyPlan;
-      if (existing[0]) {
-        todayPlan = json<DailyPlan>(existing[0].plan);
+      const savedPlan = existing[0] ? json<DailyPlan>(existing[0].plan) : undefined;
+      // Recover older days before choosing new content, without replaying today's
+      // INSERT IGNORE loop twice on every regular poll.
+      if (!savedPlan?.lifeVersion) await this.publishSavedPlans(db, now, settings, true);
+      if (savedPlan) {
+        todayPlan = savedPlan;
         let changed = false;
         if (!todayPlan.detailsVersion) {
           enrichDailyPlan(todayPlan, now.getTime());
@@ -155,9 +157,14 @@ export class MysqlDailyCompanion implements DailyCompanion {
       db.release();
     }
   }
-  private async publishSavedPlans(db: PoolConnection, now: Date, settings: DailySettings) {
+  private async publishSavedPlans(
+    db: PoolConnection,
+    now: Date,
+    settings: DailySettings,
+    previousOnly = false,
+  ) {
     const [unfinished] = await db.execute<RowDataPacket[]>(
-      "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key<=? AND completed=FALSE ORDER BY day_key",
+      `SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key${previousOnly ? '<' : '<='}? AND completed=FALSE ORDER BY day_key`,
       [this.relationshipId, shanghaiDay(now)],
     );
     for (const day of unfinished) {
