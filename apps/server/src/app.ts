@@ -238,13 +238,16 @@ export function buildApp(
   });
   app.post('/api/journal/read', async (request, reply) => {
     const input = z
-      .object({ ids: z.array(IdSchema).max(200) })
+      .object({
+        ids: z.array(IdSchema).max(200).default([]),
+        replyIds: z.array(IdSchema).max(200).default([]),
+      })
       .strict()
       .safeParse(request.body);
     if (!input.success)
       return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效动态' } });
     if (!options.journal) throw new Error('Journal unavailable');
-    return options.journal.markRead(input.data.ids);
+    return options.journal.markRead(input.data.ids, input.data.replyIds);
   });
   app.get<{ Querystring: { day?: string } }>('/api/daily', async (request, reply) => {
     const day = request.query.day;

@@ -40,6 +40,10 @@ export class MysqlJournal {
       'SELECT event_id FROM journal_reads WHERE relationship_id=?',
       [this.relationship],
     );
+    const [replyReads] = await this.pool.execute<RowDataPacket[]>(
+      'SELECT post_id FROM journal_reply_reads WHERE relationship_id=?',
+      [this.relationship],
+    );
     const [events] = await this.pool.execute<RowDataPacket[]>(
       "SELECT id,text,occurred_at,DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE relationship_id=? AND occurred_at<=? ORDER BY occurred_at DESC,id DESC LIMIT 200",
       [this.relationship, this.clock()],
@@ -64,6 +68,7 @@ export class MysqlJournal {
     }
     return {
       readIds: reads.map((r) => r.event_id),
+      replyReadIds: replyReads.map((r) => r.post_id),
       version: row.version,
       state,
       daily,
@@ -75,12 +80,20 @@ export class MysqlJournal {
       })),
     };
   }
-  async markRead(ids: string[]) {
+  async markRead(ids: string[], replyIds: string[] = []) {
     // Read receipts do not change the journal write version or block a reply.
     for (const id of ids)
       await this.pool.execute(
         `INSERT IGNORE INTO journal_reads(relationship_id,event_id)
          SELECT relationship_id,id FROM daily_events WHERE id=? AND relationship_id=? AND occurred_at<=?`,
+        [id, this.relationship, this.clock()],
+      );
+    // Viewing an original post cannot acknowledge a later character reply.
+    for (const id of replyIds)
+      await this.pool.execute(
+        `INSERT IGNORE INTO journal_reply_reads(relationship_id,post_id)
+         SELECT relationship_id,post_id FROM journal_reply_jobs
+         WHERE post_id=? AND relationship_id=? AND state='succeeded' AND finished_at<=? AND reply_text IS NOT NULL`,
         [id, this.relationship, this.clock()],
       );
     return { ok: true };

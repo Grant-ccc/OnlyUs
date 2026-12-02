@@ -1,5 +1,6 @@
 import { transport } from './lan';
 import { cached, cache, ChatCacheSchema } from './local-cache';
+import { acknowledgeChatMessages } from './chat-notifications';
 import { z } from 'zod';
 import { JournalNav } from './JournalNav';
 import { avatarSource, avatarPairs } from './reference-flow/AvatarPair';
@@ -443,7 +444,7 @@ export function App() {
       }
       cache('chat-read-ids', [...seen]);
       setLocalReadIds(new Set(seen));
-      window.dispatchEvent(new Event('bys:chat-read'));
+      acknowledgeChatMessages(next);
       void flush();
     };
     const observe = () => {
@@ -841,7 +842,13 @@ export function App() {
                     minute: '2-digit',
                   })}
                   {m.role !== 'system' && (
-                    <span>
+                    <span
+                      className="message-receipt"
+                      data-read={
+                        !!receipts[m.id] || (m.role === 'assistant' && localReadIds.has(m.id))
+                      }
+                      aria-label={`${m.role === 'assistant' ? '李泽言消息' : '你的消息'}${receipts[m.id] || (m.role === 'assistant' && localReadIds.has(m.id)) ? '已读' : '未读'}`}
+                    >
                       {' '}
                       ·{' '}
                       {receipts[m.id] || (m.role === 'assistant' && localReadIds.has(m.id))

@@ -341,6 +341,26 @@ test(
       const overview = await batchAi.overview();
       assert(overview.receipts[readOne.id]);
       assert(overview.unreadIds.includes(batchHistory.messages.at(-1)!.id));
+      const newestAssistant = batchHistory.messages.at(-1)!;
+      await pool.execute('DELETE FROM chat_deliveries WHERE message_id=?', [readOne.id]);
+      await batchAi.markRead(batch.conversationId, [newestAssistant.id]);
+      const acknowledged = await batchAi.overview();
+      assert(
+        !acknowledged.unreadIds.includes(readOne.id),
+        'older unread history does not keep a new-message badge lit',
+      );
+      assert(
+        !acknowledged.receipts[readOne.id],
+        'notification acknowledgement must not fake an old bubble read',
+      );
+      const incomingId = randomUUID();
+      await pool.execute(
+        "INSERT INTO messages(id,conversation_id,role,text) VALUES (?,?,'assistant','新的合成提醒')",
+        [incomingId, batch.conversationId],
+      );
+      assert((await batchAi.overview()).unreadIds.includes(incomingId));
+      await batchAi.markRead(batch.conversationId, [incomingId]);
+      assert(!(await batchAi.overview()).unreadIds.includes(incomingId));
       generatedText = '测试回复，不是真实 AI。';
       // A provider call can cross a state boundary; the delivery check uses the new
       // snapshot and never makes a second paid request to fix an obvious contradiction.

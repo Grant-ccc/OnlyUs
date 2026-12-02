@@ -24,7 +24,12 @@ export interface ChatAi {
   advance?(): Promise<void>;
   deliverParts?(): Promise<void>;
   queue?(conversationId: string, sourceId: string): Promise<void>;
-  overview?(): Promise<{ unread: number; unreadIds?: string[]; receipts: Record<string, string> }>;
+  overview?(): Promise<{
+    unread: number;
+    unreadIds?: string[];
+    notifications?: { id: string; conversationId: string; sequence: number }[];
+    receipts: Record<string, string>;
+  }>;
   markRead?(conversationId: string, ids?: string[]): Promise<void>;
   status(conversationId: string, sourceId: string, replacement?: boolean): Promise<ReplyResult>;
   reply(
@@ -178,12 +183,17 @@ export class MysqlChatAi implements ChatAi {
       [this.principal.relationshipId],
     );
     const [unread] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? AND m.role='assistant' AND d.read_at IS NULL`,
+      `SELECT m.id,m.conversation_id,m.sequence FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? AND m.role='assistant' AND d.read_at IS NULL AND m.sequence>c.notification_sequence ORDER BY m.sequence`,
       [this.principal.relationshipId],
     );
     return {
       unread: unread.length,
       unreadIds: unread.map((r) => r.id),
+      notifications: unread.map((r) => ({
+        id: r.id,
+        conversationId: r.conversation_id,
+        sequence: Number(r.sequence),
+      })),
       receipts: Object.fromEntries(
         rows.filter((r) => r.read_at).map((r) => [r.id, new Date(r.read_at).toISOString()]),
       ),
@@ -191,12 +201,34 @@ export class MysqlChatAi implements ChatAi {
   }
   async markRead(conversationId: string, ids?: string[]) {
     if (ids && !ids.length) return;
-    await this.pool.execute(
-      `INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state)
-      SELECT m.id,m.conversation_id,UTC_TIMESTAMP(3),'seen' FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.id=? AND c.relationship_id=? AND m.role='assistant' ${ids ? `AND m.id IN (${ids.map(() => '?').join(',')})` : ''}
-      ON DUPLICATE KEY UPDATE read_at=COALESCE(chat_deliveries.read_at,VALUES(read_at))`,
-      [conversationId, this.principal.relationshipId, ...(ids ?? [])],
-    );
+    const db = await this.pool.getConnection();
+    try {
+      await db.beginTransaction();
+      const [owned] = await db.execute<RowDataPacket[]>(
+        'SELECT id FROM conversations WHERE id=? AND relationship_id=? FOR UPDATE',
+        [conversationId, this.principal.relationshipId],
+      );
+      if (!owned.length) throw new StoreError('NOT_FOUND', '会话不存在');
+      const filter = ids ? `AND m.id IN (${ids.map(() => '?').join(',')})` : '';
+      await db.execute(
+        `INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state)
+         SELECT m.id,m.conversation_id,UTC_TIMESTAMP(3),'seen' FROM messages m WHERE m.conversation_id=? AND m.role='assistant' ${filter}
+         ON DUPLICATE KEY UPDATE read_at=COALESCE(chat_deliveries.read_at,VALUES(read_at))`,
+        [conversationId, ...(ids ?? [])],
+      );
+      // Notification acknowledgement is distinct from reading every historical bubble.
+      // Only actually viewed assistant IDs can advance it, never clicking a tab.
+      await db.execute(
+        `UPDATE conversations SET notification_sequence=GREATEST(notification_sequence,COALESCE((SELECT MAX(m.sequence) FROM messages m WHERE m.conversation_id=? AND m.role='assistant' ${filter}),0)) WHERE id=? AND relationship_id=?`,
+        [conversationId, ...(ids ?? []), conversationId, this.principal.relationshipId],
+      );
+      await db.commit();
+    } catch (e) {
+      await db.rollback();
+      throw e;
+    } finally {
+      db.release();
+    }
   }
   private async claimReadBatch(conversationId: string) {
     const db = await this.pool.getConnection();

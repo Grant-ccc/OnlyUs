@@ -66,8 +66,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let delayReads = 0,
       writes = 0,
       loseNextResponse = false;
+    let staleJournalOnce = null;
     const accepted = new Set();
     await p.route('**/api/journal', async (r) => {
+      if (r.request().method() === 'GET' && staleJournalOnce) {
+        const stale = staleJournalOnce;
+        staleJournalOnce = null;
+        await r.fulfill({ json: stale });
+        return;
+      }
       if (r.request().method() === 'POST') {
         const c = r.request().postDataJSON();
         writes++;
@@ -89,7 +96,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await r.fulfill({ json: data });
     });
     await p.route('**/api/journal/read', async (r) => {
-      data.readIds = [...new Set([...data.readIds, ...r.request().postDataJSON().ids])];
+      data.readIds = [...new Set([...data.readIds, ...(r.request().postDataJSON().ids || [])])];
+      data.replyReadIds = [
+        ...new Set([...(data.replyReadIds || []), ...(r.request().postDataJSON().replyIds || [])]),
+      ];
       await r.fulfill({ json: { ok: true } });
     });
     const cid = randomUUID(),
@@ -108,6 +118,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const receipts = {},
       queries = [],
       readBatches = [];
+    let notificationSequence = 0;
     await p.route('**/health', (r) =>
       r.fulfill({
         json: { status: 'ok', database: 'connected', ai: 'configured', mode: 'local-development' },
@@ -122,13 +133,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.fulfill({ json: { configured: true, model: 'fixture', budget: null } }),
     );
     await p.route('**/api/chat/overview', (r) => {
-      const ids = all.filter((m) => m.role === 'assistant' && !receipts[m.id]).map((m) => m.id);
-      return r.fulfill({ json: { unread: ids.length, unreadIds: ids, receipts } });
+      const incoming = all.filter(
+        (m) => m.role === 'assistant' && !receipts[m.id] && m.sequence > notificationSequence,
+      );
+      const ids = incoming.map((m) => m.id);
+      return r.fulfill({
+        json: {
+          unread: ids.length,
+          unreadIds: ids,
+          notifications: incoming.map((m) => ({
+            id: m.id,
+            conversationId: cid,
+            sequence: m.sequence,
+          })),
+          receipts,
+        },
+      });
     });
     await p.route('**/api/conversations/*/read', async (r) => {
       readBatches.push({ ids: r.request().postDataJSON().ids || [], at: Date.now() });
-      for (const id of r.request().postDataJSON().ids || [])
+      for (const id of r.request().postDataJSON().ids || []) {
         receipts[id] = new Date().toISOString();
+        notificationSequence = Math.max(
+          notificationSequence,
+          all.find((m) => m.id === id)?.sequence || 0,
+        );
+      }
       await r.fulfill({ json: { ok: true } });
     });
     await p.route('**/api/conversations/*/messages?*', async (r) => {
@@ -264,8 +294,119 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.reload({ waitUntil: 'domcontentloaded' });
     await p.getByText('合成聊天 26', { exact: true }).waitFor({ timeout: 1200 });
     assert.equal(await p.getByText('正在读取聊天…', { exact: true }).count(), 0);
+    delayReads = 0;
+    await p
+      .getByRole('navigation', { name: '底部导航' })
+      .getByRole('button', { name: '日常记录', exact: true })
+      .click();
+    await p.getByRole('button', { name: '打开此时此刻', exact: true }).waitFor();
+    assert.equal(await p.getByLabel('有未查看的新聊天消息').count(), 0);
+    assert(!receipts[all[1].id], 'old unviewed history keeps its actual unread status');
+    await p.reload();
+    await p.getByRole('button', { name: '打开此时此刻', exact: true }).waitFor();
+    assert.equal(
+      await p.getByLabel('有未查看的新聊天消息').count(),
+      0,
+      'badge remains cleared outside chat after reload',
+    );
+    const fresh = {
+      ...all.at(-1),
+      id: randomUUID(),
+      sequence: 27,
+      text: '新收到的合成聊天',
+      createdAt: new Date().toISOString(),
+    };
+    all.push(fresh);
+    await p.reload();
+    await p.getByLabel('有未查看的新聊天消息').waitFor();
+    await p
+      .getByRole('navigation', { name: '底部导航' })
+      .getByRole('button', { name: '聊天', exact: true })
+      .click();
+    await p.getByText(fresh.text, { exact: true }).waitFor();
+    assert.equal(
+      await p.getByLabel('有未查看的新聊天消息').count(),
+      1,
+      'clicking the chat tab does not pretend the message was read',
+    );
+    const freshBubble = p.locator('.message.him').filter({ hasText: fresh.text });
+    assert(await freshBubble.locator('.message-receipt').isVisible());
+    assert.equal(
+      await freshBubble.locator('.message-receipt').evaluate((e) => getComputedStyle(e).fontSize),
+      '11px',
+    );
+    await freshBubble.getByLabel('李泽言消息已读', { exact: true }).waitFor();
+    assert.equal(await p.getByLabel('有未查看的新聊天消息').count(), 0);
     await mkdir('.local/screenshots', { recursive: true });
-    await p.screenshot({ path: '.local/screenshots/instant-journal-chat.png' });
+    await p.screenshot({ path: '.local/screenshots/notifications-chat-state.png' });
+    await p
+      .getByRole('navigation', { name: '底部导航' })
+      .getByRole('button', { name: '日常记录', exact: true })
+      .click();
+    const ownId = randomUUID();
+    data.state.posts.unshift({
+      id: ownId,
+      text: '合成旧留言',
+      day: data.daily.today,
+      createdAt: new Date(Date.now() - 86400000).toISOString(),
+    });
+    data.version++;
+    await p.reload();
+    await p.getByRole('button', { name: '打开此时此刻', exact: true }).waitFor();
+    assert.equal(await p.getByLabel('有未读的新动态').count(), 0);
+    data.state.posts[0].characterReply = {
+      text: '给你的合成新回复',
+      createdAt: new Date().toISOString(),
+    };
+    data.state.posts[0].replyStatus = 'succeeded';
+    data.version++;
+    await p.reload();
+    await p.getByText('李泽言回复了你', { exact: false }).waitFor();
+    assert.equal(await p.getByLabel('有未读的新动态').count(), 1);
+    await p.waitForTimeout(600);
+    assert(
+      !data.replyReadIds.includes(ownId),
+      'the home preview notice does not pre-read the reply',
+    );
+    await p.getByRole('button', { name: '打开此时此刻', exact: true }).click();
+    await p.getByText('给你的合成新回复', { exact: true }).waitFor();
+    const staleReplySnapshot = structuredClone(data);
+    await p.waitForFunction(
+      (id) => JSON.parse(localStorage.getItem('bys:cache:v1:journal')).replyReadIds.includes(id),
+      ownId,
+    );
+    await p
+      .getByRole('navigation', { name: '底部导航' })
+      .getByRole('button', { name: '日常记录', exact: true })
+      .click();
+    assert.equal(await p.getByLabel('有未读的新动态').count(), 0);
+    await p.waitForFunction(
+      () =>
+        JSON.parse(localStorage.getItem('bys:cache:v1:journal-reply-read-queue') || '[]').length ===
+        0,
+    );
+    staleJournalOnce = staleReplySnapshot;
+    const staleResponse = p.waitForResponse(
+      (r) => r.url().endsWith('/api/journal') && r.request().method() === 'GET',
+    );
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await staleResponse;
+    await p.waitForTimeout(100);
+    assert.equal(
+      await p.getByLabel('有未读的新动态').count(),
+      0,
+      'an older snapshot must not undo an acknowledged reply read',
+    );
+    await p.reload();
+    await p.getByRole('button', { name: '打开此时此刻', exact: true }).waitFor();
+    assert.equal(
+      await p.getByLabel('有未读的新动态').count(),
+      0,
+      'read reply badge stays cleared across exit and reload',
+    );
+    assert.equal(await p.getByLabel('有未查看的新聊天消息').count(), 0);
+    await mkdir('.local/screenshots', { recursive: true });
+    await p.screenshot({ path: '.local/screenshots/notifications-home.png' });
     assert.deepEqual(errors, []);
     console.log(
       'PASS: optimistic reply without save popup, viewport read badges, cached home/chat before delayed network, 10-message cursor pages, incremental polling, silent archive/delivery and no redundant chat gear.',

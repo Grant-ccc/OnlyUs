@@ -2,12 +2,7 @@ import './journal-nav.css';
 import { useEffect, useState } from 'react';
 import { transport } from './lan';
 import { cached, cache } from './local-cache';
-import { z } from 'zod';
-const OverviewSchema = z.object({
-  unread: z.number(),
-  unreadIds: z.array(z.string()).optional(),
-  receipts: z.record(z.string(), z.string()),
-});
+import { ChatOverviewSchema, chatHasNotification } from './chat-notifications';
 export function JournalNav({
   active,
   onSelect,
@@ -15,11 +10,9 @@ export function JournalNav({
   active: string;
   onSelect?: (id: string) => void;
 }) {
-  const hasUnread = (r: z.infer<typeof OverviewSchema> | null) => {
-    const reads = new Set(cached('chat-read-ids', z.array(z.string())) ?? []);
-    return r?.unreadIds ? r.unreadIds.some((id) => !reads.has(id)) : (r?.unread ?? 0) > 0;
-  };
-  const [unread, setUnread] = useState(() => hasUnread(cached('chat-overview', OverviewSchema)));
+  const [unread, setUnread] = useState(() =>
+    chatHasNotification(cached('chat-overview', ChatOverviewSchema)),
+  );
   useEffect(() => {
     let alive = true;
     const check = async () => {
@@ -27,14 +20,15 @@ export function JournalNav({
         const r = await transport('/api/chat/overview');
         if (alive && r.status === 200) {
           cache('chat-overview', r.data);
-          setUnread(hasUnread(r.data));
+          setUnread(chatHasNotification(r.data));
         }
       } catch {
         /* Keep the last confirmed badge. */
       }
     };
     void check();
-    const update = () => setUnread(hasUnread(cached('chat-overview', OverviewSchema)));
+    const update = () =>
+      setUnread(chatHasNotification(cached('chat-overview', ChatOverviewSchema)));
     window.addEventListener('bys:chat-read', update);
     const timer = setInterval(() => {
       if (!document.hidden) void check();
@@ -83,7 +77,9 @@ export function JournalNav({
           >
             <path d={path} />
           </svg>
-          {id === 'chat' && unread && active !== 'chat' && <i className="journal-unread" />}
+          {id === 'chat' && unread && (
+            <i className="journal-unread" aria-label="有未查看的新聊天消息" />
+          )}
         </button>
       ))}
     </nav>

@@ -37,6 +37,7 @@ def main():
               b"UPDATE messages SET reply_group_id='m1' WHERE id='m2';"
               b"INSERT INTO chat_reply_parts(id,conversation_id,source_message_id,part_index,text,due_at) VALUES ('part1','c1','m1',1,'pending fixture','2026-12-01 10:00:00');")
         mysql(source,b"INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state,batch_source_id,batch_fence,claimed_at,availability) VALUES ('m1','c1',UTC_TIMESTAMP(3),'completed','m1',1,UTC_TIMESTAMP(3),'free');")
+        mysql(source,b"INSERT INTO journal_reply_reads(relationship_id,post_id) VALUES ('r','post1'); UPDATE conversations SET notification_sequence=1 WHERE id='c1';")
         snapshot = isolated_dump(source)
         archive = pack(snapshot, Path(directory))
         corrupt = Path(directory) / 'corrupt.zip'
@@ -67,9 +68,10 @@ def main():
             assert mysql(source, query).splitlines() == [b'2.500000\t0.010000', b'3']
             assert mysql(target, b"SELECT event_id FROM journal_reads; SELECT state FROM chat_reply_parts; SELECT reply_group_id FROM messages WHERE id='m2';").splitlines() == [b'd1',b'queued',b'm1']
             assert mysql(target,b"SELECT batch_source_id,batch_fence,availability FROM chat_deliveries;").splitlines()==[b'm1\t1\tfree']
+            assert mysql(target,b"SELECT post_id FROM journal_reply_reads; SELECT notification_sequence FROM conversations;").splitlines()==[b'post1',b'1']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
             assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']
-        mysql(source, b'DROP TABLE journal_reads; DROP TABLE chat_reply_parts; DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
+        mysql(source, b'DROP TABLE journal_reply_reads; DROP TABLE journal_reads; DROP TABLE chat_reply_parts; DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
               b"DELETE FROM schema_migrations WHERE name IN ('003_daily_companion.sql','004_journal.sql','005_journal_companion.sql');")
         legacy_snapshot = isolated_dump(source)
         with isolated_database() as legacy_target:

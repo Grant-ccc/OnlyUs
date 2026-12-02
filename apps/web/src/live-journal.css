@@ -695,3 +695,9 @@
 .rf-phone.rf-keyboard .rf-reply-sheet {
   bottom: 0;
 }
+.rf-new-reply {
+  display: block;
+  margin-top: 4px;
+  color: #9c4037;
+  font-size: 11px;
+}

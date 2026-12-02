@@ -494,9 +494,10 @@ export function JournalApp() {
   const latestMoments = moments.slice(0, 2);
   const unreadMoments = moments.some(
     (m) =>
-      m.owner === 'him' &&
-      !live.data?.readIds.includes(m.id) &&
-      !m.replies.some((r) => r.owner === 'you'),
+      (m.owner === 'him' &&
+        !live.data?.readIds.includes(m.id) &&
+        !m.replies.some((r) => r.owner === 'you')) ||
+      (!!m.replyReadId && !live.data?.replyReadIds.includes(m.replyReadId)),
   );
   useEffect(() => {
     if (document.hidden || overlay) return;
@@ -504,7 +505,12 @@ export function JournalApp() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.momentId!;
+          const element = entry.target as HTMLElement;
+          const replyId = element.dataset.momentReplyId;
+          const id = replyId ?? element.dataset.momentId!;
+          const read = replyId
+            ? live.data?.replyReadIds.includes(id)
+            : live.data?.readIds.includes(id);
           if (
             entry.isIntersecting &&
             entry.intersectionRect.height >=
@@ -512,13 +518,16 @@ export function JournalApp() {
                 entry.boundingClientRect.height * 0.55,
                 (entry.rootBounds?.height ?? innerHeight) * 0.55,
               ) &&
-            !live.data?.readIds.includes(id)
+            !read
           ) {
             if (!timers.has(entry.target))
               timers.set(
                 entry.target,
                 setTimeout(() => {
-                  if (!document.hidden) live.markRead([id]);
+                  if (!document.hidden) {
+                    if (replyId) live.markRepliesRead([id]);
+                    else live.markRead([id]);
+                  }
                   timers.delete(entry.target);
                 }, 350),
               );
@@ -533,7 +542,9 @@ export function JournalApp() {
     const observe = () => {
       if (!document.hidden) {
         observer.disconnect();
-        document.querySelectorAll('[data-moment-id]').forEach((e) => observer.observe(e));
+        document
+          .querySelectorAll('[data-moment-id],[data-moment-reply-id]')
+          .forEach((e) => observer.observe(e));
       }
     };
     observe();
@@ -547,9 +558,11 @@ export function JournalApp() {
     page,
     tab,
     overlay,
-    moments.map((m) => m.id).join(','),
+    moments.map((m) => m.id + ':' + (m.replyReadId ?? '')).join(','),
     live.data?.readIds.join(','),
+    live.data?.replyReadIds.join(','),
     live.markRead,
+    live.markRepliesRead,
   ]);
   const activityScroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -897,7 +910,15 @@ export function JournalApp() {
                               data-moment-id={moment.owner === 'him' ? moment.id : undefined}
                             >
                               <time>{moment.date}</time>
-                              <span>{moment.text}</span>
+                              <span>
+                                {moment.text}
+                                {moment.replyReadId &&
+                                  !live.data?.replyReadIds.includes(moment.replyReadId) && (
+                                    <small className="rf-new-reply">
+                                      李泽言回复了你 <i className="journal-unread" />
+                                    </small>
+                                  )}
+                              </span>
                             </div>
                           ))
                         ) : (
@@ -1247,6 +1268,9 @@ export function JournalApp() {
                             <div
                               className={`rf-thread-reply ${reply.owner === 'him' ? 'rf-character-reply' : ''}`}
                               key={i}
+                              data-moment-reply-id={
+                                reply.owner === 'him' ? m.replyReadId : undefined
+                              }
                             >
                               <p>{reply.text}</p>
                               <Avatar you={reply.owner === 'you'} />

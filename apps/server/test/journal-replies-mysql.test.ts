@@ -75,6 +75,11 @@ test(
         return (await journal.read()).state.posts[0]!;
       };
       const first = await post();
+      await journal.markRead([], [first.id]);
+      assert(
+        !(await journal.read()).replyReadIds.includes(first.id),
+        'viewing the original post cannot pre-read a future reply',
+      );
       const [jobs] = await store.pool.execute<RowDataPacket[]>(
         'SELECT due_at FROM journal_reply_jobs WHERE post_id=?',
         [first.id],
@@ -98,6 +103,22 @@ test(
         '甜的吃多了，先喝点温水。下次给你少放一点糖。',
       );
       assert.equal(restarted.state.posts[0]!.replyStatus, 'succeeded');
+      assert(!restarted.replyReadIds.includes(first.id));
+      const replyVersion = restarted.version;
+      await journal.markRead([], [first.id, randomUUID()]);
+      const replySeen = await new MysqlJournal(
+        store.pool,
+        daily,
+        relationship,
+        () => instant,
+      ).read();
+      assert(replySeen.replyReadIds.includes(first.id));
+      assert.equal(replySeen.replyReadIds.length, 1);
+      assert.equal(
+        replySeen.version,
+        replyVersion,
+        'notification reads do not conflict with journal writes',
+      );
       await worker().advance();
       assert.equal(calls, 1);
       reject = true;

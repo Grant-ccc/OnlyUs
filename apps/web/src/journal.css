@@ -374,3 +374,18 @@
   height: 44px;
   flex: none;
 }
+.journal-theme .message-receipt {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  border: 1px solid #d6b59b;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #765848;
+  background: #fff6e4;
+}
+.journal-theme .message-receipt[data-read='false'] {
+  color: #9c4037;
+  border-color: #d5a08b;
+}

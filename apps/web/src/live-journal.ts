@@ -52,20 +52,30 @@ export function useLiveJournal() {
     mounted = useRef(true),
     current = useRef(data);
   const readQueue = useRef(new Set(cached('journal-read-queue', z.array(z.uuid())) ?? []));
+  const replyReadQueue = useRef(
+    new Set(cached('journal-reply-read-queue', z.array(z.uuid())) ?? []),
+  );
   const terminal = useRef(false);
   current.current = data;
   const accept = useCallback((snapshot: JournalSnapshot) => {
     if (!mounted.current) return;
-    const next = {
-      ...snapshot,
-      readIds: [...new Set([...snapshot.readIds, ...readQueue.current])],
-    };
     setData((old) => {
-      if (old && old.version > next.version) return old;
+      const base = old && old.version > snapshot.version ? old : snapshot;
+      const next = {
+        ...base,
+        readIds: [...new Set([...snapshot.readIds, ...(old?.readIds ?? []), ...readQueue.current])],
+        replyReadIds: [
+          ...new Set([
+            ...snapshot.replyReadIds,
+            ...(old?.replyReadIds ?? []),
+            ...replyReadQueue.current,
+          ]),
+        ],
+      };
       cache('journal', next);
+      localStorage.setItem('bys:avatar-pair', next.state.avatar);
       return next;
     });
-    localStorage.setItem('bys:avatar-pair', snapshot.state.avatar);
   }, []);
   const markRead = useCallback((ids: string[]) => {
     for (const id of ids) readQueue.current.add(id);
@@ -77,16 +87,29 @@ export function useLiveJournal() {
       return next;
     });
   }, []);
+  const markRepliesRead = useCallback((ids: string[]) => {
+    for (const id of ids) replyReadQueue.current.add(id);
+    cache('journal-reply-read-queue', [...replyReadQueue.current]);
+    setData((old) => {
+      if (!old) return old;
+      const next = { ...old, replyReadIds: [...new Set([...old.replyReadIds, ...ids])] };
+      cache('journal', next);
+      return next;
+    });
+  }, []);
   const flushReads = useCallback(async () => {
-    if (!readQueue.current.size) return;
-    const ids = [...readQueue.current].slice(0, 200);
+    if (!readQueue.current.size && !replyReadQueue.current.size) return;
+    const ids = [...readQueue.current].slice(0, 200),
+      replyIds = [...replyReadQueue.current].slice(0, 200);
     try {
       const response = await transport('/api/journal/read', {
         method: 'POST',
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify({ ids, replyIds }),
       });
       if (response.status !== 200) return;
       for (const id of ids) readQueue.current.delete(id);
+      for (const id of replyIds) replyReadQueue.current.delete(id);
+      cache('journal-reply-read-queue', [...replyReadQueue.current]);
       cache('journal-read-queue', [...readQueue.current]);
     } catch {
       /* Local receipts survive temporary offline use. */
@@ -253,6 +276,7 @@ export function useLiveJournal() {
     pending,
     failedReply,
     markRead,
+    markRepliesRead,
     refresh,
     mutate,
     retry: () =>
@@ -302,18 +326,22 @@ export function projectJournal(data: JournalSnapshot | null) {
       ...p,
       date: short(p.day),
       owner: 'you' as const,
+      replyReadId: p.characterReply ? p.id : undefined,
+      interactionAt: p.characterReply?.createdAt ?? p.createdAt,
       replies: p.characterReply ? [{ owner: 'him' as const, text: p.characterReply.text }] : [],
     })),
     ...(data?.published ?? []).map((p) => ({
       ...p,
       date: short(p.day),
       owner: 'him' as const,
+      replyReadId: undefined,
+      interactionAt: p.createdAt,
       mood: undefined,
       replies: data?.state.replies[p.id]
         ? [{ owner: 'you' as const, text: data.state.replies[p.id]!.text }]
         : [],
     })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  ].sort((a, b) => b.interactionAt.localeCompare(a.interactionAt));
   const activity = [
     ...(data?.daily.events ?? []).map((e) => ({
       id: e.id,
