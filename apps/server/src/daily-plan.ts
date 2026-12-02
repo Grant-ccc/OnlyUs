@@ -61,7 +61,13 @@ export function outingText(day: string, item: DailyItem | null) {
 export interface DailyPlan {
   schedule: DailySettings['schedule'];
   item: DailyItem | null;
-  events: DailyEvent[];
+  events: (DailyEvent & {
+    moment?: string | null;
+    activity?: string;
+    reading?: { book: string; page: number };
+  })[];
+  lifeVersion?: number;
+  lifeRoute?: string;
   detailsVersion?: number;
   momentVersion?: number;
 }
@@ -109,7 +115,7 @@ export function currentDailyState(plan: DailyPlan, day: string, now: Date) {
   const next = plan.events.find((e) => Date.parse(e.occurredAt) > now.getTime());
   return {
     kind: last?.kind ?? ('sleep' as DailyKind),
-    label: activityLabel(last, dailyLabels[last?.kind ?? 'sleep']),
+    label: last?.activity ?? activityLabel(last, dailyLabels[last?.kind ?? 'sleep']),
     since: last?.occurredAt ?? atTime(day, '00:00'),
     nextAt: next?.occurredAt ?? atTime(nextDay(day), plan.schedule.wake),
   };

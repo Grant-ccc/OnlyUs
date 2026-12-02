@@ -36,7 +36,7 @@ test(
       const before = concurrent[0]!;
       // Upgrade an old saved plan without rewriting its already published moments.
       await store.pool.execute(
-        "UPDATE daily_days SET plan=JSON_REMOVE(plan,'$.momentVersion') WHERE relationship_id=?",
+        "UPDATE daily_days SET plan=JSON_REMOVE(plan,'$.momentVersion','$.lifeVersion') WHERE relationship_id=?",
         [relationship],
       );
       const upgraded = await daily.read();
@@ -50,6 +50,7 @@ test(
           ? JSON.parse(savedPlans[0]!.plan)
           : savedPlans[0]!.plan;
       assert.equal(savedPlan.momentVersion, 1);
+      assert.equal(savedPlan.lifeVersion, 1);
       const selected = await daily.configure({ ...before.settings, nextItem: 'book' });
       await assert.rejects(() => daily.configure({ ...before.settings, nextItem: 'camera' }), {
         code: 'REQUEST_CONFLICT',
@@ -99,11 +100,42 @@ test(
       const foreign = new MysqlDailyCompanion(store.pool, otherRelationship, () => instant);
       await assert.rejects(() => foreign.react(outing.id, 'hug'), { code: 'NOT_FOUND' });
       await assert.rejects(() => daily.react(randomUUID(), 'hug'), { code: 'NOT_FOUND' });
+      const [readingPlans] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
+        [relationship, '2026-11-29'],
+      );
+      const readingPlan =
+        typeof readingPlans[0]!.plan === 'string'
+          ? JSON.parse(readingPlans[0]!.plan)
+          : readingPlans[0]!.plan;
+      // A saved late event becomes due during downtime before the next day is built.
+      const late = readingPlan.events.at(-1);
+      late.reading = { book: '合成延续书籍', page: 48 };
+      await store.pool.execute(
+        'UPDATE daily_days SET plan=? WHERE relationship_id=? AND day_key=?',
+        [JSON.stringify(readingPlan), relationship, '2026-11-29'],
+      );
       instant = new Date('2026-11-30T09:05:00+08:00');
       const tomorrow = await daily.read();
       assert.equal(tomorrow.current.kind, 'wake');
       assert.equal(tomorrow.settings.schedule.work, '09:30');
       assert.equal(tomorrow.settings.nextItem, 'camera');
+      const [continued] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
+        [relationship, '2026-11-30'],
+      );
+      const continuedPlan =
+        typeof continued[0]!.plan === 'string'
+          ? JSON.parse(continued[0]!.plan)
+          : continued[0]!.plan;
+      assert(
+        continuedPlan.events
+          .filter((e: { reading?: unknown }) => e.reading)
+          .every(
+            (e: { reading: { book: string; page: number } }) =>
+              e.reading.book === '合成延续书籍' && e.reading.page > 48,
+          ),
+      );
       const yesterday = await daily.read('2026-11-29');
       assert.equal(yesterday.events.filter((e) => !e.detail).length, 8);
       assert.equal(yesterday.events.find((e) => e.kind === 'outing')!.item, 'book');
@@ -115,8 +147,30 @@ test(
       instant = new Date('2026-12-03T19:30:00+08:00');
       const afterDowntime = await daily.read();
       assert.deepEqual(afterDowntime.days, ['2026-12-03', '2026-11-30', '2026-11-29']);
-      assert.equal(afterDowntime.events.find((e) => e.kind === 'outing')!.item, 'camera');
+      assert.equal(
+        afterDowntime.events.find((e) => e.kind === 'outing')!.item,
+        null,
+        'the item used by a recovered older outing is not carried again',
+      );
       assert.equal((await daily.read('2026-11-30')).events.filter((e) => !e.detail).length, 8);
+      assert.equal(
+        (await daily.read('2026-11-30')).events.find((e) => e.kind === 'outing')!.item,
+        'camera',
+      );
+      instant = new Date('2026-12-05T10:00:00+08:00');
+      await daily.read();
+      const [weekends] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
+        [relationship, '2026-12-05'],
+      );
+      const weekendPlan =
+        typeof weekends[0]!.plan === 'string' ? JSON.parse(weekends[0]!.plan) : weekends[0]!.plan;
+      assert(
+        weekendPlan.events.some(
+          (e: { reading?: { book: string; page: number } }) =>
+            e.reading?.book === '合成延续书籍' && e.reading.page > 48,
+        ),
+      );
     } finally {
       for (const table of ['daily_events', 'daily_days', 'daily_settings'])
         await store.pool.execute(`DELETE FROM ${table} WHERE relationship_id IN (?,?)`, [

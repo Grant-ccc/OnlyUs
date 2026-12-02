@@ -8,7 +8,8 @@ import {
 } from '@bys/shared';
 import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
 import type { DailyCompanion } from './daily.js';
-import { shanghaiDay } from './daily-plan.js';
+import { shanghaiDay, type DailyPlan } from './daily-plan.js';
+import { publishedLifeMoment } from './daily-life.js';
 
 export class MysqlJournal {
   constructor(
@@ -48,6 +49,19 @@ export class MysqlJournal {
       "SELECT id,text,occurred_at,DATE_FORMAT(day_key,'%Y-%m-%d') AS day FROM daily_events WHERE relationship_id=? AND occurred_at<=? ORDER BY occurred_at DESC,id DESC LIMIT 200",
       [this.relationship, this.clock()],
     );
+    const days = [...new Set(events.map((event) => event.day))];
+    const [plans] = days.length
+      ? await this.pool.execute<RowDataPacket[]>(
+          `SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key IN (${days.map(() => '?').join(',')})`,
+          [this.relationship, ...days],
+        )
+      : [[]];
+    const byDay = new Map<string, DailyPlan>(
+      plans.map((entry) => [
+        entry.day,
+        typeof entry.plan === 'string' ? JSON.parse(entry.plan) : entry.plan,
+      ]),
+    );
     const state = JournalStateSchema.parse(
       typeof row.state === 'string' ? JSON.parse(row.state) : row.state,
     );
@@ -72,12 +86,19 @@ export class MysqlJournal {
       version: row.version,
       state,
       daily,
-      published: events.map((e) => ({
-        id: e.id,
-        text: e.text,
-        day: e.day,
-        createdAt: new Date(e.occurred_at).toISOString(),
-      })),
+      published: events.flatMap((e) => {
+        const text = publishedLifeMoment(byDay.get(e.day), e as { id: string; text: string });
+        return text === null
+          ? []
+          : [
+              {
+                id: e.id,
+                text,
+                day: e.day,
+                createdAt: new Date(e.occurred_at).toISOString(),
+              },
+            ];
+      }),
     };
   }
   async markRead(ids: string[], replyIds: string[] = []) {

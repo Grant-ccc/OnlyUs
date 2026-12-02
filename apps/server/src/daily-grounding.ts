@@ -1,4 +1,5 @@
 import type { DailyEvent, DailySnapshot } from '@bys/shared';
+import { replyAvailability } from './chat-timing.js';
 
 export function activityLabel(event: DailyEvent | undefined, fallback: string): string {
   if (!event?.detail) return fallback;
@@ -19,6 +20,10 @@ export function currentFacts(daily: DailySnapshot, now = new Date()) {
       : [];
   let location: string | null = null;
   for (const e of events) {
+    if (e.title.startsWith('在家')) {
+      location = '家里';
+      continue;
+    }
     if (e.kind !== 'outing') location = e.kind === 'wake' || e.kind === 'dinner' ? '厨房' : null;
     else if (e.title.startsWith('走进')) location = e.title.slice(2);
     else if (e.title.startsWith('离开') || e.title === '出门走走') location = null;
@@ -51,7 +56,7 @@ export function groundCurrentReply(question: string, text: string, daily?: Daily
   const facts = currentFacts(daily);
   const evidence = facts.activity + ' ' + (facts.latestEvent?.title ?? '');
   const meeting = /开会|会议中|参加会议/.test(evidence) && !/结束|核对|安排|会后/.test(evidence);
-  const work = meeting || daily.current.kind === 'work' || daily.current.kind === 'afternoon';
+  const work = meeting || replyAvailability(daily.current.kind, facts.activity) === 'busy';
   const clauses = text
     .split(/[，。！？\n]/)
     .filter(

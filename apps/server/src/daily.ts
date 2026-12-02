@@ -13,11 +13,17 @@ import {
   refreshMomentStyle,
   enrichDailyPlan,
   departureText,
-  makeDailyPlan,
   nextDay,
   shanghaiDay,
   type DailyPlan,
 } from './daily-plan.js';
+import {
+  evolveDailyLife,
+  makeLivingPlan,
+  updateLivingItem,
+  type LifeContext,
+  type Reading,
+} from './daily-life.js';
 
 export interface DailyCompanion {
   advance(): Promise<void>;
@@ -47,6 +53,32 @@ export class MysqlDailyCompanion implements DailyCompanion {
     private relationshipId = LOCAL_RELATIONSHIP,
     private clock: () => Date = () => new Date(),
   ) {}
+  private async lifeContext(db: PoolConnection, today: string): Promise<LifeContext> {
+    const [plans] = await db.execute<RowDataPacket[]>(
+      'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key<? ORDER BY day_key DESC LIMIT 7',
+      [this.relationshipId, today],
+    );
+    const [published] = await db.execute<RowDataPacket[]>(
+      'SELECT id FROM daily_events WHERE relationship_id=? AND day_key<? AND day_key>=DATE_SUB(?,INTERVAL 14 DAY)',
+      [this.relationshipId, today, today],
+    );
+    const ids = new Set(published.map((row) => row.id));
+    for (const row of plans) {
+      const plan = json<DailyPlan>(row.plan);
+      const latest = [...plan.events].reverse().find((event) => ids.has(event.id) && event.reading);
+      const reading: Reading | undefined = latest?.reading;
+      if (
+        reading &&
+        typeof reading.book === 'string' &&
+        reading.book.length <= 40 &&
+        Number.isSafeInteger(reading.page) &&
+        reading.page >= 0 &&
+        reading.page < 100000
+      )
+        return { reading };
+    }
+    return {};
+  }
   private async transactionOnce<T>(
     action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
   ) {
@@ -72,6 +104,8 @@ export class MysqlDailyCompanion implements DailyCompanion {
       });
       const now = this.clock(),
         today = shanghaiDay(now);
+      // Recover already saved days first so continuity uses their actual due events.
+      await this.publishSavedPlans(db, now, settings);
       const [existing] = await db.execute<RowDataPacket[]>(
         'SELECT plan FROM daily_days WHERE relationship_id=? AND day_key=?',
         [this.relationshipId, today],
@@ -84,8 +118,16 @@ export class MysqlDailyCompanion implements DailyCompanion {
           enrichDailyPlan(todayPlan, now.getTime());
           changed = true;
         }
-        if (!todayPlan.momentVersion) {
+        if (!todayPlan.momentVersion && !todayPlan.lifeVersion) {
           refreshMomentStyle(todayPlan, now.getTime());
+          changed = true;
+        }
+        if (!todayPlan.momentVersion) {
+          todayPlan.momentVersion = 1;
+          changed = true;
+        }
+        if (!todayPlan.lifeVersion) {
+          evolveDailyLife(todayPlan, now.getTime(), await this.lifeContext(db, today));
           changed = true;
         }
         if (changed) {
@@ -95,57 +137,14 @@ export class MysqlDailyCompanion implements DailyCompanion {
           );
         }
       } else {
-        todayPlan = makeDailyPlan(today, settings);
+        todayPlan = makeLivingPlan(today, settings, await this.lifeContext(db, today));
         await db.execute('INSERT INTO daily_days (relationship_id,day_key,plan) VALUES (?,?,?)', [
           this.relationshipId,
           today,
           JSON.stringify(todayPlan),
         ]);
       }
-      const [unfinished] = await db.execute<RowDataPacket[]>(
-        "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key<=? AND completed=FALSE ORDER BY day_key",
-        [this.relationshipId, today],
-      );
-      for (const day of unfinished) {
-        const plan = json<DailyPlan>(day.plan);
-        const due = plan.events.filter((event) => Date.parse(event.occurredAt) <= now.getTime());
-        for (const event of due) {
-          const [inserted] = await db.execute<import('mysql2/promise').ResultSetHeader>(
-            `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,is_detail)
-             VALUES (?,?,?,?,?,?,?,?,?)`,
-            [
-              event.id,
-              this.relationshipId,
-              event.day,
-              event.kind,
-              event.title,
-              event.text,
-              new Date(event.occurredAt),
-              event.item,
-              event.detail ?? false,
-            ],
-          );
-          if (
-            inserted.affectedRows &&
-            event.kind === 'outing' &&
-            !event.detail &&
-            event.item &&
-            settings.nextItem === event.item
-          ) {
-            settings.nextItem = null;
-            settings.version++;
-            await db.execute(
-              'UPDATE daily_settings SET next_item=NULL,version=? WHERE relationship_id=?',
-              [settings.version, this.relationshipId],
-            );
-          }
-        }
-        if (due.length === plan.events.length)
-          await db.execute(
-            'UPDATE daily_days SET completed=TRUE WHERE relationship_id=? AND day_key=?',
-            [this.relationshipId, day.day],
-          );
-      }
+      await this.publishSavedPlans(db, now, settings);
       const result = await action(db, now, todayPlan, settings);
       await db.commit();
       return result;
@@ -154,6 +153,52 @@ export class MysqlDailyCompanion implements DailyCompanion {
       throw error;
     } finally {
       db.release();
+    }
+  }
+  private async publishSavedPlans(db: PoolConnection, now: Date, settings: DailySettings) {
+    const [unfinished] = await db.execute<RowDataPacket[]>(
+      "SELECT DATE_FORMAT(day_key,'%Y-%m-%d') AS day,plan FROM daily_days WHERE relationship_id=? AND day_key<=? AND completed=FALSE ORDER BY day_key",
+      [this.relationshipId, shanghaiDay(now)],
+    );
+    for (const day of unfinished) {
+      const plan = json<DailyPlan>(day.plan);
+      const due = plan.events.filter((event) => Date.parse(event.occurredAt) <= now.getTime());
+      for (const event of due) {
+        const [inserted] = await db.execute<import('mysql2/promise').ResultSetHeader>(
+          `INSERT IGNORE INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,is_detail)
+             VALUES (?,?,?,?,?,?,?,?,?)`,
+          [
+            event.id,
+            this.relationshipId,
+            event.day,
+            event.kind,
+            event.title,
+            event.text,
+            new Date(event.occurredAt),
+            event.item,
+            event.detail ?? false,
+          ],
+        );
+        if (
+          inserted.affectedRows &&
+          event.kind === 'outing' &&
+          !event.detail &&
+          event.item &&
+          settings.nextItem === event.item
+        ) {
+          settings.nextItem = null;
+          settings.version++;
+          await db.execute(
+            'UPDATE daily_settings SET next_item=NULL,version=? WHERE relationship_id=?',
+            [settings.version, this.relationshipId],
+          );
+        }
+      }
+      if (due.length === plan.events.length)
+        await db.execute(
+          'UPDATE daily_days SET completed=TRUE WHERE relationship_id=? AND day_key=?',
+          [this.relationshipId, day.day],
+        );
     }
   }
   private async transaction<T>(
@@ -236,10 +281,13 @@ export class MysqlDailyCompanion implements DailyCompanion {
       if (Date.parse(outing.occurredAt) > now.getTime()) {
         const text = departureText(input.nextItem);
         Object.assign(outing, { title: '出门走走', text, item: input.nextItem });
-        plan.events = plan.events.filter((e) => !(e.kind === 'outing' && e.detail));
         plan.item = input.nextItem;
-        enrichDailyPlan(plan, now.getTime(), Math.random, 'outing');
-        refreshMomentStyle(plan, now.getTime());
+        if (plan.lifeVersion) updateLivingItem(plan, now.getTime());
+        else {
+          plan.events = plan.events.filter((e) => !(e.kind === 'outing' && e.detail));
+          enrichDailyPlan(plan, now.getTime(), Math.random, 'outing');
+          refreshMomentStyle(plan, now.getTime());
+        }
         await db.execute('UPDATE daily_days SET plan=? WHERE relationship_id=? AND day_key=?', [
           JSON.stringify(plan),
           this.relationshipId,

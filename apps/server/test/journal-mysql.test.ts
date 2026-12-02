@@ -32,6 +32,26 @@ test(
         [relationship, user, character],
       );
       let data = await journal.read();
+      // Explicit synthetic sharing choices keep this interaction test deterministic.
+      const [plans] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=?',
+        [relationship],
+      );
+      const plan = typeof plans[0]!.plan === 'string' ? JSON.parse(plans[0]!.plan) : plans[0]!.plan;
+      const sharedId = data.daily.events[0]!.id;
+      for (const event of plan.events)
+        event.moment = event.id === sharedId ? '合成的随手分享。' : null;
+      await store.pool.execute('UPDATE daily_days SET plan=? WHERE relationship_id=?', [
+        JSON.stringify(plan),
+        relationship,
+      ]);
+      data = await journal.read();
+      assert.equal(data.published.length, 1);
+      assert.equal(data.published[0]!.text, '合成的随手分享。');
+      assert(
+        data.daily.events.length > data.published.length,
+        'unshared facts remain in the activity stream',
+      );
       assert.equal(data.state.posts.length, 0);
       assert.equal(data.state.memos.length, 0);
       assert.equal(data.state.habits.length, 3);

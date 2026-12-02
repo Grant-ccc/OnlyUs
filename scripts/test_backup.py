@@ -26,7 +26,7 @@ def main():
           INSERT INTO budget_periods (id,user_id,period,limit_amount,spent_amount,reserved_amount) VALUES ('b','u','2026-11',20,1.25,0.01);
           INSERT INTO generation_runs (id,conversation_id,request_key,state,source_message_id,budget_period_id,actual_cost) VALUES ('g','c1','fixture','succeeded','m1','b',1.25);
           INSERT INTO daily_settings (relationship_id,next_item,schedule) VALUES ('r','book','{}');
-          INSERT INTO daily_days (relationship_id,day_key,plan) VALUES ('r','2026-11-29','{"fixture":"pending outing"}');
+          INSERT INTO daily_days (relationship_id,day_key,plan) VALUES ('r','2026-11-29','{"fixture":"pending outing","lifeVersion":1,"events":[{"id":"d1","moment":null,"reading":{"book":"synthetic","page":24}}]}');
           INSERT INTO daily_events (id,relationship_id,day_key,kind,title,text,occurred_at,item,reaction)
             VALUES ('d1','r','2026-11-29','outing','书店','合成日常见闻','2026-11-29 09:30:00','book','heart');
         """.encode())
@@ -70,6 +70,7 @@ def main():
             assert mysql(target,b"SELECT batch_source_id,batch_fence,availability FROM chat_deliveries;").splitlines()==[b'm1\t1\tfree']
             assert mysql(target,b"SELECT post_id FROM journal_reply_reads; SELECT notification_sequence FROM conversations;").splitlines()==[b'post1',b'1']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
+            assert mysql(target, b"SELECT JSON_EXTRACT(plan,'$.lifeVersion'),JSON_TYPE(JSON_EXTRACT(plan,'$.events[0].moment')),JSON_EXTRACT(plan,'$.events[0].reading.page') FROM daily_days;").strip() == b'1\tNULL\t24'
             assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']
         mysql(source, b'DROP TABLE journal_reply_reads; DROP TABLE journal_reads; DROP TABLE chat_reply_parts; DROP TABLE journal_reply_jobs; DROP TABLE journal_requests; DROP TABLE journal_states; DROP TABLE daily_events; DROP TABLE daily_days; DROP TABLE daily_settings; '
               b"DELETE FROM schema_migrations WHERE name IN ('003_daily_companion.sql','004_journal.sql','005_journal_companion.sql');")
