@@ -1,17 +1,17 @@
-import { replyDelay, replyAvailability, readBatchGap } from './chat-timing.js';
+import {
+  replyDelay,
+  replyAvailability,
+  readBatchGap,
+  replyPace,
+  liveExchange,
+} from './chat-timing.js';
 import { replyParts, partDelay } from './chat-parts.js';
 import { groundCurrentReply } from './daily-grounding.js';
 import { chatContext } from './chat-context.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { Message, ReplaceReply, DailySnapshot } from '@bys/shared';
-import {
-  AiError,
-  inputBound,
-  MAX_OUTPUT,
-  type AiConfig,
-  type AiProvider,
-} from './ai-provider.js';
+import { AiError, inputBound, MAX_OUTPUT, type AiConfig, type AiProvider } from './ai-provider.js';
 import { LOCAL_RELATIONSHIP, LOCAL_USER, StoreError, toMessage } from './store.js';
 
 export interface ReplyResult {
@@ -300,15 +300,16 @@ export class MysqlChatAi implements ChatAi {
         : await this.dailySnapshot();
     this.availabilitySnapshot = { value: snapshot, at: Date.now() };
     const availability = replyAvailability(snapshot.current.kind, snapshot.current.label);
-    // A transition to free time accelerates unread messages; opening an app does not read them.
+    // Preserve an already scheduled live exchange across ticks/restarts. Sleep can interrupt it.
     await this.pool.execute(
-      "UPDATE chat_deliveries d JOIN conversations c ON c.id=d.conversation_id SET d.availability=?,d.due_at=? WHERE c.relationship_id=? AND d.state='queued' AND d.availability<>?",
+      "UPDATE chat_deliveries d JOIN conversations c ON c.id=d.conversation_id SET d.availability=?,d.due_at=? WHERE c.relationship_id=? AND d.state='queued' AND d.availability<>? AND (d.availability<>'chatting' OR ?='sleep')",
       [
         availability,
         new Date(
           Date.now() + replyDelay(snapshot.current.kind, Math.random, snapshot.current.label),
         ),
         this.principal.relationshipId,
+        availability,
         availability,
       ],
     );
@@ -394,22 +395,32 @@ export class MysqlChatAi implements ChatAi {
     if (!this.configured)
       throw new AiError('AI_NOT_CONFIGURED', '尚未配置模型密钥，消息已保存，暂时不能生成回复。');
     if (this.dailySnapshot && !replacement && !retry && !dispatch) {
-      await this.source(this.pool, conversationId, sourceId);
+      const source = await this.source(this.pool, conversationId, sourceId);
       const previous = await this.result(this.pool, conversationId, sourceId);
       if (previous.state !== 'idle') return previous;
       const snapshot = await this.dailySnapshot();
       this.availabilitySnapshot = { value: snapshot, at: Date.now() };
+      const [replies] = await this.pool.execute<RowDataPacket[]>(
+        "SELECT created_at FROM messages WHERE conversation_id=? AND role='assistant' AND sequence<? ORDER BY sequence DESC LIMIT 1",
+        [conversationId, source.sequence],
+      );
+      const live = liveExchange(
+        replies[0] ? new Date(replies[0].created_at) : undefined,
+        new Date(source.created_at),
+      );
+      const pace = replyPace(snapshot.current.kind, snapshot.current.label, live);
+      const dueAt = new Date(
+        Date.now() + replyDelay(snapshot.current.kind, Math.random, snapshot.current.label, live),
+      );
       await this.pool.execute(
         'INSERT IGNORE INTO chat_deliveries(message_id,conversation_id,due_at,availability) VALUES (?,?,?,?)',
-        [
-          sourceId,
-          conversationId,
-          new Date(
-            Date.now() + replyDelay(snapshot.current.kind, Math.random, snapshot.current.label),
-          ),
-          replyAvailability(snapshot.current.kind, snapshot.current.label),
-        ],
+        [sourceId, conversationId, dueAt, pace],
       );
+      if (pace === 'chatting')
+        await this.pool.execute(
+          "UPDATE chat_deliveries SET availability='chatting',due_at=LEAST(COALESCE(due_at,?),?) WHERE conversation_id=? AND state='queued'",
+          [dueAt, dueAt, conversationId],
+        );
       return { state: 'running' };
     }
     const db = await this.pool.getConnection();
@@ -610,12 +621,13 @@ export class MysqlChatAi implements ChatAi {
               );
               const state = deliveryDaily?.current;
               await db.execute(
-                "UPDATE chat_deliveries SET due_at=GREATEST(COALESCE(due_at,UTC_TIMESTAMP(3)),?) WHERE conversation_id=? AND state='queued'",
+                "UPDATE chat_deliveries SET due_at=?,availability=? WHERE conversation_id=? AND state='queued'",
                 [
                   new Date(
                     Date.now() +
-                      readBatchGap(state?.kind ?? 'rest', Math.random, state?.label ?? ''),
+                      readBatchGap(state?.kind ?? 'rest', Math.random, state?.label ?? '', true),
                   ),
+                  replyPace(state?.kind ?? 'rest', state?.label ?? '', true),
                   conversationId,
                 ],
               );

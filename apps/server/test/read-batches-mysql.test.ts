@@ -176,8 +176,8 @@ test(
         'SELECT due_at,availability FROM chat_deliveries WHERE message_id=?',
         [messageIds[4]],
       );
-      assert.equal(remaining[0]!.availability, 'free');
-      assert(new Date(remaining[0]!.due_at).getTime() - Date.now() <= 61000);
+      assert.equal(remaining[0]!.availability, 'chatting');
+      assert(new Date(remaining[0]!.due_at).getTime() - Date.now() <= 11000);
       await due(id);
       await free.advance();
       assert((await free.overview()).receipts[messageIds[4]!]);
@@ -206,6 +206,166 @@ test(
       assert.equal((await worker().status(stalledId, stalledMessage)).error?.code, 'AI_UNCERTAIN');
     } finally {
       release();
+      try {
+        for (const id of conversations)
+          await pool.execute('DELETE FROM conversations WHERE id=?', [id]);
+        await pool.execute('DELETE FROM budget_periods WHERE user_id=?', [userId]);
+        await pool.execute('DELETE FROM relationships WHERE id=?', [relationshipId]);
+        await pool.execute('DELETE FROM characters WHERE id=?', [characterId]);
+        await pool.execute('DELETE FROM users WHERE id=?', [userId]);
+      } finally {
+        await store.close();
+      }
+    }
+  },
+);
+
+test(
+  'live follow-ups persist a short deadline across workers; silence and other conversations retain busy waits, sleep interrupts',
+  { skip: process.env.TEST_MYSQL !== '1' },
+  async () => {
+    const store = new MysqlChatStore(),
+      pool = store.pool;
+    const userId = randomUUID(),
+      characterId = randomUUID(),
+      relationshipId = randomUUID();
+    const conversations: string[] = [];
+    let kind: 'work' | 'sleep' = 'work',
+      calls = 0;
+    const snapshot = async (): Promise<DailySnapshot> => ({
+      today: '2026-12-02',
+      day: '2026-12-02',
+      serverTime: new Date().toISOString(),
+      events: [],
+      days: ['2026-12-02'],
+      nextOutingDay: '2026-12-03',
+      settings: { version: 1, nextItem: null, schedule: DEFAULT_DAILY_SCHEDULE },
+      current: {
+        kind,
+        label: kind === 'work' ? '开会' : '睡觉',
+        since: new Date().toISOString(),
+        nextAt: null,
+      },
+    });
+    const worker = () =>
+      new MysqlChatAi(
+        pool,
+        {
+          key: 'synthetic',
+          model: 'deepseek-flash',
+          baseUrl: 'https://api.deepseek.com',
+          monthlyLimit: 5,
+        },
+        {
+          async complete() {
+            calls++;
+            return { text: '合成回复。', promptTokens: 100, completionTokens: 10 };
+          },
+        },
+        { userId, relationshipId },
+        snapshot,
+      );
+    const create = async () => {
+      const id = randomUUID();
+      conversations.push(id);
+      await pool.execute('INSERT INTO conversations(id,relationship_id,title) VALUES (?,?,?)', [
+        id,
+        relationshipId,
+        '合成连聊检查',
+      ]);
+      return id;
+    };
+    const send = async (ai: MysqlChatAi, id: string) => {
+      const mid = randomUUID();
+      await pool.execute(
+        "INSERT INTO messages(id,conversation_id,role,text) VALUES (?,?,'user','合成消息')",
+        [mid, id],
+      );
+      await ai.queue(id, mid);
+      return mid;
+    };
+    const delivery = async (mid: string) => {
+      const [rows] = await pool.execute<RowDataPacket[]>(
+        'SELECT availability,due_at,state FROM chat_deliveries WHERE message_id=?',
+        [mid],
+      );
+      return rows[0]!;
+    };
+    const makeDue = async (id: string) =>
+      pool.execute(
+        "UPDATE chat_deliveries SET due_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE conversation_id=? AND state='queued'",
+        [id],
+      );
+    const assertBusy = (row: RowDataPacket) => {
+      assert.equal(row.availability, 'busy');
+      const ms = new Date(row.due_at).getTime() - Date.now();
+      assert(ms >= 478000 && ms <= 1800000);
+    };
+    try {
+      await pool.execute('INSERT INTO users(id,display_name) VALUES (?,?)', [userId, 'synthetic']);
+      await pool.execute('INSERT INTO characters(id,name) VALUES (?,?)', [
+        characterId,
+        'synthetic',
+      ]);
+      await pool.execute(
+        "INSERT INTO relationships(id,user_id,character_id,settings) VALUES (?,?,?,'{}')",
+        [relationshipId, userId, characterId],
+      );
+      const id = await create(),
+        ai = worker();
+      const first = await send(ai, id);
+      assertBusy(await delivery(first));
+      await makeDue(id);
+      await ai.advance();
+      assert.equal(calls, 1);
+      const followup = await send(ai, id),
+        before = await delivery(followup);
+      assert.equal(before.availability, 'chatting');
+      assert(new Date(before.due_at).getTime() - Date.now() <= 10000);
+      assert(
+        !(await ai.overview()).receipts[followup],
+        'a fast queue still stays unread before its answer',
+      );
+      const second = await send(ai, id),
+        scheduled = await delivery(followup);
+      assert(
+        new Date(scheduled.due_at).getTime() <= new Date(before.due_at).getTime(),
+        'new sends do not postpone the oldest follow-up',
+      );
+      await worker().advance();
+      const restarted = await delivery(followup);
+      assert.equal(restarted.availability, 'chatting');
+      assert.equal(
+        new Date(restarted.due_at).getTime(),
+        new Date(scheduled.due_at).getTime(),
+        'a fresh worker must not reset a live deadline to a busy delay',
+      );
+      await makeDue(id);
+      await worker().advance();
+      assert.equal(calls, 2);
+      const seen = await ai.overview();
+      assert(seen.receipts[followup] && seen.receipts[second]);
+      await pool.execute(
+        "UPDATE messages SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 3 MINUTE) WHERE conversation_id=? AND role='assistant'",
+        [id],
+      );
+      const afterSilence = await send(worker(), id);
+      assertBusy(await delivery(afterSilence));
+      const other = await create(),
+        otherMessage = await send(worker(), other);
+      assertBusy(await delivery(otherMessage));
+      await makeDue(id);
+      await worker().advance();
+      assert.equal(calls, 3);
+      const beforeSleep = await send(worker(), id);
+      assert.equal((await delivery(beforeSleep)).availability, 'chatting');
+      kind = 'sleep';
+      await worker().advance();
+      const sleeping = await delivery(beforeSleep);
+      assert.equal(sleeping.availability, 'sleep');
+      assert(new Date(sleeping.due_at).getTime() - Date.now() >= 178000);
+      assert.equal(calls, 3, 'sleep interrupts a queued live exchange without a model call');
+    } finally {
       try {
         for (const id of conversations)
           await pool.execute('DELETE FROM conversations WHERE id=?', [id]);
