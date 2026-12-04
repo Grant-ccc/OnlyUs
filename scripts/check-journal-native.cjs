@@ -79,6 +79,7 @@ if (process.env.JOURNAL_UI_TEST !== '1') throw Error('Use the isolated AI-disabl
     await page.getByText('合成 APK 回归消息', { exact: true }).first().waitFor();
     // Existing native export behavior remains available; no model calls are made.
     await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '聊天记录', exact: true }).click();
     const exportButton = page.getByRole('button', { name: /导出聊天/ }).first();
     await exportButton.click();
     await page.waitForFunction(() => !!window.__savedExport());

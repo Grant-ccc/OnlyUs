@@ -389,3 +389,99 @@
   color: #9c4037;
   border-color: #d5a08b;
 }
+
+/* Settings: compact grouped rows, with forms on their own pages. */
+.journal-settings .settings-topbar {
+  min-height: 64px;
+  gap: 12px;
+}
+.journal-settings .settings-topbar > .settings-back:first-child {
+  display: inline-flex;
+}
+.journal-settings .settings-index {
+  padding: 22px 0 28px;
+}
+.settings-list {
+  margin: 0 0 18px;
+  background: #fffdf8;
+  border-block: 1px solid #dfb79e70;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  width: 100%;
+  min-height: 62px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.settings-row + .settings-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 60px;
+  right: 0;
+  height: 1px;
+  background: #dfb79e55;
+}
+.settings-row:hover {
+  background: #fff0d8;
+}
+.settings-row:active {
+  background: #f9dfc6;
+}
+.settings-row:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: -3px;
+}
+.settings-row-icon {
+  display: flex;
+  flex: 0 0 24px;
+  color: var(--wine);
+}
+.settings-row-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-icon-connection,
+.settings-icon-computer {
+  color: #637e75;
+}
+.settings-icon-history,
+.settings-icon-info {
+  color: #9c7751;
+}
+.settings-row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.settings-row-value {
+  color: var(--muted);
+  font-size: 12px;
+}
+.settings-chevron {
+  flex: none;
+  color: #b19a88;
+  font:
+    27px/1 Georgia,
+    serif;
+}
+.settings-detail .settings-group {
+  margin-top: 18px;
+}
+.journal-settings .settings-detail:has(.memory-page) {
+  padding: 0;
+}

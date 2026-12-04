@@ -43,6 +43,19 @@ import { useKeyboardVisible } from './useKeyboardVisible';
 import { DailyCompanion } from './DailyCompanion';
 
 type Page = 'home' | 'chat' | 'album' | 'settings' | 'memory' | 'trip';
+type SettingsDetail = 'connection' | 'pairing' | 'memory' | 'model' | 'history' | 'about';
+const settingsTitles: Record<SettingsDetail, string> = {
+  connection: '连接状态',
+  pairing: '连接我的电脑',
+  memory: '关于你的记忆',
+  model: '文字模型',
+  history: '聊天记录',
+  about: '关于应用',
+};
+function settingsFromHash(): SettingsDetail | null {
+  const key = location.hash.split('/')[1];
+  return key && Object.hasOwn(settingsTitles, key) ? (key as SettingsDetail) : null;
+}
 type Tab = '日常记录' | '习惯打卡' | '备忘录';
 const liZeyanCard =
   'https://assets.papegames.com/nikkiweb/papegame/evolcn/material/0z4alhmm/7f87410a5193ff1f6dcbbbc9445ab469-sz_621101.jpg';
@@ -65,6 +78,30 @@ const paths: Record<string, ReactNode> = {
       <rect x="2" y="2" width="20" height="20" rx="4" />
       <path d="m3 18 6-7 5 5 4-7 4 5" />
       <circle cx="8" cy="7" r="1" />
+    </>
+  ),
+  connection: (
+    <>
+      <path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M9 16a4 4 0 0 1 6 0" />
+      <circle cx="12" cy="20" r=".7" />
+    </>
+  ),
+  computer: (
+    <>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 22h8M12 17v5" />
+    </>
+  ),
+  history: (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="2" />
+      <path d="M9 7h6M9 12h6M9 17h3" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7h.01" />
     </>
   ),
   gear: (
@@ -196,9 +233,25 @@ export function App() {
   const [replacement, setReplacement] = useState<ReplacementStatus | null>(null);
   const replyRef = useRef(false);
   const [page, setPage] = useState<Page>(() =>
-      location.hash === '#settings' ? 'settings' : 'chat',
+      location.hash.startsWith('#settings') ? 'settings' : 'chat',
     ),
     [tab, setTab] = useState<Tab>('日常记录');
+  const [settingsDetail, setSettingsDetail] = useState<SettingsDetail | null>(settingsFromHash);
+  useEffect(() => {
+    const onHash = () => {
+      if (location.hash.startsWith('#settings')) {
+        setPage('settings');
+        setSettingsDetail(settingsFromHash());
+      } else if (location.hash === '#chat') setPage('chat');
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const openSettings = (detail: SettingsDetail | null) => {
+    setSettingsDetail(detail);
+    setPage('settings');
+    location.hash = detail ? `settings/${detail}` : 'settings';
+  };
   const [service, setService] = useState<ServiceHealth | null>(null),
     [conversations, setConversations] = useState<Conversation[]>(initialCache?.conversations ?? []),
     [conversationId, setConversationId] = useState(initialCache?.conversationId ?? '');
@@ -598,7 +651,11 @@ export function App() {
       window.location.assign('/');
       return;
     }
-    setPage(next);
+    if (next === 'settings') openSettings(null);
+    else {
+      setPage(next);
+      location.hash = next;
+    }
   };
   async function exportChat() {
     if (!canExport) return;
@@ -952,30 +1009,88 @@ export function App() {
       </>
     );
   }
+  function settingsRow(detail: SettingsDetail, icon: string, value?: string) {
+    return (
+      <button className="settings-row" onClick={() => openSettings(detail)}>
+        <span className={`settings-row-icon settings-icon-${icon}`}>
+          <Icon name={icon} />
+        </span>
+        <span className="settings-row-label">{settingsTitles[detail]}</span>
+        {value && <span className="settings-row-value">{value}</span>}
+        <span className="settings-chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    );
+  }
   function settings() {
     return (
       <>
-        {header('我们的设置', '正式功能一点点接起来')}
-        <div className="page-scroll">
-          <section className="settings-group">
-            <h3>连接状态</h3>
-            <p className="muted">
-              {statusText}
-              <br />
-              {isAndroid()
-                ? '可用 EasyTier 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
-                : '电脑开发预览；手机版使用独立的 HTTPS 私人连接。'}
-            </p>
-            {loadError && <p className="connection-error">{loadError}</p>}
+        <header className="topbar settings-topbar">
+          {settingsDetail && (
             <button
-              className="secondary full section-gap"
-              disabled={loading || sending || replying || exporting}
-              onClick={() => void refresh()}
+              className="icon-button settings-back"
+              onClick={() => openSettings(null)}
+              aria-label="返回设置"
             >
-              重新连接与读取历史
+              <Icon name="back" />
             </button>
-          </section>
-          {isAndroid() && (
+          )}
+          <div className="title-block">
+            <h2>{settingsDetail ? settingsTitles[settingsDetail] : '我们的设置'}</h2>
+          </div>
+        </header>
+        <div
+          className={`page-scroll ${settingsDetail ? 'settings-detail' : 'settings-index'}`}
+          key={settingsDetail ?? 'index'}
+        >
+          {!settingsDetail && (
+            <>
+              <div className="settings-list" aria-label="连接设置">
+                {settingsRow(
+                  'connection',
+                  'connection',
+                  loading ? '连接中' : connected ? '已连接' : '待连接',
+                )}
+                {isAndroid() &&
+                  settingsRow('pairing', 'computer', connectionAddress ? '已配置' : '未配置')}
+              </div>
+              <div className="settings-list" aria-label="陪伴与聊天设置">
+                {settingsRow('memory', 'heart')}
+                {settingsRow(
+                  'model',
+                  'chat',
+                  !connected ? '待连接' : aiEnabled ? '已配置' : '待配置',
+                )}
+                {settingsRow('history', 'history')}
+              </div>
+              <div className="settings-list" aria-label="应用信息">
+                {settingsRow('about', 'info')}
+              </div>
+            </>
+          )}
+          {settingsDetail === 'memory' && <MemoryPanel embedded />}
+          {settingsDetail === 'connection' && (
+            <section className="settings-group">
+              <h3>连接状态</h3>
+              <p className="muted">
+                {statusText}
+                <br />
+                {isAndroid()
+                  ? '可用 EasyTier 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
+                  : '电脑开发预览；手机版使用独立的 HTTPS 私人连接。'}
+              </p>
+              {loadError && <p className="connection-error">{loadError}</p>}
+              <button
+                className="secondary full section-gap"
+                disabled={loading || sending || replying || exporting}
+                onClick={() => void refresh()}
+              >
+                重新连接与读取历史
+              </button>
+            </section>
+          )}
+          {isAndroid() && settingsDetail === 'pairing' && (
             <section className="settings-group">
               <h3>连接我的电脑</h3>
               <p className="muted">
@@ -1039,69 +1154,64 @@ export function App() {
               )}
             </section>
           )}
-          <section className="settings-group">
-            <h3>本阶段已经接入</h3>
-            <p className="muted">
-              React + TypeScript 页面
-              <br />
-              Node.js + Fastify API
-              <br />
-              MySQL 会话、消息与请求去重
-              <br />
-              重开后读取数据库历史
-            </p>
-            <p className="soft-note">
-              连接结果以实时状态为准。数据库不可用时不会自动切到内存保存。
-            </p>
-          </section>
-          <section className="settings-group">
-            <h3>文字模型</h3>
-            <p className="muted">
-              DeepSeek Flash · 非思考模式
-              <br />
-              {!connected
-                ? '尚未读取到电脑的模型状态，请先连接电脑。'
-                : aiEnabled
-                  ? '密钥已配置，实际可用性以调用结果为准。'
-                  : '等待在本机 .env.local 配置 DEEPSEEK_API_KEY。'}
-            </p>
-            {ai?.budget && (
+          {settingsDetail === 'about' && (
+            <section className="settings-group">
+              <h3>在你身边</h3>
               <p className="muted">
-                本月文字调用：约 ¥{ai.budget.spent.toFixed(4)} / ¥{ai.budget.limit.toFixed(2)}
+                两个人的日常手账，记下平常的小事。
                 <br />
-                进行中预留：¥{ai.budget.reserved.toFixed(4)}
-                。按高峰无缓存价格保守估算；实际账单以 DeepSeek 为准。此额度不含图片与服务器。
+                日常记录、习惯打卡、备忘录与聊天，慢慢积累在这里。
               </p>
-            )}
-            <p className="soft-note">
-              启用 AI 后，角色设定和最近一段对话会发送给 DeepSeek
-              生成回复。密钥仅在后端读取，不会返回页面或上传 GitHub。
-            </p>
-          </section>
-          <section className="settings-group">
-            <h3>接下来的能力</h3>
-            <p className="muted">记忆由你确认后用于聊天与手账回复；通知与图片生成仍待接入。</p>
-            <button className="secondary full section-gap" onClick={() => go('memory')}>
-              管理关于你的记忆
-            </button>
-          </section>
-          <section className="settings-group">
-            <h3>当前会话</h3>
-            <p className="muted">
-              {conversations[0]?.title || '连接数据库后建立本地会话'}
-              <br />
-              聊天记录保存在本地数据库，不会上传 GitHub；启用模型后，必要上下文会发送给DeepSeek。
-            </p>
-            <button
-              className="secondary full section-gap"
-              disabled={!canExport}
-              onClick={() => void exportChat()}
-            >
-              {exporting ? '正在导出…' : '导出聊天记录（TXT）'}
-            </button>
-            <p className="muted">导出包含已保存的聊天正文和时间，请妥善保存文件。</p>
-            {exportResult && <p role="status">{exportResult}</p>}
-          </section>
+              <p className="soft-note">
+                连接结果以实时状态为准。数据库不可用时不会自动切到内存保存。
+              </p>
+            </section>
+          )}
+          {settingsDetail === 'model' && (
+            <section className="settings-group">
+              <h3>文字模型</h3>
+              <p className="muted">
+                DeepSeek Flash · 非思考模式
+                <br />
+                {!connected
+                  ? '尚未读取到电脑的模型状态，请先连接电脑。'
+                  : aiEnabled
+                    ? '密钥已配置，实际可用性以调用结果为准。'
+                    : '等待在本机 .env.local 配置 DEEPSEEK_API_KEY。'}
+              </p>
+              {ai?.budget && (
+                <p className="muted">
+                  本月文字调用：约 ¥{ai.budget.spent.toFixed(4)} / ¥{ai.budget.limit.toFixed(2)}
+                  <br />
+                  进行中预留：¥{ai.budget.reserved.toFixed(4)}
+                  。按高峰无缓存价格保守估算；实际账单以 DeepSeek 为准。此额度不含图片与服务器。
+                </p>
+              )}
+              <p className="soft-note">
+                启用 AI 后，角色设定和最近一段对话会发送给 DeepSeek
+                生成回复。密钥仅在后端读取，不会返回页面或上传 GitHub。
+              </p>
+            </section>
+          )}
+          {settingsDetail === 'history' && (
+            <section className="settings-group">
+              <h3>当前会话</h3>
+              <p className="muted">
+                {conversations[0]?.title || '连接数据库后建立本地会话'}
+                <br />
+                聊天记录保存在本地数据库，不会上传 GitHub；启用模型后，必要上下文会发送给DeepSeek。
+              </p>
+              <button
+                className="secondary full section-gap"
+                disabled={!canExport}
+                onClick={() => void exportChat()}
+              >
+                {exporting ? '正在导出…' : '导出聊天记录（TXT）'}
+              </button>
+              <p className="muted">导出包含已保存的聊天正文和时间，请妥善保存文件。</p>
+              {exportResult && <p role="status">{exportResult}</p>}
+            </section>
+          )}
         </div>
       </>
     );
@@ -1206,8 +1316,11 @@ export function App() {
             active={page === 'settings' || page === 'memory' ? 'settings' : 'chat'}
             onSelect={(id) => {
               if (id === 'chat' || id === 'settings') {
-                setPage(id);
-                location.hash = id;
+                if (id === 'settings') openSettings(null);
+                else {
+                  setPage(id);
+                  location.hash = id;
+                }
               } else location.assign(`/#${id}`);
             }}
           />

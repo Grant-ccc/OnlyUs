@@ -6,7 +6,7 @@ import './memory.css';
 const names = { preference: '偏好', ongoing: '最近的事', promise: '共同约定' };
 const dayAfterWeek = () =>
   new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
-export function MemoryPanel() {
+export function MemoryPanel({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<Memory[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
@@ -138,7 +138,7 @@ export function MemoryPanel() {
     <section className="memory-page" aria-label="关于你的记忆">
       <header className="memory-heading">
         <small>OUR LITTLE NOTES</small>
-        <h1>关于你的记忆</h1>
+        {!embedded && <h1>关于你的记忆</h1>}
         <p>你确认的，才认真记下。</p>
       </header>
       <p className="memory-intro">
