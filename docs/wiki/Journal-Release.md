@@ -114,3 +114,11 @@
 源码 `65bc808` 的[安卓构建](https://github.com/Grant-ccc/by-your-side/actions/runs/46436930551)及[常规与 MySQL CI](https://github.com/Grant-ccc/by-your-side/actions/runs/46436930513)通过。制品摘要及本机原固定签名经核对，版本 **1050** 可覆盖 1048；本地成品 `.local/android/signed-1050-65bc808/在你身边.apk`，4,003,171 字节，SHA-256 `a0ca06df3bea547f8bd6306d3a7acdf1e8bce4a766e83cb300153e417b962f5e`。
 
 包内新导航、独立设置与回复布局已核对，私有配对和模型／数据库配置未入包。本轮仅前端调整，无需新增数据库迁移或重新配对；现用后端沿用 1048 的日常与回复能力。覆盖安装及真机体验待用户确认。
+
+## 2026-12-04 最小记忆初版 1066
+
+源码 `f49e2c7761f8fc5d76c28e1cb0aab4273877294f`：[安卓 CI](https://github.com/Grant-ccc/by-your-side/actions/runs/47282181639)、[MySQL CI](https://github.com/Grant-ccc/by-your-side/actions/runs/47282181658) 均通过。固定签名成品：`.local/android/signed-1066-f49e2c7/在你身边.apk`，版本 1066，高于 1064 且证书相同；签名、APK／制品摘要、记忆入口与私人配置未入包均已核对。
+
+设置新增记忆管理，支持偏好／近期事项／共同约定的确认、编辑、到期、完成与删除，以及从手账选入。聊天中明确的“记住：……”只产生待确认条目；有效记忆同时供聊天与心情回复参考。见[记忆规则](Minimal-Memory.md)。本次无自动回扫、提取模型或主动通知。
+
+现用库先私有备份后迁移 010、重载后端，健康和记忆接口只读通过，原配对及私人 prompt／世界书保持。手机需覆盖安装，不用重新配对。41 项常规、独立 MySQL 8 项、手机尺寸浏览器、构建及隔离备份恢复通过，不等同 vivo 覆盖安装、真实人物措辞或记忆使用体验通过。
