@@ -6,6 +6,7 @@ import {
   evolveDailyLife,
   updateLivingItem,
   publishedLifeMoment,
+  improveDaytimeSharing,
 } from '../src/daily-life.js';
 import { makeDailyPlan, currentDailyState } from '../src/daily-plan.js';
 import { replyAvailability } from '../src/chat-timing.js';
@@ -17,6 +18,48 @@ function seeded(seed: number) {
     return seed / 4294967296;
   };
 }
+
+test('daytime sharing gains opportunities once, preserves facts and past shares, and keeps spacing without a quota', () => {
+  const plan = makeLivingPlan('2026-12-04', settings, {}, seeded(42));
+  delete plan.daytimeShareVersion;
+  for (const event of plan.events) event.moment = null;
+  const cutoff = Date.parse('2026-12-04T10:00:00+08:00');
+  const before = structuredClone(plan);
+  assert.equal(
+    improveDaytimeSharing(plan, cutoff, () => 0),
+    true,
+  );
+  assert(plan.events.some((e) => e.moment && Date.parse(e.occurredAt) > cutoff));
+  for (let i = 0; i < plan.events.length; i++) {
+    const event = plan.events[i]!,
+      old = before.events[i]!;
+    assert.deepEqual({ ...event, moment: old.moment }, old, 'only the share choice may change');
+    const hour = (new Date(event.occurredAt).getUTCHours() + 8) % 24;
+    if (Date.parse(event.occurredAt) <= cutoff || hour >= 18 || hour < 7)
+      assert.deepEqual(event, old, 'past and evening records are retained');
+  }
+  const selected = plan.events.filter((e) => e.moment);
+  assert(
+    selected.every(
+      (e, i) =>
+        !i || Date.parse(e.occurredAt) - Date.parse(selected[i - 1]!.occurredAt) >= 45 * 60000,
+    ),
+  );
+  const saved = JSON.stringify(plan);
+  assert.equal(
+    improveDaytimeSharing(plan, cutoff, () => {
+      throw new Error('must not reroll');
+    }),
+    false,
+  );
+  assert.equal(JSON.stringify(plan), saved);
+  const quiet = structuredClone(before);
+  improveDaytimeSharing(quiet, cutoff, () => 0.999);
+  assert(
+    quiet.events.every((e) => e.moment === null),
+    'no compulsory post is added',
+  );
+});
 
 test('living plans vary without quotas, keep anchors and realistic routes, and retain their saved choices', () => {
   const plans = Array.from({ length: 16 }, (_, i) =>

@@ -383,7 +383,50 @@ export function evolveDailyLife(
     if (event.moment) lastShared = Date.parse(event.occurredAt);
   }
   plan.lifeVersion = 1;
+  improveDaytimeSharing(plan, after, random);
   return plan;
+}
+
+// Supplement only suitable, not-yet-shared daytime observations. Run once under
+// the plan lock; polling must never reroll a saved choice or rewrite past events.
+export function improveDaytimeSharing(plan: DailyPlan, after: number, random = Math.random) {
+  if (plan.daytimeShareVersion) return false;
+  const candidates: Record<string, string> = {
+    早晨的厨房: '蛋黄煎得刚好。',
+    吃早餐: '这片面包烤得有点脆。',
+    把明天要用的咖啡豆收好: '袋口一开，咖啡的香味就出来了。',
+    开会: '会议室的空调有点冷。',
+    工作间隙: '这杯水已经凉了。',
+    午餐后休息一会儿: '坐一会儿，感觉舒服多了。',
+    在家听完一首曲子: '刚才那一段，想再听一次。',
+    在家整理书架: '找到了夹在书里的旧书签。',
+    整理文件: '文件的边角有点卷了。',
+    留一段工作间隙: '暂时清静了一会儿。',
+  };
+  const selected = plan.events
+    .filter((e) => e.moment !== null)
+    .map((e) => Date.parse(e.occurredAt));
+  for (const event of plan.events) {
+    const time = Date.parse(event.occurredAt);
+    const hour = new Date(time).getUTCHours();
+    // Stored timestamps are UTC; the intended daytime is 07:00–18:00 Shanghai.
+    const localHour = (hour + 8) % 24;
+    if (time <= after || event.moment !== null || localHour < 7 || localHour >= 18) continue;
+    const candidate = event.reading
+      ? '看到这里，想再翻一页。'
+      : event.title === '吃午餐'
+        ? event.text.includes('蘑菇')
+          ? '蘑菇的味道很香。'
+          : '番茄酱有点酸。'
+        : candidates[event.title];
+    if (!candidate || selected.some((saved) => Math.abs(saved - time) < 45 * 60000)) continue;
+    if (random() < 0.55) {
+      event.moment = candidate;
+      selected.push(time);
+    }
+  }
+  plan.daytimeShareVersion = 1;
+  return true;
 }
 function chooseMoment(step: Step, random: () => number) {
   return step.moment && random() < (step.chance ?? 0) ? step.moment : null;

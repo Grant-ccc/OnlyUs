@@ -19,6 +19,7 @@ import {
 } from './daily-plan.js';
 import {
   evolveDailyLife,
+  improveDaytimeSharing,
   makeLivingPlan,
   updateLivingItem,
   type LifeContext,
@@ -132,6 +133,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
           evolveDailyLife(todayPlan, now.getTime(), await this.lifeContext(db, today));
           changed = true;
         }
+        if (improveDaytimeSharing(todayPlan, now.getTime())) changed = true;
         if (changed) {
           await db.execute(
             'UPDATE daily_days SET plan=?,completed=FALSE WHERE relationship_id=? AND day_key=?',

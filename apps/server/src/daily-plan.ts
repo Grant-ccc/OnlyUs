@@ -67,6 +67,7 @@ export interface DailyPlan {
     reading?: { book: string; page: number };
   })[];
   lifeVersion?: number;
+  daytimeShareVersion?: number;
   lifeRoute?: string;
   detailsVersion?: number;
   momentVersion?: number;

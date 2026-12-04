@@ -51,6 +51,40 @@ test(
           : savedPlans[0]!.plan;
       assert.equal(savedPlan.momentVersion, 1);
       assert.equal(savedPlan.lifeVersion, 1);
+      // Existing v1 plans upgrade only future sharing choices, once under the same lock.
+      await store.pool.execute(
+        "UPDATE daily_days SET plan=JSON_REMOVE(plan,'$.daytimeShareVersion') WHERE relationship_id=?",
+        [relationship],
+      );
+      await Promise.all([daily.read(), daily.read()]);
+      const [sharingPlans] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=?',
+        [relationship],
+      );
+      const sharingPlan =
+        typeof sharingPlans[0]!.plan === 'string'
+          ? JSON.parse(sharingPlans[0]!.plan)
+          : sharingPlans[0]!.plan;
+      assert.equal(sharingPlan.daytimeShareVersion, 1);
+      assert.deepEqual(
+        sharingPlan.events.filter(
+          (e: { occurredAt: string }) => Date.parse(e.occurredAt) <= instant.getTime(),
+        ),
+        savedPlan.events.filter(
+          (e: { occurredAt: string }) => Date.parse(e.occurredAt) <= instant.getTime(),
+        ),
+      );
+      await daily.read();
+      const [stablePlans] = await store.pool.query<import('mysql2/promise').RowDataPacket[]>(
+        'SELECT plan FROM daily_days WHERE relationship_id=?',
+        [relationship],
+      );
+      assert.deepEqual(
+        typeof stablePlans[0]!.plan === 'string'
+          ? JSON.parse(stablePlans[0]!.plan)
+          : stablePlans[0]!.plan,
+        sharingPlan,
+      );
       const selected = await daily.configure({ ...before.settings, nextItem: 'book' });
       await assert.rejects(() => daily.configure({ ...before.settings, nextItem: 'camera' }), {
         code: 'REQUEST_CONFLICT',
