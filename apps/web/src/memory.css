@@ -1,0 +1,184 @@
+.memory-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 8px 4px 28px;
+  color: var(--ink, #624638);
+}
+.memory-heading {
+  padding: 16px 6px 10px;
+  border-bottom: 1px dashed #ccab8c;
+}
+.memory-heading small {
+  letter-spacing: 0.18em;
+  color: #9b755d;
+}
+.memory-heading h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 30px;
+  font-weight: 500;
+  color: #9a3b35;
+  margin: 12px 0;
+}
+.memory-heading p {
+  margin: 0 0 8px;
+  color: #9b755d;
+}
+.memory-intro {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #9b755d;
+  margin: 18px 6px;
+}
+.memory-note {
+  background: #fff9ea;
+  border: 1px solid #dbb89a;
+  border-radius: 10px 10px 24px 10px;
+  padding: 18px;
+  margin: 18px 0;
+  box-shadow: 2px 3px 0 #ddc0a733;
+}
+.memory-note h2,
+.memory-group-title {
+  font-size: 18px;
+  font-weight: 500;
+  color: #9a3b35;
+}
+.memory-group-title {
+  margin: 28px 4px 10px;
+}
+.memory-note small {
+  font-size: 12px;
+  color: #98765d;
+}
+.memory-note fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.memory-note label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.memory-note input,
+.memory-note select,
+.memory-note textarea {
+  box-sizing: border-box;
+  width: 100%;
+  background: #fffdf5;
+  border: 1px solid #d8b497;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+}
+.memory-note textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+.memory-note :focus-visible {
+  outline: 2px solid #a14d42;
+  outline-offset: 3px;
+}
+.memory-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  margin: 13px 0;
+}
+.memory-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+.memory-controls .primary,
+.memory-controls .secondary {
+  padding: 9px 15px;
+  min-height: 40px;
+}
+.memory-link {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: #9b5142;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.memory-note > .memory-link {
+  margin-top: 12px;
+}
+.memory-muted {
+  background: #f0ebdf;
+  opacity: 0.8;
+}
+.memory-sources {
+  border-top: 1px dashed #ccab8c;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.memory-sources > button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed #ddc5ad;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+}
+.memory-sources small {
+  display: block;
+}
+.memory-delete {
+  padding: 12px;
+  margin-top: 12px;
+  border: 1px dashed #bd806a;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+}
+.memory-delete span {
+  width: 100%;
+  line-height: 1.6;
+}
+.memory-delete button,
+.memory-error button {
+  background: none;
+  border: 0;
+  color: #963e35;
+  text-decoration: underline;
+  padding: 6px;
+}
+.memory-error {
+  color: #963e35;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.memory-empty {
+  color: #98765d;
+  font-size: 14px;
+  line-height: 1.8;
+  padding: 12px 5px;
+}
+.memory-page button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.memory-page .memory-controls .primary {
+  color: #fff;
+  background: #9a493e;
+  font-size: 14px;
+}
+.memory-page .memory-controls .secondary {
+  color: #9a493e;
+  font-size: 14px;
+}

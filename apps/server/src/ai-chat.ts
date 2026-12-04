@@ -1,3 +1,4 @@
+import { MysqlMemories, withMemories } from './memories.js';
 import {
   replyDelay,
   replyAvailability,
@@ -60,13 +61,15 @@ function failed(code: string): ReplyResult {
       code,
       retryable: !['AI_UNCERTAIN', 'AI_NEWER_MESSAGE'].includes(code),
       message:
-        code === 'AI_UNCERTAIN'
-          ? '调用结果尚不确定，可能已计费。不会自动重试；请先核对DeepSeek 账单。'
-          : code === 'AI_RATE_LIMIT'
-            ? '模型暂时繁忙，可以稍后手动重试。'
-            : code === 'AI_NEWER_MESSAGE'
-              ? '这期间已收到更新的消息，原回复已保留，本次模型用量仍计入预算。'
-              : '请核对本机模型配置、密钥和账户余额，再手动重试。',
+        code === 'AI_MEMORY_CHANGED'
+          ? '记忆在生成期间有变更，旧回复已取消。用量已结算，可手动重新回复。'
+          : code === 'AI_UNCERTAIN'
+            ? '调用结果尚不确定，可能已计费。不会自动重试；请先核对DeepSeek 账单。'
+            : code === 'AI_RATE_LIMIT'
+              ? '模型暂时繁忙，可以稍后手动重试。'
+              : code === 'AI_NEWER_MESSAGE'
+                ? '这期间已收到更新的消息，原回复已保留，本次模型用量仍计入预算。'
+                : '请核对本机模型配置、密钥和账户余额，再手动重试。',
     },
   };
 }
@@ -488,12 +491,17 @@ export class MysqlChatAi implements ChatAi {
             [conversationId, source.sequence, conversationId],
           );
       const daily = this.dailySnapshot ? await this.dailySnapshot() : undefined;
+      const memoryStore = new MysqlMemories(this.pool, this.principal.relationshipId);
+      const memorySnapshot = await memoryStore.snapshot(
+        batch.length ? batch.map((m) => m.text).join('\n') : source.text,
+      );
       const turns = chatContext(
         [...history.reverse(), ...batch].map((r) => ({ role: r.role, content: r.text })),
         new Date(),
         daily,
         batch.length ? batch.map((message) => message.text) : [source.text],
       );
+      withMemories(turns, memorySnapshot.memories);
       const [previousSession] = await db.execute<RowDataPacket[]>(
         `SELECT role,text FROM messages WHERE conversation_id=? AND created_at<(SELECT context_since FROM conversations WHERE id=?) ORDER BY sequence DESC LIMIT 4`,
         [conversationId, conversationId],
@@ -585,8 +593,15 @@ export class MysqlChatAi implements ChatAi {
       await db.beginTransaction();
       try {
         let settlementError: string | null = null;
+        const memoryCurrent = await memoryStore.current(
+          db,
+          memorySnapshot.revision,
+          memorySnapshot.memories,
+        );
         await db.execute('SELECT id FROM conversations WHERE id=? FOR UPDATE', [conversationId]);
-        if (replacement) {
+        if (!memoryCurrent) {
+          settlementError = 'AI_MEMORY_CHANGED';
+        } else if (replacement) {
           // Message writes take a shared lock here, so a newer turn cannot slip past this check.
           await db.execute('SELECT id FROM conversations WHERE id=? FOR UPDATE', [conversationId]);
           if (

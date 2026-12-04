@@ -23,6 +23,7 @@ TABLES = (
     'daily_settings', 'daily_days', 'daily_events',
     'journal_states', 'journal_requests', 'journal_reply_jobs', 'chat_deliveries',
     'journal_reads', 'chat_reply_parts', 'journal_reply_reads',
+    'memory_scopes', 'memories',
 )
 DUMP_OPTIONS = (
     '--single-transaction', '--order-by-primary', '--skip-comments', '--skip-dump-date',

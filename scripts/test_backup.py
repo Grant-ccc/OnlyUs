@@ -38,6 +38,7 @@ def main():
               b"INSERT INTO chat_reply_parts(id,conversation_id,source_message_id,part_index,text,due_at) VALUES ('part1','c1','m1',1,'pending fixture','2026-12-01 10:00:00');")
         mysql(source,b"INSERT INTO chat_deliveries(message_id,conversation_id,read_at,state,batch_source_id,batch_fence,claimed_at,availability) VALUES ('m1','c1',UTC_TIMESTAMP(3),'completed','m1',1,UTC_TIMESTAMP(3),'free');")
         mysql(source,b"INSERT INTO journal_reply_reads(relationship_id,post_id) VALUES ('r','post1'); UPDATE conversations SET notification_sequence=1 WHERE id='c1';")
+        mysql(source,b"INSERT INTO memory_scopes(relationship_id,revision) VALUES ('r',3); INSERT INTO memories(id,relationship_id,kind,state,text) VALUES ('mem1','r','preference','active','synthetic memory'),('mem2','r','ongoing','deleted','');")
         snapshot = isolated_dump(source)
         archive = pack(snapshot, Path(directory))
         corrupt = Path(directory) / 'corrupt.zip'
@@ -69,6 +70,7 @@ def main():
             assert mysql(target, b"SELECT event_id FROM journal_reads; SELECT state FROM chat_reply_parts; SELECT reply_group_id FROM messages WHERE id='m2';").splitlines() == [b'd1',b'queued',b'm1']
             assert mysql(target,b"SELECT batch_source_id,batch_fence,availability FROM chat_deliveries;").splitlines()==[b'm1\t1\tfree']
             assert mysql(target,b"SELECT post_id FROM journal_reply_reads; SELECT notification_sequence FROM conversations;").splitlines()==[b'post1',b'1']
+            assert mysql(target,b"SELECT revision FROM memory_scopes; SELECT text,state FROM memories ORDER BY id;").splitlines()==[b'3',b'synthetic memory\tactive',b'\tdeleted']
             assert mysql(target, b'SELECT next_item FROM daily_settings; SELECT item,reaction FROM daily_events;').splitlines() == [b'book', b'book\theart']
             assert mysql(target, b"SELECT JSON_EXTRACT(plan,'$.lifeVersion'),JSON_TYPE(JSON_EXTRACT(plan,'$.events[0].moment')),JSON_EXTRACT(plan,'$.events[0].reading.page') FROM daily_days;").strip() == b'1\tNULL\t24'
             assert mysql(target, b"SELECT JSON_UNQUOTE(JSON_EXTRACT(state,'$.avatar')) FROM journal_states; SELECT COUNT(*) FROM journal_requests;").splitlines() == [b'ears', b'1']

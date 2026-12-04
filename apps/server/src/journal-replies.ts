@@ -1,3 +1,4 @@
+import { MysqlMemories, withMemories } from './memories.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, RowDataPacket, PoolConnection } from 'mysql2/promise';
 import { JournalStateSchema } from '@bys/shared';
@@ -48,6 +49,19 @@ export class MysqlJournalReplies {
           : 0;
     await db.beginTransaction();
     try {
+      if (
+        text &&
+        job.memorySnapshot &&
+        !(await new MysqlMemories(this.pool, this.relationship, this.clock).current(
+          db,
+          job.memorySnapshot.revision,
+          job.memorySnapshot.memories,
+        ))
+      ) {
+        state = 'failed';
+        error = 'AI_MEMORY_CHANGED';
+        text = null;
+      }
       if (job.budget_period_id)
         await db.execute(
           'UPDATE budget_periods SET reserved_amount=GREATEST(0,reserved_amount-?),spent_amount=spent_amount+? WHERE id=?',
@@ -117,6 +131,12 @@ export class MysqlJournalReplies {
         now,
         await this.daily.read(),
       );
+      job.memorySnapshot = await new MysqlMemories(
+        this.pool,
+        this.relationship,
+        this.clock,
+      ).snapshot(post.text);
+      withMemories(turns, job.memorySnapshot.memories);
       const reserve = cost(inputBound(turns), MAX_OUTPUT + 10);
       const month = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Shanghai',

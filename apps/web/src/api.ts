@@ -1,3 +1,5 @@
+import { MemoryListSchema, type MemoryInput, type MemoryEditSchema } from '@bys/shared';
+import type { z } from 'zod';
 import {
   ConversationSchema,
   ReplyResultSchema,
@@ -127,4 +129,20 @@ export async function generateReply(
       60000,
     ),
   );
+}
+
+export async function listMemories() {
+  return MemoryListSchema.parse(await request('/api/memories'));
+}
+export async function createMemory(input: MemoryInput) {
+  return request('/api/memories', { method: 'POST', body: JSON.stringify(input) });
+}
+export async function editMemory(id: string, input: z.infer<typeof MemoryEditSchema>) {
+  return request(`/api/memories/${id}/update`, { method: 'POST', body: JSON.stringify(input) });
+}
+export async function removeMemory(id: string, version: number) {
+  return request(`/api/memories/${id}/delete`, {
+    method: 'POST',
+    body: JSON.stringify({ version }),
+  });
 }

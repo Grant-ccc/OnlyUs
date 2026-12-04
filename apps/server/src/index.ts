@@ -1,3 +1,4 @@
+import { MysqlMemories } from './memories.js';
 import { MysqlJournalReplies } from './journal-replies.js';
 import { MysqlJournal } from './journal.js';
 import { buildApp } from './app.js';
@@ -12,6 +13,7 @@ const modelConfig = aiConfig();
 const daily = new MysqlDailyCompanion(store.pool);
 const app = buildApp(store, {
   daily,
+  memories: new MysqlMemories(store.pool),
   journal: new MysqlJournal(store.pool, daily),
   journalReplies: new MysqlJournalReplies(
     store.pool,

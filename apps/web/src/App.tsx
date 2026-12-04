@@ -1,3 +1,4 @@
+import { MemoryPanel } from './MemoryPanel';
 import { transport } from './lan';
 import { cached, cache, ChatCacheSchema } from './local-cache';
 import { acknowledgeChatMessages } from './chat-notifications';
@@ -1079,9 +1080,9 @@ export function App() {
           </section>
           <section className="settings-group">
             <h3>接下来的能力</h3>
-            <p className="muted">记忆提取、日程调度、通知与图片生成仍待接入。</p>
+            <p className="muted">记忆由你确认后用于聊天与手账回复；通知与图片生成仍待接入。</p>
             <button className="secondary full section-gap" onClick={() => go('memory')}>
-              查看记忆模块进度
+              管理关于你的记忆
             </button>
           </section>
           <section className="settings-group">
@@ -1174,39 +1175,35 @@ export function App() {
         aria-label="手机开发版"
       >
         <div id="screen">
-          {page === 'home'
-            ? home()
-            : page === 'chat'
-              ? chat()
-              : page === 'settings'
-                ? settings()
-                : page === 'album'
-                  ? placeholder(
-                      '两人的相册',
-                      '把平常的日子，慢慢留下来',
-                      '照片、纪念物和共同经历会在这里慢慢积累。',
-                      '去和他说说话',
-                      'chat',
-                    )
-                  : page === 'memory'
-                    ? placeholder(
-                        '关于你的记忆',
-                        '记得你，也听你的纠正',
-                        '记忆提取与确认还未接入。当前聊天不会被自动整理为长期记忆。',
-                        '回到聊天',
-                        'chat',
-                      )
-                    : placeholder(
-                        '为他准备出行',
-                        '小物品，也会带来不同的见闻',
-                        '物品分支与角色日程将在后续里程碑接入。',
-                        '返回日常',
-                        'home',
-                      )}
+          {page === 'home' ? (
+            home()
+          ) : page === 'chat' ? (
+            chat()
+          ) : page === 'settings' ? (
+            settings()
+          ) : page === 'album' ? (
+            placeholder(
+              '两人的相册',
+              '把平常的日子，慢慢留下来',
+              '照片、纪念物和共同经历会在这里慢慢积累。',
+              '去和他说说话',
+              'chat',
+            )
+          ) : page === 'memory' ? (
+            <MemoryPanel />
+          ) : (
+            placeholder(
+              '为他准备出行',
+              '小物品，也会带来不同的见闻',
+              '物品分支与角色日程将在后续里程碑接入。',
+              '返回日常',
+              'home',
+            )
+          )}
         </div>
         {!keyboardVisible && (
           <JournalNav
-            active={page === 'settings' ? 'settings' : 'chat'}
+            active={page === 'settings' || page === 'memory' ? 'settings' : 'chat'}
             onSelect={(id) => {
               if (id === 'chat' || id === 'settings') {
                 setPage(id);

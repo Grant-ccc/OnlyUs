@@ -8,6 +8,7 @@ import { MysqlJournal } from '../src/journal.js';
 import { MysqlJournalReplies } from '../src/journal-replies.js';
 import { AiError, type AiProvider } from '../src/ai-provider.js';
 import { CHARACTER_PROMPT } from '../src/character.js';
+import { MysqlMemories } from '../src/memories.js';
 
 test(
   'journal AI: durable 30–90s queue, one contextual response across workers, budget and uncertain-call protection',
@@ -30,6 +31,7 @@ test(
       async complete(turns) {
         calls++;
         assert(turns[0]!.content.startsWith(CHARACTER_PROMPT));
+        assert(turns[0]!.content.includes('合成偏好记忆：不喜欢太甜'));
         assert(!turns[0]!.content.includes('Synthetic chat behavior fixture'));
         assert(turns.at(-1)!.content.includes('手账'));
         await new Promise((r) => setTimeout(r, 20));
@@ -56,6 +58,12 @@ test(
       );
       const daily = new MysqlDailyCompanion(store.pool, relationship, () => instant),
         journal = new MysqlJournal(store.pool, daily, relationship, () => instant);
+      await new MysqlMemories(store.pool, relationship, () => instant).create({
+        kind: 'preference',
+        text: '合成偏好记忆：不喜欢太甜',
+        expiresAt: null,
+        sourceLabel: '手动记录',
+      });
       const worker = () =>
         new MysqlJournalReplies(
           store.pool,

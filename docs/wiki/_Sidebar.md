@@ -19,3 +19,5 @@
 - [决策与待定项](Decisions.md)
 
 [返回代码仓库](https://github.com/Grant-ccc/by-your-side)
+
+- [最小记忆与日常互动](Minimal-Memory.md)

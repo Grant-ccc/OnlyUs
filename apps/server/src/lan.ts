@@ -1,3 +1,4 @@
+import { MysqlMemories } from './memories.js';
 import { MysqlJournalReplies } from './journal-replies.js';
 import { MysqlJournal } from './journal.js';
 import { readFile } from 'node:fs/promises';
@@ -43,6 +44,7 @@ try {
     webPort: getConfig().webPort,
     logger: true,
     daily,
+    memories: new MysqlMemories(store.pool),
     journal: new MysqlJournal(store.pool, daily),
     journalReplies: new MysqlJournalReplies(store.pool, daily, model, new DeepSeekProvider(model)),
     ai: new MysqlChatAi(store.pool, model, new DeepSeekProvider(model), undefined, () =>

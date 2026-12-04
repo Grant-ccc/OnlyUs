@@ -1,3 +1,5 @@
+import type { MysqlMemories } from './memories.js';
+import { MemoryInputSchema, MemoryEditSchema } from '@bys/shared';
 import type { MysqlJournalReplies } from './journal-replies.js';
 import type { MysqlJournal } from './journal.js';
 import Fastify from 'fastify';
@@ -30,6 +32,7 @@ export function buildApp(
     journal?: MysqlJournal;
     journalReplies?: MysqlJournalReplies;
     dailyTimer?: boolean;
+    memories?: MysqlMemories;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
   } = {},
 ) {
@@ -136,6 +139,10 @@ export function buildApp(
         .send({ error: { code: 'ORIGIN_NOT_ALLOWED', message: '不接受跨站请求' } });
   });
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof z.ZodError)
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_REQUEST', message: '请求格式不正确' } });
     if (error instanceof AiError)
       return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
     if (error instanceof StoreError)
@@ -184,6 +191,25 @@ export function buildApp(
       };
     }
   });
+  if (options.memories) {
+    const memories = options.memories;
+    app.get('/api/memories', () => memories.list());
+    app.post('/api/memories', async (request) =>
+      memories.create(MemoryInputSchema.parse(request.body)),
+    );
+    app.post('/api/memories/:id/update', async (request) => {
+      const { id } = z.object({ id: IdSchema }).parse(request.params);
+      return memories.edit(id, MemoryEditSchema.parse(request.body));
+    });
+    app.post('/api/memories/:id/delete', async (request) => {
+      const { id } = z.object({ id: IdSchema }).parse(request.params);
+      const { version } = z
+        .object({ version: z.number().int().positive() })
+        .strict()
+        .parse(request.body);
+      return memories.remove(id, version);
+    });
+  }
   app.get('/api/bootstrap', async () => {
     await store.bootstrap();
     return {
@@ -357,6 +383,7 @@ export function buildApp(
           },
         });
       const result = await store.saveMessage(id.data, input.data);
+      await options.memories?.suggest(result.message);
       await options.ai?.queue?.(id.data, result.message.id);
       return reply
         .code(result.duplicate ? 200 : 201)

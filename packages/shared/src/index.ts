@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export * from './daily.js';
+export * from './memory.js';
 
 export const IdSchema = z.uuid();
 export const SendMessageSchema = z
