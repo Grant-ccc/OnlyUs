@@ -22,4 +22,6 @@
 
 44 项常规、独立 MySQL 8 项、类型检查和前后端构建通过。`scripts/check-mobile-responsiveness.cjs` 在网页与模拟安卓用合成数据／每次 1.8 秒延迟覆盖即时回应、连续更换、旧快照、丢回执重开、连续发送、较新草稿保留、清空标签页会话并重开后待发内容仍在、稳定请求 ID 去重、跨会话红点及逐条回复提醒。未请求真实付费模型。
 
-现用后端与安卓更新包待核验；电脑测试与模拟安卓不等于真机体验通过。
+现用库已私有备份后重载桌面与 EasyTier 后端，确认无进行中生成后操作；103 条既有日常记录摘要保持，真实 HTTPS／MySQL 健康、当前会话通知隔离及接口兼容只读核对通过，配对保持。当天没有剩余未来事件，新分享随后续日程体现，无表迁移。
+
+源码 `5b250ea` [安卓](https://github.com/Grant-ccc/by-your-side/actions/runs/47367086602)与[MySQL CI](https://github.com/Grant-ccc/by-your-side/actions/runs/47367086518)均通过。1074 固定签名 APK 为 `.local/android/signed-1074-5b250ea/在你身边.apk`，与 1072 同证书；版本、来源、摘要、入口及即时反馈资产核对通过，私人配置文件未入包。SHA-256：`c7acfe82d4ffff07fb81fc84298ae2a82f49054d7381badbc96c737fe8a65632`。需覆盖安装，原配对沿用；真机体验仍待验收。

@@ -79,6 +79,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
       reactionWrites = 0,
       loseReaction = false,
       messageWrites = 0,
+      activeWrites = 0,
+      maxWrites = 0,
       loseMessage = false,
       failBeforeSave = false;
     const messages = [],
@@ -128,9 +130,12 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
       if (path.endsWith('/messages')) {
         if (req.method() === 'POST') {
           messageWrites++;
+          activeWrites++;
+          maxWrites = Math.max(maxWrites, activeWrites);
           const input = req.postDataJSON();
           requestIds.push(input.clientRequestId);
           await pause(1800);
+          activeWrites--;
           if (failBeforeSave) {
             failBeforeSave = false;
             return r.abort();
@@ -280,7 +285,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(await page.getByRole('button', { name: '发送', exact: true }).isEnabled());
     await page.getByRole('button', { name: '发送', exact: true }).click();
     assert.equal(await input.inputValue(), '');
-    assert.equal(messageWrites, 1, 'second message queues while the first is in flight');
+    assert.equal(maxWrites, 1, 'messages are sent serially even when the device is busy');
     await input.fill('继续输入的草稿');
     await page.waitForFunction((id) => !localStorage.getItem('bys:outbox:' + id), cid);
     assert.equal(
