@@ -63,11 +63,13 @@ export interface DailyPlan {
   item: DailyItem | null;
   events: (DailyEvent & {
     moment?: string | null;
+    shareTopic?: string;
     activity?: string;
     reading?: { book: string; page: number };
   })[];
   lifeVersion?: number;
   daytimeShareVersion?: number;
+  shareStyleVersion?: number;
   lifeRoute?: string;
   detailsVersion?: number;
   momentVersion?: number;

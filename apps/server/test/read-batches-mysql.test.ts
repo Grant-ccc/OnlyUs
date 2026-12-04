@@ -149,6 +149,11 @@ test(
       release();
       await first;
       const read1 = await ai.overview();
+      const scoped = await ai.overview(id);
+      assert(scoped.notifications?.every((entry) => entry.conversationId === id));
+      const elsewhere = await ai.overview(randomUUID());
+      assert.equal(elsewhere.unread, 0, 'unrelated conversations cannot light this badge');
+      assert.deepEqual(elsewhere.receipts, {});
       assert(messageIds.slice(0, 3).every((mid) => read1.receipts[mid]));
       assert(messageIds.slice(3).every((mid) => !read1.receipts[mid]));
       assert.equal(new Set(messageIds.slice(0, 3).map((mid) => read1.receipts[mid])).size, 1);

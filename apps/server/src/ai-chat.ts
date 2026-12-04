@@ -26,7 +26,7 @@ export interface ChatAi {
   advance?(): Promise<void>;
   deliverParts?(): Promise<void>;
   queue?(conversationId: string, sourceId: string): Promise<void>;
-  overview?(): Promise<{
+  overview?(conversationId?: string): Promise<{
     unread: number;
     unreadIds?: string[];
     notifications?: { id: string; conversationId: string; sequence: number }[];
@@ -181,14 +181,18 @@ export class MysqlChatAi implements ChatAi {
   async queue(conversationId: string, sourceId: string) {
     if (this.configured && this.dailySnapshot) await this.reply(conversationId, sourceId, false);
   }
-  async overview() {
+  async overview(conversationId?: string) {
+    const scope = conversationId ? ' AND m.conversation_id=?' : '';
+    const parameters = conversationId
+      ? [this.principal.relationshipId, conversationId]
+      : [this.principal.relationshipId];
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT m.id,m.role,d.read_at FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? ORDER BY m.sequence DESC LIMIT 1000`,
-      [this.principal.relationshipId],
+      `SELECT m.id,m.role,d.read_at FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=?${scope} ORDER BY m.sequence DESC LIMIT 1000`,
+      parameters,
     );
     const [unread] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT m.id,m.conversation_id,m.sequence FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=? AND m.role='assistant' AND d.read_at IS NULL AND m.sequence>c.notification_sequence ORDER BY m.sequence`,
-      [this.principal.relationshipId],
+      `SELECT m.id,m.conversation_id,m.sequence FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN chat_deliveries d ON d.message_id=m.id WHERE c.relationship_id=?${scope} AND m.role='assistant' AND m.status='saved' AND d.read_at IS NULL AND m.sequence>c.notification_sequence ORDER BY m.sequence`,
+      parameters,
     );
     return {
       unread: unread.length,

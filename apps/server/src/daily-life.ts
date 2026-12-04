@@ -1,3 +1,4 @@
+import { refineShares, type RecentShare } from './daily-shares.js';
 import { randomUUID } from 'node:crypto';
 import type { DailyKind, DailySettings } from '@bys/shared';
 import { makeDailyPlan, departureText, type DailyPlan } from './daily-plan.js';
@@ -6,6 +7,7 @@ type LifeEvent = DailyPlan['events'][number];
 export type Reading = NonNullable<LifeEvent['reading']>;
 export interface LifeContext {
   reading?: Reading;
+  recentShares?: RecentShare[];
 }
 type Step = {
   title: string;
@@ -91,7 +93,9 @@ export function makeLivingPlan(
   context: LifeContext = {},
   random = Math.random,
 ): DailyPlan {
-  return evolveDailyLife(makeDailyPlan(day, settings), -Infinity, context, random);
+  const plan = evolveDailyLife(makeDailyPlan(day, settings), -Infinity, context, random);
+  refineShares(plan, -Infinity, context.recentShares ?? [], random);
+  return plan;
 }
 
 // Draw once under the daily_settings lock, then persist the result in daily_days.

@@ -7,6 +7,7 @@ import {
   type DailySettings,
   type DailySnapshot,
 } from '@bys/shared';
+import { refineShares, shareScene, type RecentShare } from './daily-shares.js';
 import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
 import {
   currentDailyState,
@@ -64,8 +65,19 @@ export class MysqlDailyCompanion implements DailyCompanion {
       [this.relationshipId, today, today],
     );
     const ids = new Set(published.map((row) => row.id));
+    const recentShares: RecentShare[] = [];
+    let lastReading: Reading | undefined;
     for (const row of plans) {
       const plan = json<DailyPlan>(row.plan);
+      recentShares.push(
+        ...plan.events
+          .filter((event) => ids.has(event.id) && event.moment !== null)
+          .map((event) => ({
+            day: event.day,
+            text: event.moment ?? event.text,
+            topic: event.shareTopic ?? shareScene(event)?.topic,
+          })),
+      );
       const latest = [...plan.events].reverse().find((event) => ids.has(event.id) && event.reading);
       const reading: Reading | undefined = latest?.reading;
       if (
@@ -76,9 +88,9 @@ export class MysqlDailyCompanion implements DailyCompanion {
         reading.page >= 0 &&
         reading.page < 100000
       )
-        return { reading };
+        lastReading ??= reading;
     }
-    return {};
+    return { reading: lastReading, recentShares };
   }
   private async transactionOnce<T>(
     action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
@@ -134,6 +146,11 @@ export class MysqlDailyCompanion implements DailyCompanion {
           changed = true;
         }
         if (improveDaytimeSharing(todayPlan, now.getTime())) changed = true;
+        if (
+          !todayPlan.shareStyleVersion &&
+          refineShares(todayPlan, now.getTime(), (await this.lifeContext(db, today)).recentShares)
+        )
+          changed = true;
         if (changed) {
           await db.execute(
             'UPDATE daily_days SET plan=?,completed=FALSE WHERE relationship_id=? AND day_key=?',

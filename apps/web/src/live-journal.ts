@@ -6,6 +6,7 @@ import {
   type JournalAction,
   type JournalCommand,
   type DailyReaction,
+  DailyReactionSchema,
   type DailySettings,
 } from '@bys/shared';
 import { transport } from './lan';
@@ -55,6 +56,67 @@ export function useLiveJournal() {
   const replyReadQueue = useRef(
     new Set(cached('journal-reply-read-queue', z.array(z.uuid())) ?? []),
   );
+  const reactionSchema = z.record(z.uuid(), DailyReactionSchema);
+  const [reactionPending, setReactionPending] = useState<Record<string, DailyReaction>>(
+    () => cached('reaction-pending', reactionSchema) ?? {},
+  );
+  const [reactionError, setReactionError] = useState<Record<string, string>>({});
+  const reactionQueue = useRef(reactionPending),
+    reactionFlight = useRef(false);
+  const reactionConfirmed = useRef<Record<string, { value: DailyReaction; at: string }>>({});
+  const publishReactionQueue = useCallback(() => {
+    cache('reaction-pending', reactionQueue.current);
+    if (mounted.current) setReactionPending({ ...reactionQueue.current });
+  }, []);
+  const flushReactions = useCallback(async () => {
+    if (reactionFlight.current) return;
+    reactionFlight.current = true;
+    try {
+      while (mounted.current) {
+        const entry = Object.entries(reactionQueue.current)[0];
+        if (!entry) break;
+        const [id, value] = entry;
+        try {
+          const snapshot = await reactDaily(id, value);
+          if (!mounted.current) return;
+          const confirmed = snapshot.events.find((event) => event.id === id);
+          if (!confirmed) throw new Error('回应尚未确认');
+          reactionConfirmed.current[id] = { value: confirmed.reaction, at: snapshot.serverTime };
+          setData((old) => {
+            if (!old) return old;
+            const next = {
+              ...old,
+              daily: {
+                ...old.daily,
+                events: old.daily.events.map((event) =>
+                  event.id === id ? { ...event, reaction: confirmed.reaction } : event,
+                ),
+              },
+            };
+            cache('journal', next);
+            return next;
+          });
+          if (reactionQueue.current[id] === value) delete reactionQueue.current[id];
+          setReactionError((old) => {
+            const next = { ...old };
+            delete next[id];
+            return next;
+          });
+          publishReactionQueue();
+        } catch (error) {
+          if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500) {
+            // A rejected write rolls back its optimistic sticker, without losing other rows.
+            delete reactionQueue.current[id];
+            publishReactionQueue();
+            setError(error.message);
+          } else setReactionError((old) => ({ ...old, [id]: '暂未确认保存' }));
+          break;
+        }
+      }
+    } finally {
+      reactionFlight.current = false;
+    }
+  }, [publishReactionQueue]);
   const terminal = useRef(false);
   current.current = data;
   const accept = useCallback((snapshot: JournalSnapshot) => {
@@ -63,6 +125,15 @@ export function useLiveJournal() {
       const base = old && old.version > snapshot.version ? old : snapshot;
       const next = {
         ...base,
+        daily: {
+          ...base.daily,
+          events: base.daily.events.map((event) => {
+            const confirmed = reactionConfirmed.current[event.id];
+            return confirmed && snapshot.daily.serverTime < confirmed.at
+              ? { ...event, reaction: confirmed.value }
+              : event;
+          }),
+        },
         readIds: [...new Set([...snapshot.readIds, ...(old?.readIds ?? []), ...readQueue.current])],
         replyReadIds: [
           ...new Set([
@@ -195,7 +266,8 @@ export function useLiveJournal() {
       if (mounted.current) setLoading(false);
     }
     void flushReads();
-  }, [accept, send, flushReads]);
+    void flushReactions();
+  }, [accept, send, flushReads, flushReactions]);
   useEffect(() => {
     mounted.current = true;
     void refresh();
@@ -269,7 +341,23 @@ export function useLiveJournal() {
         }
       : data;
   return {
-    data: visible,
+    data:
+      visible && Object.keys(reactionPending).length
+        ? {
+            ...visible,
+            daily: {
+              ...visible.daily,
+              events: visible.daily.events.map((event) =>
+                Object.hasOwn(reactionPending, event.id)
+                  ? { ...event, reaction: reactionPending[event.id]! }
+                  : event,
+              ),
+            },
+          }
+        : visible,
+    reactionPending,
+    reactionError,
+    flushReactions,
     error,
     busy,
     loading,
@@ -285,7 +373,18 @@ export function useLiveJournal() {
         : failedReply
           ? send(failedReply)
           : Promise.resolve(false),
-    react: (id: string, value: DailyReaction) => dailyWrite(() => reactDaily(id, value)),
+    react: async (id: string, value: DailyReaction) => {
+      if (!current.current?.daily.events.some((event) => event.id === id)) return false;
+      reactionQueue.current[id] = value;
+      publishReactionQueue();
+      setReactionError((old) => {
+        const next = { ...old };
+        delete next[id];
+        return next;
+      });
+      void flushReactions();
+      return true;
+    },
     configure: (settings: DailySettings) => dailyWrite(() => configureDaily(settings)),
   };
 }

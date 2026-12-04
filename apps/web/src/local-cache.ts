@@ -19,7 +19,12 @@ export function cache(name: string, value: unknown) {
 }
 export function clearPrivateCache() {
   for (const key of Object.keys(localStorage))
-    if (key.startsWith(prefix) || key === 'bys:journal-pending' || key === 'bys:avatar-pair')
+    if (
+      key.startsWith(prefix) ||
+      key.startsWith('bys:outbox:') ||
+      key === 'bys:journal-pending' ||
+      key === 'bys:avatar-pair'
+    )
       localStorage.removeItem(key);
   for (const key of Object.keys(sessionStorage))
     if (key.startsWith('bys:outbox:')) sessionStorage.removeItem(key);

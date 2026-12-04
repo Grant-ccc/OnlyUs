@@ -404,3 +404,24 @@ test('AI routes validate IDs and retry flags, read status without generating, an
     await app.close();
   }
 });
+
+test('chat overview is scoped to the conversation opened by the client', async () => {
+  const store = new TestStore();
+  let scoped: string | undefined;
+  const ai = {
+    configured: false,
+    overview: async (id?: string) => {
+      scoped = id;
+      return { unread: 0, unreadIds: [], notifications: [], receipts: {} };
+    },
+  } as unknown as ChatAi;
+  const app = buildApp(store, { logger: false, ai });
+  try {
+    const response = await app.inject({ method: 'GET', url: '/api/chat/overview' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(scoped, store.id);
+    assert.equal(response.json().conversationId, store.id);
+  } finally {
+    await app.close();
+  }
+});

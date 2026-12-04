@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { cache, cached } from './local-cache';
+import { cache, cached, ChatCacheSchema } from './local-cache';
 export const ChatOverviewSchema = z.object({
+  conversationId: z.string().optional(),
   unread: z.number(),
   unreadIds: z.array(z.string()).optional(),
   notifications: z
@@ -22,9 +23,16 @@ export function chatHasNotification(overview: z.infer<typeof ChatOverviewSchema>
   if (!overview) return false;
   const reads = new Set(cached('chat-read-ids', z.array(z.string())) ?? []);
   const cursors = cached('chat-notification-cursors', CursorSchema) ?? {};
+  const active = overview.conversationId ?? cached('chat', ChatCacheSchema)?.conversationId;
   if (overview.notifications)
     return overview.notifications.some(
-      (m) => !reads.has(m.id) && m.sequence > (cursors[m.conversationId] ?? 0),
+      (m) =>
+        (!active || m.conversationId === active) &&
+        !overview.receipts[m.id] &&
+        !reads.has(m.id) &&
+        m.sequence > (cursors[m.conversationId] ?? 0),
     );
-  return overview.unreadIds ? overview.unreadIds.some((id) => !reads.has(id)) : overview.unread > 0;
+  return overview.unreadIds
+    ? overview.unreadIds.some((id) => !overview.receipts[id] && !reads.has(id))
+    : overview.unread > 0;
 }

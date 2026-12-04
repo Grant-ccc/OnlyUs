@@ -701,3 +701,19 @@
   color: #9c4037;
   font-size: 11px;
 }
+
+.rf-reaction-saving {
+  display: block;
+  margin: 4px 8px 8px;
+  text-align: right;
+  color: #80675a;
+  font-size: 11px;
+}
+.rf-reaction-retry {
+  display: block;
+  margin-left: auto;
+  min-height: 44px;
+  color: #933e37;
+  font-size: 12px;
+  padding: 8px;
+}

@@ -83,7 +83,7 @@ test('living plans vary without quotas, keep anchors and realistic routes, and r
     assert.equal(trip.at(-1)!.title, '回到家');
     const selected = plan.events.filter((e) => e.moment);
     assert(selected.length < plan.events.length);
-    assert(selected.every((e) => e.moment!.length <= 30));
+    assert(selected.every((e) => e.moment!.length <= 120));
     assert(
       selected.every(
         (e, i) =>

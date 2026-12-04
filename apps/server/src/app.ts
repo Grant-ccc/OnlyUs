@@ -222,9 +222,14 @@ export function buildApp(
     };
   });
   app.get('/api/conversations', async () => ({ conversations: await store.conversations() }));
-  app.get('/api/chat/overview', async () =>
-    options.ai?.overview ? options.ai.overview() : { unread: 0, receipts: {} },
-  );
+  app.get('/api/chat/overview', async () => {
+    // The UI opens the first conversation; historical evaluation/other sessions
+    // must not light the badge of a conversation the user cannot see here.
+    const active = (await store.conversations())[0]?.id;
+    if (!active || !options.ai?.overview)
+      return { unread: 0, unreadIds: [], notifications: [], receipts: {} };
+    return { ...(await options.ai.overview(active)), conversationId: active };
+  });
   app.post<{ Params: { id: string } }>('/api/conversations/:id/read', async (request, reply) => {
     if (!IdSchema.safeParse(request.params.id).success)
       return reply.code(400).send({ error: { code: 'INVALID_REQUEST', message: '无效会话' } });

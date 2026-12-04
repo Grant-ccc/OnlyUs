@@ -492,13 +492,7 @@ export function JournalApp() {
   const item = items.find((i) => i.id === selectedItem);
   const packing = items.find((i) => i.id === carried);
   const latestMoments = moments.slice(0, 2);
-  const unreadMoments = moments.some(
-    (m) =>
-      (m.owner === 'him' &&
-        !live.data?.readIds.includes(m.id) &&
-        !m.replies.some((r) => r.owner === 'you')) ||
-      (!!m.replyReadId && !live.data?.replyReadIds.includes(m.replyReadId)),
-  );
+
   useEffect(() => {
     if (document.hidden || overlay) return;
     const timers = new Map<Element, ReturnType<typeof setTimeout>>();
@@ -892,16 +886,7 @@ export function JournalApp() {
                 <div className="rf-home-sheet">
                   {tab === '日常记录' ? (
                     <>
-                      <Panel
-                        title="此时此刻"
-                        right={
-                          unreadMoments ? (
-                            <i className="journal-unread" aria-label="有未读的新动态" />
-                          ) : undefined
-                        }
-
-                        onClick={() => navigate('moments')}
-                      >
+                      <Panel title="此时此刻" onClick={() => navigate('moments')}>
                         {latestMoments.length ? (
                           latestMoments.map((moment) => (
                             <div
@@ -1234,6 +1219,19 @@ export function JournalApp() {
                                   </button>
                                 )}
                               </div>
+                            )}
+                            {live.reactionPending[a.id] !== undefined && (
+                              <small className="rf-reaction-saving" role="status">
+                                {live.reactionError[a.id] ? '回应待同步' : '正在同步'}
+                              </small>
+                            )}
+                            {live.reactionError[a.id] && (
+                              <button
+                                className="rf-reaction-retry"
+                                onClick={() => void live.flushReactions()}
+                              >
+                                重试回应
+                              </button>
                             )}
                           </li>
                         ))}

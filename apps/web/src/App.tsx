@@ -182,13 +182,20 @@ function Plush() {
     </svg>
   );
 }
-function readOutbox(conversationId: string): SendMessage | null {
+function readOutbox(conversationId: string): SendMessage[] {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(`bys:outbox:${conversationId}`) || 'null');
-    const parsed = SendMessageSchema.safeParse(raw);
-    return parsed.success ? parsed.data : null;
+    const raw = JSON.parse(
+      localStorage.getItem(`bys:outbox:${conversationId}`) ??
+        sessionStorage.getItem(`bys:outbox:${conversationId}`) ??
+        '[]',
+    );
+    const parsed = z
+      .array(SendMessageSchema)
+      .max(20)
+      .safeParse(Array.isArray(raw) ? raw : raw ? [raw] : []);
+    return parsed.success ? parsed.data : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -281,9 +288,18 @@ export function App() {
       });
   }, [conversationId, conversations, messages, receipts, hasMore]);
   const [draft, setDraft] = useState(''),
-    [outbox, setOutbox] = useState<SendMessage | null>(null),
+    [outboxes, setOutboxes] = useState<SendMessage[]>([]),
     [sending, setSending] = useState(false),
     [sendError, setSendError] = useState('');
+  const outbox = outboxes[0] ?? null;
+  const outboxQueue = useRef<SendMessage[]>([]);
+  const publishOutbox = (id: string, queue: SendMessage[]) => {
+    if (queue.length) localStorage.setItem(`bys:outbox:${id}`, JSON.stringify(queue));
+    else localStorage.removeItem(`bys:outbox:${id}`);
+    sessionStorage.removeItem(`bys:outbox:${id}`);
+    outboxQueue.current = queue;
+    setOutboxes(queue);
+  };
   const [notice, setNotice] = useState(''),
     [habitCounts, setHabitCounts] = useState([0, 0, 0]);
   const historyRef = useRef<HTMLDivElement>(null),
@@ -347,11 +363,11 @@ export function App() {
           }
         }
       } else setAi(null);
-      const pending = readOutbox(selected.id);
-      if (pending && data.some((m) => m.clientRequestId === pending.clientRequestId)) {
-        sessionStorage.removeItem(`bys:outbox:${selected.id}`);
-        setOutbox(null);
-      } else setOutbox(pending);
+      const pending = readOutbox(selected.id).filter(
+        (input) => !data.some((m) => m.clientRequestId === input.clientRequestId),
+      );
+      publishOutbox(selected.id, pending);
+      setSendError(pending.length ? '上次发送结果待核对，请重试保存。' : '');
     } catch (error) {
       if (epoch === requestEpoch.current) {
         setLoadError(error instanceof Error ? error.message : '本地服务暂时不可用');
@@ -591,23 +607,27 @@ export function App() {
       setReplyPhase(null);
     }
   }
-  async function save(input: SendMessage) {
-    if (!conversationId || sendingRef.current || replyRef.current) return;
+  async function save(_retry?: SendMessage) {
+    if (!conversationId || sendingRef.current) return;
+    const epoch = requestEpoch.current;
     sendingRef.current = true;
     setSending(true);
     setSendError('');
-    setOutbox(input);
-    sessionStorage.setItem(`bys:outbox:${conversationId}`, JSON.stringify(input));
     try {
-      const saved = await sendMessage(conversationId, input);
-      setMessages((old) => (old.some((m) => m.id === saved.id) ? old : [...old, saved]));
-      sessionStorage.removeItem(`bys:outbox:${conversationId}`);
-      setOutbox(null);
-      setDraft('');
-      setReply(null);
-      if (service?.ai === 'configured') void askForReply(saved.id);
+      while (outboxQueue.current.length) {
+        const input = outboxQueue.current[0]!;
+        const saved = await sendMessage(conversationId, input);
+        if (epoch !== requestEpoch.current) return;
+        setMessages((old) => mergeReply(old, saved));
+        publishOutbox(
+          conversationId,
+          outboxQueue.current.filter((item) => item.clientRequestId !== input.clientRequestId),
+        );
+        setReply(null);
+        if (service?.ai === 'configured') void askForReply(saved.id);
+      }
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : '保存结果尚未确认，请重试。');
+      setSendError(error instanceof Error ? error.message : '发送结果尚未确认，请检查后重试。');
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -624,10 +644,17 @@ export function App() {
       notify('请输入 1—2000 字的消息');
       return;
     }
-    void save(parsed.data);
+    try {
+      publishOutbox(conversationId, [...outboxQueue.current, parsed.data]);
+    } catch {
+      notify('本机暂时无法保存待发送消息，请稍后再试。');
+      return;
+    }
+    setDraft('');
+    if (!sendError) void save();
   }
   const connected = !loading && service?.database === 'connected' && !loadError;
-  const canSend = connected && !outbox && !sending && !replying;
+  const canSend = connected && outboxes.length < 20 && !pairingBusy;
   const canExport =
     connected && !!conversationId && !sending && !replying && !exporting && !pairingBusy;
   const aiEnabled = service?.ai === 'configured';
@@ -711,7 +738,8 @@ export function App() {
       requestEpoch.current++;
       setMessages([]);
       setLocalReadIds(new Set());
-      setOutbox(null);
+      outboxQueue.current = [];
+      setOutboxes([]);
       setConversationId('');
       setService(null);
       setLoading(false);
@@ -947,7 +975,7 @@ export function App() {
               {latestReplacement?.state === 'running' ? (
                 <button
                   className="pill"
-                  disabled={!canSend}
+                  disabled={!canSend || !!outbox || sending || replying}
                   onClick={() => void replaceLatest(lastUser.id)}
                 >
                   检查重生成结果
@@ -956,7 +984,7 @@ export function App() {
                 (!latestReplacement?.error || latestReplacement.error.retryable) && (
                   <button
                     className="pill"
-                    disabled={!canSend}
+                    disabled={!canSend || !!outbox || sending || replying}
                     onClick={() => void replaceLatest(lastUser.id, lastReply.version)}
                   >
                     重生成最新回复
@@ -965,27 +993,27 @@ export function App() {
               )}
             </div>
           )}
-          {outbox && !messages.some((m) => m.clientRequestId === outbox.clientRequestId) && (
-            <div className="message you">
-              <Avatar you />
-              <div className="message-body">
-                <div className="bubble pending-message">{outbox.text}</div>
-                <div className="message-state">{sending ? '正在保存…' : '尚未确认保存'}</div>
-                {sendError && (
-                  <div className="send-failure" role="alert">
-                    <p>{sendError}</p>
-                    <button
-                      className="text-button"
-                      onClick={() => void save(outbox)}
-                      disabled={sending}
-                    >
-                      重试保存（不会重复写入）
-                    </button>
+          {outboxes
+            .filter((input) => !messages.some((m) => m.clientRequestId === input.clientRequestId))
+            .map((input, index) => (
+              <div className="message you" key={input.clientRequestId}>
+                <Avatar you />
+                <div className="message-body">
+                  <div className="bubble">{input.text}</div>
+                  <div className="message-state">
+                    {index === 0 ? (sending ? '发送中…' : '待确认') : '待发送'}
                   </div>
-                )}
+                  {index === 0 && sendError && (
+                    <div className="send-failure" role="alert">
+                      <span>{sendError}</span>
+                      <button className="pill" onClick={() => void save(input)} disabled={sending}>
+                        重试保存
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            ))}
         </div>
         <form className="composer" onSubmit={submit}>
           <textarea
@@ -993,15 +1021,14 @@ export function App() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
-              outbox
-                ? '先确认上一条消息'
-                : !connected
-                  ? '可以先写，连接后再发送…'
+              !connected
+                ? '可以先写，连接后再发送…'
+                : outboxes.length >= 20
+                  ? '待发送较多，可以先继续写…'
                   : '想和他说点什么…'
             }
             maxLength={2000}
             rows={2}
-            disabled={!!outbox || sending}
           />
           <button className="primary" disabled={!canSend || !draft.trim()}>
             {!connected || aiEnabled ? '发送' : '保存消息'}
@@ -1179,7 +1206,8 @@ export function App() {
                             setConnectionAddress('');
                             setMessages([]);
                             setLocalReadIds(new Set());
-                            setOutbox(null);
+                            outboxQueue.current = [];
+                            setOutboxes([]);
                             setConversationId('');
                             setService(null);
                             setLoadError('连接已解除，请重新配置。');
