@@ -1,3 +1,4 @@
+import { SettingsPane } from './SettingsPane';
 import { MemoryPanel } from './MemoryPanel';
 import { transport } from './lan';
 import { cached, cache, ChatCacheSchema } from './local-cache';
@@ -43,10 +44,9 @@ import { useKeyboardVisible } from './useKeyboardVisible';
 import { DailyCompanion } from './DailyCompanion';
 
 type Page = 'home' | 'chat' | 'album' | 'settings' | 'memory' | 'trip';
-type SettingsDetail = 'connection' | 'pairing' | 'memory' | 'model' | 'history' | 'about';
+type SettingsDetail = 'connection' | 'memory' | 'model' | 'history' | 'about';
 const settingsTitles: Record<SettingsDetail, string> = {
-  connection: '连接状态',
-  pairing: '连接我的电脑',
+  connection: '电脑连接',
   memory: '关于你的记忆',
   model: '文字模型',
   history: '聊天记录',
@@ -54,6 +54,7 @@ const settingsTitles: Record<SettingsDetail, string> = {
 };
 function settingsFromHash(): SettingsDetail | null {
   const key = location.hash.split('/')[1];
+  if (key === 'pairing') return 'connection';
   return key && Object.hasOwn(settingsTitles, key) ? (key as SettingsDetail) : null;
 }
 type Tab = '日常记录' | '习惯打卡' | '备忘录';
@@ -1057,16 +1058,11 @@ export function App() {
             <h2>{settingsDetail ? settingsTitles[settingsDetail] : '我们的设置'}</h2>
           </div>
         </header>
-        <div
-          className={`page-scroll ${settingsDetail ? 'settings-detail' : 'settings-index'}`}
-          key={settingsDetail ?? 'index'}
-        >
+        <SettingsPane key={settingsDetail ?? 'index'} view={settingsDetail ?? 'index'}>
           {!settingsDetail && (
             <>
               <div className="settings-list" aria-label="连接设置">
-                {settingsRow('connection', 'connection', connectionLabel, connectionTone)}
-                {isAndroid() &&
-                  settingsRow('pairing', 'computer', connectionAddress ? '已配置' : '未配置')}
+                {settingsRow('connection', 'computer', connectionLabel, connectionTone)}
               </div>
               <div className="settings-list" aria-label="陪伴与聊天设置">
                 {settingsRow('memory', 'heart')}
@@ -1113,7 +1109,7 @@ export function App() {
               >
                 重新连接与读取历史
               </button>
-              <details className="settings-disclosure">
+              <details data-reading-key="connection-info" className="settings-disclosure">
                 <summary>连接详情</summary>
                 <p className="muted">{statusText}</p>
                 <p className="muted">
@@ -1123,73 +1119,79 @@ export function App() {
               </details>
             </section>
           )}
-          {isAndroid() && settingsDetail === 'pairing' && (
-            <section className="settings-group">
-              <h3>让手机连上电脑</h3>
-              <p className="muted">把电脑生成的完整连接配置粘贴到下面，再保存即可。</p>
-              {connectionAddress && (
-                <details className="settings-disclosure">
-                  <summary>当前连接地址</summary>
-                  <p className="settings-address">{connectionAddress}</p>
-                </details>
-              )}
-              <label className="connection-label">
-                电脑连接配置
-                <textarea
-                  aria-label="电脑连接配置"
-                  value={pairing}
-                  onChange={(e) => setPairing(e.target.value)}
-                  maxLength={4096}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  placeholder="粘贴电脑生成的整段连接配置"
-                  disabled={pairingBusy || sending || replying || exporting || !!outbox}
-                />
-              </label>
-              {pairingError && (
-                <p className="connection-error" role="alert">
-                  {pairingError}
-                </p>
-              )}
-              {!!outbox && (
-                <p className="soft-note">请先在聊天页确认上一条消息的保存结果，再更换连接。</p>
-              )}
-              <button
-                className="primary full settings-action"
-                disabled={
-                  !pairing.trim() || pairingBusy || sending || replying || exporting || !!outbox
-                }
-                onClick={() => void connectPhone()}
+          {isAndroid() && settingsDetail === 'connection' && (
+            <section className="settings-group settings-pairing-group">
+              <details
+                data-reading-key="pairing"
+                className="settings-pairing"
+                open={!connectionAddress || undefined}
               >
-                {pairingBusy ? '正在连接…' : '保存并连接'}
-              </button>
-              {connectionAddress && (
-                <div className="settings-disconnect">
-                  <p className="muted">只解除这台手机的连接，聊天记录仍保存在电脑。</p>
-                  <button
-                    className="text-button"
+                <summary>{connectionAddress ? '修改连接配置' : '添加连接配置'}</summary>
+                <p className="muted">把电脑生成的完整连接配置粘贴到下面，再保存即可。</p>
+                {connectionAddress && (
+                  <details data-reading-key="address" className="settings-disclosure">
+                    <summary>当前连接地址</summary>
+                    <p className="settings-address">{connectionAddress}</p>
+                  </details>
+                )}
+                <label className="connection-label">
+                  电脑连接配置
+                  <textarea
+                    aria-label="电脑连接配置"
+                    value={pairing}
+                    onChange={(e) => setPairing(e.target.value)}
+                    maxLength={4096}
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    placeholder="粘贴电脑生成的整段连接配置"
                     disabled={pairingBusy || sending || replying || exporting || !!outbox}
-                    onClick={() => {
-                      void forgetConnection()
-                        .then(() => {
-                          requestEpoch.current++;
-                          setPairing('');
-                          setConnectionAddress('');
-                          setMessages([]);
-                          setLocalReadIds(new Set());
-                          setOutbox(null);
-                          setConversationId('');
-                          setService(null);
-                          setLoadError('连接已解除，请重新配置。');
-                        })
-                        .catch(() => setPairingError('无法解除连接，请重试。'));
-                    }}
-                  >
-                    解除本机连接
-                  </button>
-                </div>
-              )}
+                  />
+                </label>
+                {pairingError && (
+                  <p className="connection-error" role="alert">
+                    {pairingError}
+                  </p>
+                )}
+                {!!outbox && (
+                  <p className="soft-note">请先在聊天页确认上一条消息的保存结果，再更换连接。</p>
+                )}
+                <button
+                  className="primary full settings-action"
+                  disabled={
+                    !pairing.trim() || pairingBusy || sending || replying || exporting || !!outbox
+                  }
+                  onClick={() => void connectPhone()}
+                >
+                  {pairingBusy ? '正在连接…' : '保存并连接'}
+                </button>
+                {connectionAddress && (
+                  <div className="settings-disconnect">
+                    <p className="muted">只解除这台手机的连接，聊天记录仍保存在电脑。</p>
+                    <button
+                      className="text-button"
+                      disabled={pairingBusy || sending || replying || exporting || !!outbox}
+                      onClick={() => {
+                        void forgetConnection()
+                          .then(() => {
+                            requestEpoch.current++;
+                            setPairing('');
+                            setConnectionAddress('');
+                            setMessages([]);
+                            setLocalReadIds(new Set());
+                            setOutbox(null);
+                            setConversationId('');
+                            setService(null);
+                            setLoadError('连接已解除，请重新配置。');
+                          })
+                          .catch(() => setPairingError('无法解除连接，请重试。'));
+                      }}
+                    >
+                      解除本机连接
+                    </button>
+                  </div>
+                )}
+              </details>
             </section>
           )}
           {settingsDetail === 'about' && (
@@ -1207,7 +1209,7 @@ export function App() {
           )}
           {settingsDetail === 'model' && (
             <section className="settings-group">
-              <h3>DeepSeek</h3>
+              <p className="settings-caption">DeepSeek</p>
               <p className="muted">
                 {!connected
                   ? '连接电脑后，可以查看回复服务的状态。'
@@ -1216,20 +1218,21 @@ export function App() {
                     : '回复服务还未配置，请在电脑上完成设置。'}
               </p>
               {ai?.budget && (
-                <details className="settings-disclosure settings-budget">
+                <details data-reading-key="budget" className="settings-disclosure settings-budget">
                   <summary>
                     <span>本月用量</span>
                     <span>
-                      约 ¥{ai.budget.spent.toFixed(4)} / ¥{ai.budget.limit.toFixed(2)}
+                      约 ¥{ai.budget.spent.toFixed(2)} / ¥{ai.budget.limit.toFixed(2)}
                     </span>
                   </summary>
                   <p className="muted">
-                    进行中的回复预留 ¥{ai.budget.reserved.toFixed(4)}
+                    本月累计 ¥{ai.budget.spent.toFixed(4)}，进行中的回复预留 ¥
+                    {ai.budget.reserved.toFixed(4)}
                     。费用按高峰无缓存价格保守估算，实际账单以 DeepSeek 为准；不含图片与服务器费用。
                   </p>
                 </details>
               )}
-              <details className="settings-disclosure">
+              <details data-reading-key="model-info" className="settings-disclosure">
                 <summary>模型与隐私说明</summary>
                 <p className="muted">
                   DeepSeek Flash · 非思考模式。配置状态以电脑为准，实际可用性以回复结果为准。
@@ -1243,7 +1246,7 @@ export function App() {
           )}
           {settingsDetail === 'history' && (
             <section className="settings-group">
-              <h3>当前会话</h3>
+              <p className="settings-caption">当前会话</p>
               <p className="muted">
                 {conversations[0]?.title || '连接电脑后查看聊天记录'}
                 <br />
@@ -1260,7 +1263,7 @@ export function App() {
               {exportResult && <p role="status">{exportResult}</p>}
             </section>
           )}
-        </div>
+        </SettingsPane>
       </>
     );
   }

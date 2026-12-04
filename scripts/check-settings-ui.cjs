@@ -116,7 +116,7 @@ const native = process.argv.includes('--native');
     }
     await page.goto((process.env.WEB_URL || 'http://127.0.0.1:17411') + '/legacy.html#settings');
     await page.waitForLoadState('networkidle');
-    assert.equal(await page.locator('.settings-row').count(), native ? 6 : 5);
+    assert.equal(await page.locator('.settings-row').count(), 5);
     assert.equal(await page.locator('.settings-row-value[data-tone="ready"]').count(), 2);
     assert(!(await page.locator('#screen').innerText()).includes('MySQL'));
     const bodyFont = await page
@@ -137,7 +137,7 @@ const native = process.argv.includes('--native');
     await page.getByRole('button', { name: /文字模型/ }).click();
     const budget = page.locator('.settings-budget');
     assert.equal(await budget.getAttribute('open'), null);
-    assert((await budget.locator('summary').innerText()).includes('1.2345'));
+    assert((await budget.locator('summary').innerText()).includes('1.23 /'));
     await budget.locator('summary').click();
     await page.getByText(/进行中的回复预留/).waitFor();
     await page.screenshot({
@@ -145,7 +145,8 @@ const native = process.argv.includes('--native');
     });
     await page.getByRole('button', { name: '返回设置', exact: true }).click();
     if (native) {
-      await page.getByRole('button', { name: /连接我的电脑/ }).click();
+      await page.getByRole('button', { name: /电脑连接/ }).click();
+      await page.locator('.settings-pairing > summary').click();
       const input = page.getByLabel('电脑连接配置');
       await input.fill('合成连接草稿');
       assert.equal(await input.evaluate((e) => getComputedStyle(e).fontSize), '16px');
@@ -158,10 +159,51 @@ const native = process.argv.includes('--native');
       assert(disconnect.y > save.y + save.height + 24);
       await page.screenshot({ path: '.local/screenshots/settings-refined-pairing.png' });
       await page.getByRole('button', { name: '返回设置', exact: true }).click();
-      await page.getByRole('button', { name: /连接我的电脑/ }).click();
+      await page.evaluate(() => {
+        location.hash = 'settings/pairing';
+      });
+      await page.getByRole('heading', { name: '电脑连接', exact: true }).waitFor();
       assert.equal(await page.getByLabel('电脑连接配置').inputValue(), '合成连接草稿');
       await page.getByRole('button', { name: '返回设置', exact: true }).click();
     }
+    // A short viewport makes both the index and expanded detail scrollable.
+    await page.setViewportSize({ width: 390, height: 360 });
+    await page.locator('.settings-index').evaluate((e) => {
+      e.scrollTop = 60;
+    });
+    await page.waitForTimeout(80);
+    const indexTop = await page.locator('.settings-index').evaluate((e) => e.scrollTop);
+    await page.getByRole('button', { name: /文字模型/ }).click();
+    assert(
+      await page.locator('.settings-budget').evaluate((e) => e.open),
+      'expanded budget survives navigation',
+    );
+    await page.locator('[data-reading-key="model-info"] summary').click();
+    await page.locator('.settings-detail').evaluate((e) => {
+      e.scrollTop = 80;
+    });
+    await page.waitForTimeout(80);
+    const detailTop = await page.locator('.settings-detail').evaluate((e) => e.scrollTop);
+    assert(detailTop > 0);
+    await page.getByRole('button', { name: '返回设置', exact: true }).click();
+    assert(
+      Math.abs((await page.locator('.settings-index').evaluate((e) => e.scrollTop)) - indexTop) < 2,
+    );
+    await page.getByRole('button', { name: /文字模型/ }).click();
+    assert(
+      Math.abs((await page.locator('.settings-detail').evaluate((e) => e.scrollTop)) - detailTop) <
+        2,
+    );
+    await page.reload();
+    await page.waitForFunction(
+      (top) => Math.abs(document.querySelector('.settings-detail').scrollTop - top) < 2,
+      detailTop,
+    );
+    assert(
+      await page.locator('.settings-budget').evaluate((e) => e.open),
+      'expanded async budget survives reload',
+    );
+    await page.getByRole('button', { name: '返回设置', exact: true }).click();
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await page.getByRole('button', { name: /文字模型/ }).click();
@@ -185,13 +227,13 @@ const native = process.argv.includes('--native');
       }
       return frames;
     });
-    await page.getByRole('button', { name: /连接状态/ }).click();
+    await page.getByRole('button', { name: /电脑连接/ }).click();
     offline = true;
     await page.getByRole('button', { name: '重新连接与读取历史', exact: true }).click();
     await page.getByRole('heading', { name: '连接需要检查', exact: true }).waitFor();
     await page.getByRole('button', { name: '返回设置', exact: true }).click();
     assert.equal(await page.locator('.settings-row-value[data-tone="error"]').count(), 1);
-    await page.getByRole('button', { name: /连接状态/ }).click();
+    await page.getByRole('button', { name: /电脑连接/ }).click();
     offline = false;
     await page.getByRole('button', { name: '重新连接与读取历史', exact: true }).click();
     await page.getByRole('heading', { name: '电脑已连接', exact: true }).waitFor();
@@ -222,7 +264,7 @@ const native = process.argv.includes('--native');
       JSON.stringify({
         mode: native ? 'simulated-android' : 'web',
         checks:
-          'status/error/recovery, budget, narrow screen, no background history polling, live badge, resume, export',
+          'merged connection/legacy link, rounded budget, scroll/disclosure return/reload, narrow screen, status recovery, live badge, chat resume, export',
         switchToFrameMs: { median: timings.sort((a, b) => a - b)[8], max: Math.max(...timings) },
         note: 'Desktop headless measurements; real phone performance not verified.',
       }),

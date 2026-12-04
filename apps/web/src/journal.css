@@ -681,3 +681,67 @@
     background: #f9dfc6;
   }
 }
+
+/* Equal visual weight inside the same 24px icon box. */
+.settings-row-icon {
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+}
+.settings-icon-computer svg {
+  width: 23px;
+  height: 23px;
+}
+.settings-icon-heart svg {
+  width: 22px;
+  height: 22px;
+}
+.settings-icon-chat svg {
+  width: 23px;
+  height: 23px;
+}
+.settings-icon-history svg {
+  width: 22px;
+  height: 22px;
+}
+.settings-icon-info svg {
+  width: 23px;
+  height: 23px;
+}
+.settings-caption {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.settings-pairing > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.settings-pairing > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-pairing > summary::after {
+  content: '+';
+  color: var(--muted);
+  font-size: 18px;
+}
+.settings-pairing[open] > summary::after {
+  content: '−';
+}
+.settings-pairing[open] > summary {
+  margin-bottom: 14px;
+}
+.settings-pairing > summary:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 2px;
+}
+.settings-content {
+  display: flow-root;
+}
