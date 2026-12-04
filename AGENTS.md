@@ -16,6 +16,8 @@
 
 ## 当前项目状态
 
+**12 月 4 日本地训练环境清理**：用户进一步明确授权删除本地 Qwen 和训练环境。已删除 `.local/persona-venv`、`qwen3-0.6b`、`qwen2.5-0.5b-instruct` 及 `persona-baseline-v1` 内 `llama-cpp-tools`／`qlora-runtime`／缓存，共 31653 文件、约 6060.20 MiB（5.92 GiB）。小体积样本、评测、复现脚本、适配器及配置元数据仍保留；复现实验需重新准备环境／底座。73 个保留文件摘要核对一致，私人 prompt／世界书／配对／签名／备份及 1064／1062 APK 保持。未发现相关运行进程；未动 D 盘或其他项目，未重启正式服务，EasyTier HTTPS／证书／MySQL 健康通过。正式生成仍为 DeepSeek 与私人 prompt／聊天世界书／历史和日程，本地适配器未接入，无需重装 APK。下方“训练环境保留”仅指此前安装包清理阶段。见 `docs/wiki/Development.md`。
+
 **12 月 4 日指定安装产物清理**：用户仅授权清理旧安装包、Tailscale 残留和重复压缩包。已删除 116 文件（约 277.59 MiB），`.local/android/` 仅保留 `signed-1064-a377aee`、`signed-1062-f662b1f`；下方其他旧 APK 路径为历史交付记录，文件已清理。`.local/tailscale-install/` 与 `android-tools/temurin21-jre.zip` 移除，解压 Java、签名密钥、配对、私人正文／世界书、数据库备份及全部训练环境保留。保留 APK 与收据摘要匹配，受保护配置摘要未变，EasyTier HTTPS／MySQL 健康只读检查通过；不涉及服务卸载或重启。正式生成仍为 DeepSeek + 私人 prompt／聊天世界书／历史和日程，本地 Qwen／LoRA 实验未接入。见 `docs/wiki/Development.md`。
 
 **12 月 4 日白天分享机会**：用户批准提高白天概率。`improveDaytimeSharing` 在 07:00～18:00 对原先未分享的具体场景增加一次 55% 选择机会，保持 45 分钟间隔、原有已选内容及安静的可能，不硬凑发帖数量。`daytimeShareVersion=1` 保存选择；新计划与今天旧计划的未来候选生效，历史／已发生选择／夜间概率不改，不重抽生活路线。38 项常规、独立 MySQL 7 项、类型及服务端构建通过；现用库已私有备份并重载桌面／EasyTier 后端，现用升级标记、历史事实／过去分享、发布接口和 HTTPS／数据库健康核对通过；无表迁移／无需重装 APK，模型、人设、预算、配对保持。见 `docs/wiki/Daily-Life-V1.md`。
