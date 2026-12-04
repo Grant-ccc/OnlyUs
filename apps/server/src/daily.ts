@@ -7,6 +7,7 @@ import {
   type DailySettings,
   type DailySnapshot,
 } from '@bys/shared';
+import { continueSmallThings, smallThingsFromHistory } from './daily-continuity.js';
 import { refineShares, shareScene, type RecentShare } from './daily-shares.js';
 import { LOCAL_RELATIONSHIP, StoreError } from './store.js';
 import {
@@ -67,8 +68,10 @@ export class MysqlDailyCompanion implements DailyCompanion {
     const ids = new Set(published.map((row) => row.id));
     const recentShares: RecentShare[] = [];
     let lastReading: Reading | undefined;
+    const pastEvents: DailyPlan['events'] = [];
     for (const row of plans) {
       const plan = json<DailyPlan>(row.plan);
+      pastEvents.push(...plan.events.filter((event) => ids.has(event.id)));
       recentShares.push(
         ...plan.events
           .filter((event) => ids.has(event.id) && event.moment !== null)
@@ -90,7 +93,7 @@ export class MysqlDailyCompanion implements DailyCompanion {
       )
         lastReading ??= reading;
     }
-    return { reading: lastReading, recentShares };
+    return { reading: lastReading, recentShares, smallThings: smallThingsFromHistory(pastEvents) };
   }
   private async transactionOnce<T>(
     action: (db: PoolConnection, now: Date, plan: DailyPlan, settings: DailySettings) => Promise<T>,
@@ -146,6 +149,15 @@ export class MysqlDailyCompanion implements DailyCompanion {
           changed = true;
         }
         if (improveDaytimeSharing(todayPlan, now.getTime())) changed = true;
+        if (
+          !todayPlan.continuityVersion &&
+          continueSmallThings(
+            todayPlan,
+            now.getTime(),
+            (await this.lifeContext(db, today)).smallThings ?? [],
+          )
+        )
+          changed = true;
         if (
           !todayPlan.shareStyleVersion &&
           refineShares(todayPlan, now.getTime(), (await this.lifeContext(db, today)).recentShares)

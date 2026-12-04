@@ -64,12 +64,14 @@ export interface DailyPlan {
   events: (DailyEvent & {
     moment?: string | null;
     shareTopic?: string;
+    followup?: { sourceId: string; sourceDay: string; kind: 'flowers' | 'fruit' };
     activity?: string;
     reading?: { book: string; page: number };
   })[];
   lifeVersion?: number;
   daytimeShareVersion?: number;
   shareStyleVersion?: number;
+  continuityVersion?: number;
   lifeRoute?: string;
   detailsVersion?: number;
   momentVersion?: number;

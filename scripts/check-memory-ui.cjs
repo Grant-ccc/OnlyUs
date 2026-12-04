@@ -33,7 +33,17 @@ const { mkdir } = require('node:fs/promises');
         replies: {},
         habits: [],
         checks: [],
-        memos: [{ id: randomUUID(), text: '合成约定：一起看电影', done: false, createdAt: now }],
+        memos: [
+          { id: randomUUID(), text: '合成约定：一起看电影', done: false, createdAt: now },
+          {
+            id: randomUUID(),
+            text: '合成已完成约定',
+            done: true,
+            createdAt: now,
+            completedAt: now,
+            reflection: '合成心得：一起完成很开心',
+          },
+        ],
       },
       daily: {
         today,
@@ -143,6 +153,15 @@ const { mkdir } = require('node:fs/promises');
     await page.getByRole('button', { name: '保存记忆', exact: true }).click();
     await page.getByRole('button', { name: '这件事已结束', exact: true }).click();
     await page.getByRole('heading', { name: '已完成', exact: true }).waitFor();
+    await page.getByRole('button', { name: '从手账选一件事 ↗', exact: true }).click();
+    await page
+      .locator('.memory-sources button')
+      .filter({ hasText: '合成心得：一起完成很开心' })
+      .click();
+    assert(
+      (await page.getByLabel('记忆内容', { exact: true }).inputValue()).includes('已完成约定'),
+    );
+    assert.equal(await page.getByLabel('记忆分类', { exact: true }).inputValue(), 'ongoing');
     await page.getByRole('button', { name: '从手账选一件事 ↗', exact: true }).click();
     await page
       .locator('.memory-sources button')

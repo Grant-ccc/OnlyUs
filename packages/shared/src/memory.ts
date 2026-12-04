@@ -6,7 +6,9 @@ export const MemoryInputSchema = z
     kind: MemoryKindSchema,
     text: z.string().trim().min(1).max(300),
     expiresAt: z.iso.datetime().nullable(),
-    sourceLabel: z.enum(['手动记录', '手账留言', '共同约定', '我的打卡']).default('手动记录'),
+    sourceLabel: z
+      .enum(['手动记录', '手账留言', '共同约定', '约定心得', '我的打卡'])
+      .default('手动记录'),
   })
   .strict();
 export const MemoryEditSchema = z

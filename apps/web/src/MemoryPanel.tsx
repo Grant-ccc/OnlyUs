@@ -96,8 +96,18 @@ export function MemoryPanel({ embedded = false }: { embedded?: boolean }) {
     await run(async () => {
       const r = await transport('/api/journal');
       if (r.status !== 200) throw new Error('手账暂时无法读取。');
-      const { state } = JournalSnapshotSchema.parse(r.data);
+      const { state, published } = JournalSnapshotSchema.parse(r.data);
       setSources([
+        ...state.memos
+          .filter((m) => m.done && m.reflection?.trim())
+          .slice(-8)
+          .reverse()
+          .map((m) => ({
+            id: `reflection:${m.id}`,
+            text: `已完成约定「${m.text.slice(0, 60)}」${m.completedAt ? `（${new Date(m.completedAt).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' })}）` : ''}。我的心得：${m.reflection!.slice(0, 200)}`,
+            label: '约定心得' as const,
+            kind: 'ongoing' as const,
+          })),
         ...state.memos
           .filter((m) => !m.done)
           .slice(0, 8)
@@ -118,7 +128,9 @@ export function MemoryPanel({ embedded = false }: { embedded?: boolean }) {
           .reverse()
           .map(([id, r]) => ({
             id,
-            text: r.text,
+            text: published.some((p) => p.id === id)
+              ? `关于动态「${published.find((p) => p.id === id)!.text.slice(0, 60)}」，我的留言：${r.text}`
+              : `我的动态留言：${r.text}`,
             label: '手账留言' as const,
             kind: 'ongoing' as const,
           })),

@@ -11,6 +11,7 @@ const scene = (topic: string, ...captions: string[]): Scene => ({ topic, caption
 // Captions describe the same persisted event, with a personal response rather
 // than a status report. No extra people, places, purchases, weather or promises.
 export function shareScene(event: Event): Scene | undefined {
+  if (event.followup) return scene(`followup-${event.followup.kind}`, event.moment ?? event.text);
   const text = event.text,
     title = event.title;
   if (

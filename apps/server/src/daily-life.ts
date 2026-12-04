@@ -1,3 +1,4 @@
+import { continueSmallThings, type SmallThing } from './daily-continuity.js';
 import { refineShares, type RecentShare } from './daily-shares.js';
 import { randomUUID } from 'node:crypto';
 import type { DailyKind, DailySettings } from '@bys/shared';
@@ -8,6 +9,7 @@ export type Reading = NonNullable<LifeEvent['reading']>;
 export interface LifeContext {
   reading?: Reading;
   recentShares?: RecentShare[];
+  smallThings?: SmallThing[];
 }
 type Step = {
   title: string;
@@ -94,6 +96,7 @@ export function makeLivingPlan(
   random = Math.random,
 ): DailyPlan {
   const plan = evolveDailyLife(makeDailyPlan(day, settings), -Infinity, context, random);
+  continueSmallThings(plan, -Infinity, context.smallThings ?? [], random);
   refineShares(plan, -Infinity, context.recentShares ?? [], random);
   return plan;
 }
