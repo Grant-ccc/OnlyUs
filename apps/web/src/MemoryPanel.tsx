@@ -137,7 +137,7 @@ export function MemoryPanel({ embedded = false }: { embedded?: boolean }) {
   return (
     <section className="memory-page" aria-label="关于你的记忆">
       <header className="memory-heading">
-        <small>OUR LITTLE NOTES</small>
+        {!embedded && <small>OUR LITTLE NOTES</small>}
         {!embedded && <h1>关于你的记忆</h1>}
         <p>你确认的，才认真记下。</p>
       </header>

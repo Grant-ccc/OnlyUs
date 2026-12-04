@@ -393,7 +393,7 @@ export function App() {
     }
   }
   useEffect(() => {
-    if (!conversationId || service?.database !== 'connected') return;
+    if (page !== 'chat' || !conversationId || service?.database !== 'connected') return;
     let alive = true,
       busy = false;
     async function poll() {
@@ -427,7 +427,7 @@ export function App() {
       alive = false;
       clearInterval(timer);
     };
-  }, [conversationId, service?.database]);
+  }, [page, conversationId, service?.database]);
   useEffect(() => {
     if (page !== 'chat' || !conversationId) return;
     const root = historyRef.current;
@@ -1009,14 +1009,31 @@ export function App() {
       </>
     );
   }
-  function settingsRow(detail: SettingsDetail, icon: string, value?: string) {
+  const connectionTone = connected
+    ? 'ready'
+    : !loading && loadError && (!isAndroid() || connectionAddress)
+      ? 'error'
+      : 'neutral';
+  const connectionLabel = loading
+    ? '连接中'
+    : connected
+      ? '已连接'
+      : connectionTone === 'error'
+        ? '需检查'
+        : '未连接';
+  function settingsRow(detail: SettingsDetail, icon: string, value?: string, tone = 'neutral') {
     return (
       <button className="settings-row" onClick={() => openSettings(detail)}>
         <span className={`settings-row-icon settings-icon-${icon}`}>
           <Icon name={icon} />
         </span>
         <span className="settings-row-label">{settingsTitles[detail]}</span>
-        {value && <span className="settings-row-value">{value}</span>}
+        {value && (
+          <span className="settings-row-value" data-tone={tone}>
+            <i aria-hidden="true" />
+            {value}
+          </span>
+        )}
         <span className="settings-chevron" aria-hidden="true">
           ›
         </span>
@@ -1047,11 +1064,7 @@ export function App() {
           {!settingsDetail && (
             <>
               <div className="settings-list" aria-label="连接设置">
-                {settingsRow(
-                  'connection',
-                  'connection',
-                  loading ? '连接中' : connected ? '已连接' : '待连接',
-                )}
+                {settingsRow('connection', 'connection', connectionLabel, connectionTone)}
                 {isAndroid() &&
                   settingsRow('pairing', 'computer', connectionAddress ? '已配置' : '未配置')}
               </div>
@@ -1061,6 +1074,7 @@ export function App() {
                   'model',
                   'chat',
                   !connected ? '待连接' : aiEnabled ? '已配置' : '待配置',
+                  connected && aiEnabled ? 'ready' : 'neutral',
                 )}
                 {settingsRow('history', 'history')}
               </div>
@@ -1072,32 +1086,53 @@ export function App() {
           {settingsDetail === 'memory' && <MemoryPanel embedded />}
           {settingsDetail === 'connection' && (
             <section className="settings-group">
-              <h3>连接状态</h3>
+              <h3 className="settings-connection-state" data-tone={connectionTone}>
+                <i aria-hidden="true" />
+                {connected
+                  ? '电脑已连接'
+                  : loading
+                    ? '正在连接电脑'
+                    : connectionTone === 'error'
+                      ? '连接需要检查'
+                      : '尚未连接电脑'}
+              </h3>
               <p className="muted">
-                {statusText}
-                <br />
                 {isAndroid()
-                  ? '可用 EasyTier 跨网络连接，或使用同一 Wi-Fi；电脑需开机并保持服务运行。'
-                  : '电脑开发预览；手机版使用独立的 HTTPS 私人连接。'}
+                  ? '电脑开机并保持服务运行，就能继续查看和记录。跨网络时请同时开启 EasyTier。'
+                  : '电脑服务运行后，就能继续查看和记录。'}
               </p>
-              {loadError && <p className="connection-error">{loadError}</p>}
+              {loadError && (
+                <p className="connection-error" role="alert">
+                  {loadError}
+                </p>
+              )}
               <button
-                className="secondary full section-gap"
+                className="primary full settings-action"
                 disabled={loading || sending || replying || exporting}
                 onClick={() => void refresh()}
               >
                 重新连接与读取历史
               </button>
+              <details className="settings-disclosure">
+                <summary>连接详情</summary>
+                <p className="muted">{statusText}</p>
+                <p className="muted">
+                  可以通过 EasyTier 跨网络连接，或使用同一
+                  Wi-Fi。记录由电脑保存，连接中断时会保留已有内容。
+                </p>
+              </details>
             </section>
           )}
           {isAndroid() && settingsDetail === 'pairing' && (
             <section className="settings-group">
-              <h3>连接我的电脑</h3>
-              <p className="muted">
-                {connectionAddress || '尚未配置连接'}
-                <br />
-                在电脑生成连接配置后，完整粘贴到这里。这里不需要 DeepSeek 密钥。
-              </p>
+              <h3>让手机连上电脑</h3>
+              <p className="muted">把电脑生成的完整连接配置粘贴到下面，再保存即可。</p>
+              {connectionAddress && (
+                <details className="settings-disclosure">
+                  <summary>当前连接地址</summary>
+                  <p className="settings-address">{connectionAddress}</p>
+                </details>
+              )}
               <label className="connection-label">
                 电脑连接配置
                 <textarea
@@ -1121,7 +1156,7 @@ export function App() {
                 <p className="soft-note">请先在聊天页确认上一条消息的保存结果，再更换连接。</p>
               )}
               <button
-                className="secondary full section-gap"
+                className="primary full settings-action"
                 disabled={
                   !pairing.trim() || pairingBusy || sending || replying || exporting || !!outbox
                 }
@@ -1130,27 +1165,30 @@ export function App() {
                 {pairingBusy ? '正在连接…' : '保存并连接'}
               </button>
               {connectionAddress && (
-                <button
-                  className="text-button"
-                  disabled={pairingBusy || sending || replying || exporting || !!outbox}
-                  onClick={() => {
-                    void forgetConnection()
-                      .then(() => {
-                        requestEpoch.current++;
-                        setPairing('');
-                        setConnectionAddress('');
-                        setMessages([]);
-                        setLocalReadIds(new Set());
-                        setOutbox(null);
-                        setConversationId('');
-                        setService(null);
-                        setLoadError('连接已解除，请重新配置。');
-                      })
-                      .catch(() => setPairingError('无法解除连接，请重试。'));
-                  }}
-                >
-                  解除本机连接
-                </button>
+                <div className="settings-disconnect">
+                  <p className="muted">只解除这台手机的连接，聊天记录仍保存在电脑。</p>
+                  <button
+                    className="text-button"
+                    disabled={pairingBusy || sending || replying || exporting || !!outbox}
+                    onClick={() => {
+                      void forgetConnection()
+                        .then(() => {
+                          requestEpoch.current++;
+                          setPairing('');
+                          setConnectionAddress('');
+                          setMessages([]);
+                          setLocalReadIds(new Set());
+                          setOutbox(null);
+                          setConversationId('');
+                          setService(null);
+                          setLoadError('连接已解除，请重新配置。');
+                        })
+                        .catch(() => setPairingError('无法解除连接，请重试。'));
+                    }}
+                  >
+                    解除本机连接
+                  </button>
+                </div>
               )}
             </section>
           )}
@@ -1163,46 +1201,56 @@ export function App() {
                 日常记录、习惯打卡、备忘录与聊天，慢慢积累在这里。
               </p>
               <p className="soft-note">
-                连接结果以实时状态为准。数据库不可用时不会自动切到内存保存。
+                记录保存在你的电脑上。连接暂时中断时，已保存的内容仍会保留。
               </p>
             </section>
           )}
           {settingsDetail === 'model' && (
             <section className="settings-group">
-              <h3>文字模型</h3>
+              <h3>DeepSeek</h3>
               <p className="muted">
-                DeepSeek Flash · 非思考模式
-                <br />
                 {!connected
-                  ? '尚未读取到电脑的模型状态，请先连接电脑。'
+                  ? '连接电脑后，可以查看回复服务的状态。'
                   : aiEnabled
-                    ? '密钥已配置，实际可用性以调用结果为准。'
-                    : '等待在本机 .env.local 配置 DEEPSEEK_API_KEY。'}
+                    ? '回复服务已配置，可以继续和他说说话。'
+                    : '回复服务还未配置，请在电脑上完成设置。'}
               </p>
               {ai?.budget && (
-                <p className="muted">
-                  本月文字调用：约 ¥{ai.budget.spent.toFixed(4)} / ¥{ai.budget.limit.toFixed(2)}
-                  <br />
-                  进行中预留：¥{ai.budget.reserved.toFixed(4)}
-                  。按高峰无缓存价格保守估算；实际账单以 DeepSeek 为准。此额度不含图片与服务器。
-                </p>
+                <details className="settings-disclosure settings-budget">
+                  <summary>
+                    <span>本月用量</span>
+                    <span>
+                      约 ¥{ai.budget.spent.toFixed(4)} / ¥{ai.budget.limit.toFixed(2)}
+                    </span>
+                  </summary>
+                  <p className="muted">
+                    进行中的回复预留 ¥{ai.budget.reserved.toFixed(4)}
+                    。费用按高峰无缓存价格保守估算，实际账单以 DeepSeek 为准；不含图片与服务器费用。
+                  </p>
+                </details>
               )}
-              <p className="soft-note">
-                启用 AI 后，角色设定和最近一段对话会发送给 DeepSeek
-                生成回复。密钥仅在后端读取，不会返回页面或上传 GitHub。
-              </p>
+              <details className="settings-disclosure">
+                <summary>模型与隐私说明</summary>
+                <p className="muted">
+                  DeepSeek Flash · 非思考模式。配置状态以电脑为准，实际可用性以回复结果为准。
+                </p>
+                <p className="muted">
+                  生成回复时，必要的角色设定、对话、相关记忆和日常上下文会发送给
+                  DeepSeek。密钥只保存在电脑上。
+                </p>
+              </details>
             </section>
           )}
           {settingsDetail === 'history' && (
             <section className="settings-group">
               <h3>当前会话</h3>
               <p className="muted">
-                {conversations[0]?.title || '连接数据库后建立本地会话'}
+                {conversations[0]?.title || '连接电脑后查看聊天记录'}
                 <br />
-                聊天记录保存在本地数据库，不会上传 GitHub；启用模型后，必要上下文会发送给DeepSeek。
+                聊天记录保存在电脑上，可以导出一份文字备份。
               </p>
               <button
-                className="secondary full section-gap"
+                className="primary full settings-action"
                 disabled={!canExport}
                 onClick={() => void exportChat()}
               >
