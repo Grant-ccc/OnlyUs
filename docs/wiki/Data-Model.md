@@ -1,5 +1,7 @@
 # MySQL 数据模型草案
 
+> 2026-12-06：当前需求基线已锁定为 [Only Us PRD V1.0](Only_Us_PRD_V1.0.md)，原对话中已确认的详细业务规则继续有效，见[基线说明](Requirements-Baseline.md)。本文保留旧版设计与实现参考；后续设计按新基线推进，旧版差异不视为 V1.0 限制或已完成项。
+
 [返回首页](Home.md)
 
 状态：基础迁移 `001_initial.sql` 包含 users、characters、relationships、conversations、messages、budget_periods、generation_runs 七张表。本机与 CI MySQL 已验证基础存储；`002_ai_chat.sql` 新增回复关联、生成尝试、预算期间关联、Token 用量与失败码，本机模拟模型真库测试已通过。其余实体仍为草案。
