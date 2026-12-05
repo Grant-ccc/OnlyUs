@@ -2,7 +2,10 @@ const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const output=path.resolve(__dirname,'../../.local/screenshots/legacy-prototype');
 (async()=>{
+ await fs.mkdir(output,{recursive:true});
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'msedge'})});
  const page=await browser.newPage({viewport:{width:1440,height:1050},acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -10,7 +13,7 @@ const assert=require('node:assert/strict');
  try{
  await page.goto(pathToFileURL(path.join(__dirname,'index.html')).href);await page.waitForLoadState('networkidle');
  await page.evaluate(()=>{localStorage.removeItem('private-days-prototype-v1');location.reload()});await page.waitForLoadState('networkidle');
- await expectText('日常记录');await page.screenshot({path:path.join(__dirname,'桌面原型预览.png')});
+ await expectText('日常记录');await page.screenshot({path:path.join(output,'桌面原型预览.png')});
  await page.getByRole('tab',{name:'习惯打卡'}).click();await page.locator('[data-check="2"]').click();await expectText('今天已记录 1 次');
  await page.getByRole('button',{name:'＋ 添加自己的习惯'}).click();await page.getByLabel('习惯名称').fill('散步');await page.getByRole('button',{name:'添加习惯',exact:true}).click();await expectText('散步');
  await page.getByRole('tab',{name:'备忘录'}).click();await page.getByRole('button',{name:'＋ 课表 / 考试 / 待办'}).click();await page.getByLabel('内容',{exact:true}).fill('算法考试');await page.getByLabel('日期与时间').fill('2026-10-20T09:00');await page.getByRole('button',{name:'保存安排'}).click();await expectText('算法考试');
@@ -24,13 +27,13 @@ const assert=require('node:assert/strict');
  await page.getByRole('button',{name:'现在想找你',exact:true}).click();await page.locator('.chat-banner').filter({hasText:'正在陪伴你'}).waitFor({state:'visible'});await page.getByRole('button',{name:'结束陪伴',exact:true}).click();assert.equal(await page.getByText('正在陪伴你',{exact:true}).count(),0);
  await page.getByRole('button',{name:'回忆',exact:true}).click();await page.getByRole('button',{name:'留下一张回忆',exact:true}).click();await expectText('本周 2 / 2');await page.getByRole('button',{name:'留下一张回忆',exact:true}).click();assert.equal(await page.locator('.photo-card').count(),4);
  await page.locator('#desktop-controls [data-demo="budget"]').click();await expectText('本月额度已到上限');assert.equal(await page.getByLabel('聊天消息').isDisabled(),true);
- await page.locator('#desktop-controls [data-demo="normal"]').click();await page.locator('.topbar [data-go="settings"]').click();const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'导出备份',exact:true}).click();const download=await downloadPromise;await download.saveAs(path.join(__dirname,'测试备份.json'));
- await page.locator('#desktop-controls [data-demo="reset"]').click();await page.getByRole('button',{name:'确认重置示例'}).click();await page.locator('.topbar [data-go="settings"]').click();await page.locator('#restore-file').setInputFiles(path.join(__dirname,'测试备份.json'));await page.getByRole('button',{name:'确认替换',exact:true}).click();assert.equal(await page.getByLabel('他怎么称呼你').inputValue(),'小同学');
+ await page.locator('#desktop-controls [data-demo="normal"]').click();await page.locator('.topbar [data-go="settings"]').click();const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'导出备份',exact:true}).click();const download=await downloadPromise;await download.saveAs(path.join(output,'测试备份.json'));
+ await page.locator('#desktop-controls [data-demo="reset"]').click();await page.getByRole('button',{name:'确认重置示例'}).click();await page.locator('.topbar [data-go="settings"]').click();await page.locator('#restore-file').setInputFiles(path.join(output,'测试备份.json'));await page.getByRole('button',{name:'确认替换',exact:true}).click();assert.equal(await page.getByLabel('他怎么称呼你').inputValue(),'小同学');
  // Restore the clean example so the delivered preview has no test data.
  await page.locator('#desktop-controls [data-demo="reset"]').click();await page.getByRole('button',{name:'确认重置示例'}).click();
- await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(__dirname,'手机原型预览.png')});
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(output,'手机原型预览.png')});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
- await page.getByRole('button',{name:'聊天',exact:true}).click();await page.screenshot({path:path.join(__dirname,'手机聊天预览.png')});
+ await page.getByRole('button',{name:'聊天',exact:true}).click();await page.screenshot({path:path.join(output,'手机聊天预览.png')});
  assert.equal(await page.getByLabel('聊天消息').isVisible(),true);
  assert.deepEqual(errors,[]);console.log('PASS: navigation, habits, schedules, persistence, memory edit/delete, promise, item event, busy batch reply, retry, companion, photo limit, budget stop, export/restore, 390px layout; no page errors.');
  }finally{await browser.close()}

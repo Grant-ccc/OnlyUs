@@ -17,6 +17,7 @@
 | 页面 | 内容 |
 | --- | --- |
 | [Only Us PRD V1.0](Only_Us_PRD_V1.0.md) | 当前需求基线原文 |
+| [项目结构](Project-Structure.md) | 目录职责、历史资料归档和脚本入口 |
 | [需求基线说明](Requirements-Baseline.md) | 与已确认决策的关系、旧版差异和后续状态 |
 | [12 月 4 日手机反馈](Mobile-Feedback-20261204.md) | 表情即时反馈、连续发送、红点隔离与分享去重 |
 | [12 月 1 日手机修订](Mobile-Feedback-20261201.md) | 固定头像、统一底栏、冷却与已读、十分钟会话分段及物品待选 |
@@ -61,9 +62,9 @@ React、TypeScript、MySQL 已选定；后端采用 Node.js + Fastify，数据�
 ## 文档来源与维护
 
 - [项目仓库](https://github.com/Grant-ccc/by-your-side)
-- [人物辅助资料](https://github.com/Grant-ccc/by-your-side/blob/main/李泽言角色辅助资料.md)
-- [交互原型目录](https://github.com/Grant-ccc/by-your-side/tree/main/原型)
-- [暖红效果图](https://github.com/Grant-ccc/by-your-side/tree/main/效果图_暖红版)
+- [人物辅助资料](https://github.com/Grant-ccc/by-your-side/blob/main/docs/reference/李泽言角色辅助资料.md)
+- [交互原型目录](https://github.com/Grant-ccc/by-your-side/tree/main/prototypes/legacy)
+- [暖红效果图](https://github.com/Grant-ccc/by-your-side/tree/main/design/mockups/warm-red)
 
 `docs/wiki/` 是公开技术与产品文档源，GitHub Wiki 是发布副本。只描述应用能力，不收录个人身份、真实日程、私聊、个人外貌或私人关系经历。修改先进入主仓库，再同步 Wiki，避免两份各自演进。已实现内容与后续规划按当前状态分别标明。
 

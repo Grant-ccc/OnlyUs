@@ -2,20 +2,24 @@
 
 [返回首页](Home.md)
 
-## 当前能运行的内容
+## 目录与入口
 
-现有应用是 `原型/` 内的无构建依赖网页。双击 `原型/在你身边-原型.html` 可离线体验；或在仓库根目录运行：
+目录职责与本轮路径调整见[项目结构](Project-Structure.md)。正式工程入口为 `apps/web/` 与 `apps/server/`；下节为保留的历史 HTML 原型，不代表当前 PRD 范围。常用工具按用途见仓库 `scripts/README.md`。
+
+## 历史原型
+
+历史原型是 `prototypes/legacy/` 内的无构建依赖网页。双击 `prototypes/legacy/在你身边-原型.html` 可离线体验；或在仓库根目录运行：
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-在本电脑打开 `http://127.0.0.1:8000/原型/`。本机地址不是手机外网链接。
+在本电脑打开 `http://127.0.0.1:8000/prototypes/legacy/`。本机地址不是手机外网链接。
 
 修改原型源码后：
 
 ```sh
-python 原型/打包原型.py
+python prototypes/legacy/打包原型.py
 ```
 
 旧原型的检查命令：
@@ -42,7 +46,7 @@ database/
 docs/
   wiki/             Wiki 文档源
 scripts/            文档同步、开发辅助
-原型/                保留既有设计与交互参考
+prototypes/legacy/  保留既有设计与交互参考
 ```
 
 安卓工程位于 `apps/web/android/`，使用 Capacitor 8.4.3、JDK 21 和 Android SDK 36。GitHub Actions 已完成 Java 检查与 APK 编译，本机仍未安装安卓 SDK。安装、`setup:lan`、`dev:lan` 与安全边界见[安卓局域网连接](Android-LAN.md)。

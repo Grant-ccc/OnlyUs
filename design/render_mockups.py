@@ -2,7 +2,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 import math
 
-OUT=Path(__file__).parent/'效果图_暖红版'
+OUT=Path(__file__).resolve().parent/'mockups'/'warm-red'
 OUT.mkdir(exist_ok=True)
 S=2; W=480; H=1040
 C={'wine':'#A33232','deep':'#692B27','rose':'#C77F73','pink':'#F3D9D0','pale':'#FBEDE5','paper':'#FFFBF5','ink':'#493A35','muted':'#947D73','line':'#EAC9BB','green':'#687F70','char':'#49403C'}

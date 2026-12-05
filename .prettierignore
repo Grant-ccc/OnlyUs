@@ -3,5 +3,5 @@ node_modules/
 .local/
 .wiki-checkout/
 .wiki-export/
-原型/
+prototypes/legacy/
 package-lock.json

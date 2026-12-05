@@ -13,6 +13,7 @@
 - [开发路线](Roadmap.md)
 - [MySQL 数据模型](Data-Model.md)
 - [接口草案](API-Design.md)
+- [项目结构](Project-Structure.md)
 - [开发与交付](Development.md)
 - [DeepSeek 聊天配置](AI-Setup.md)
 - [李泽言人设样本](Character-Samples.md)

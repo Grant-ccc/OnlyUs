@@ -8,8 +8,8 @@ __pycache__/
 *.py[cod]
 .DS_Store
 Thumbs.db
-原型/测试备份.json
-原型/preview.png
+prototypes/legacy/测试备份.json
+prototypes/legacy/preview.png
 *-原型备份.json
 playwright-report/
 test-results/
