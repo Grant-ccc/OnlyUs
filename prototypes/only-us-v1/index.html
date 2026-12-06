@@ -3,18 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Only Us · Chat 与设置静态稿</title>
+    <title>Only Us · 本地静态设计稿</title>
+    <link rel="icon" href="brand.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="companion.css" />
+    <script src="companion.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
     <header class="review-header">
       <div class="eyebrow">Only Us <span>静态设计 · 本地稿</span></div>
-      <h1>Chat 与设置</h1>
-      <p>沿用下载稿，继续上次的两处调整：消息菜单贴近选中气泡；TXT 导出直接衔接系统保存／分享。</p>
-      <div class="review-tools"><a href="#all" id="show-all">查看全部状态</a><span>界面内按钮仅用于静态展示，尚未连接交互。</span></div>
+      <h1 id="review-title">Feed</h1>
+      <p>沿用下载稿与已确认修订，在本地继续逐组审阅。画板外可筛选或单独查看；界面内仍为静态示例。</p>
+      <nav class="review-tools" aria-label="静态稿模块筛选">
+        <a href="#group/feed">Feed</a><a href="#group/plan">共同计划</a><a href="#group/memory">记忆管理</a><a href="#group/chat">Chat 与设置</a><a href="#all" id="show-all">全部状态</a>
+      </nav>
     </header>
-    <main class="gallery" id="gallery" aria-label="六个静态界面"></main>
-    <footer class="review-footer">Only Us PRD V1.0 · 合成设计示例 · 2026.12.07<br />当前仅迁移 Chat 与设置；Feed、记忆和计划仍以原稿为对照。</footer>
+    <main class="gallery" id="gallery" aria-label="本地静态设计状态"></main>
+    <footer class="review-footer">Only Us PRD V1.0 · 合成设计示例 · 2026.12.07<br />本轮迁移主要页面及已确认的操作浮层；精选、成长时间轴与日历展开稿仍待迁移，空白／失败／离线状态另批推进。</footer>
   </body>
 </html>

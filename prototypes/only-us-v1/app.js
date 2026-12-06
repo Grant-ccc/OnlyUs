@@ -14,7 +14,7 @@ const icons = {
 const svg = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const status = () => '<div class="status"><span>9:41</span><div class="system-icons"><i class="signal"></i><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 5Q10-2 18 5M5 8q5-4 10 0M8 11q2-2 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14" r="1.4"/></svg><i class="battery"></i></div></div>';
 const home = () => '<div class="home-indicator"></div>';
-const nav = () => `<nav class="bottom-nav" aria-label="应用导航">${[['feed', 'Feed'], ['plan', '共同计划'], ['chat', 'Chat'], ['settings', '设置']].map(([key, label]) => `<div class="nav-item ${key === 'chat' ? 'active' : ''}">${svg(key)}<span>${label}</span></div>`).join('')}</nav>${home()}`;
+const nav = (active = 'chat') => `<nav class="bottom-nav" aria-label="应用导航">${[['feed', 'Feed'], ['plan', '共同计划'], ['chat', 'Chat'], ['settings', '设置']].map(([key, label]) => `<div class="nav-item ${key === active ? 'active' : ''}">${svg(key)}<span>${label}</span>${key === 'chat' && active !== 'chat' ? '<b class="unread-badge">2</b>' : ''}</div>`).join('')}</nav>${home()}`;
 const chatHeader = () => `<div class="chat-header"><div><strong>李泽言</strong><small>生活状态未更新</small></div>${svg('history')}</div>`;
 const titleHeader = title => `<div class="page-header">${svg('back')}<strong>${title}</strong></div>`;
 
@@ -48,25 +48,34 @@ function model() {
   const bars = [4, 2, 1, 8, 23, 36, 34, 18].map((v, i) => `<div class="bar-col"><i style="height:${v * 4}px"></i><span>${String(i * 3).padStart(2, '0')}</span></div>`).join('');
   return `<div class="phone model-phone">${status()}${titleHeader('文字模型')}<div class="model-content"><div class="model-kicker"><span>当前连接的 AI</span><span>示例数据</span></div><div class="model-name"><strong>模型 A</strong><span>切换模型</span></div><div class="connected">已连接</div><hr /><div class="metrics">${metric('累计开销', '¥ 128.60')}${metric('今日开销', '¥ 3.28')}</div><hr /><div class="section-title"><strong>当日调用量</strong><span>12月6日</span></div><div class="metrics usage">${metric('调用次数', '126 次')}${metric('Token 用量', '84.2k')}</div><div class="chart"><div class="axis"><span>40</span><span>20</span><span>0</span></div><div class="bars">${bars}</div></div><small class="chart-caption">每 3 小时汇总 · 单位：次</small></div><div class="shade"></div><section class="model-picker floating"><header><strong>选择模型</strong><span>关闭</span></header><div class="model-option"><span>模型 A</span><i class="radio chosen"></i></div><div class="model-option"><span>模型 B</span><i class="radio"></i></div></section>${home()}</div>`;
 }
-function history() {
+function renderHistory() {
   return `<div class="phone history-phone">${status()}${titleHeader('聊天记录')}<div class="date-entry">${svg('calendar')}<strong>按日期查看</strong><span>选择日期</span></div><section class="history-list"><small>2026年12月</small><div class="history-day"><div><strong>12月6日 · 星期日</strong><p>那你要负责提醒我。</p></div><span>查看</span></div></section><div class="export-entry"><strong>导出聊天记录</strong><span>TXT</span></div><div class="clear-history"><small>清空聊天记录后，长期记忆仍会保留。</small><div>清空聊天记录</div></div>${home()}</div>`;
 }
-const states = [
+const chatStates = [
   { id: 'feed-context', title: 'Feed 动态分享到 Chat', render: () => chat('feed') },
   { id: 'message-menu', title: '消息长按 · 复制／引用', render: () => chat('menu'), note: '菜单位于目标气泡上方；边框标明当前操作对象。' },
   { id: 'quote-draft', title: '引用消息 · 输入状态', render: () => chat('draft') },
   { id: 'quote-sent', title: '引用消息 · 发送后', render: () => chat('sent') },
   { id: 'model-picker', title: '选择已开放模型', render: model, note: '模型名称、金额与统计均为设计示例。' },
-  { id: 'history-export', title: '聊天记录导出入口', render: history, note: '后续点击入口直接调用系统保存／分享，不再弹出应用内确认。' },
+  { id: 'history-export', title: '聊天记录导出入口', render: renderHistory, note: '后续点击入口直接调用系统保存／分享，不再弹出应用内确认。' },
 ];
+const states = [...companionStates, ...chatStates.map(state => ({ ...state, group: 'chat' }))];
+const groupTitles = { feed: 'Feed', plan: '共同计划', memory: '记忆管理', chat: 'Chat 与设置' };
 const gallery = document.getElementById('gallery');
-gallery.innerHTML = states.map((state, i) => `<section class="state-card" id="${state.id}"><header class="state-heading"><h2><span>${String(i + 1).padStart(2, '0')}</span>${state.title}</h2><a href="#${state.id}" aria-label="单独查看${state.title}">单独查看 ↗</a></header><div class="device">${state.render()}</div>${state.note ? `<p class="state-note">${state.note}</p>` : ''}</section>`).join('');
+gallery.innerHTML = states.map((state, i) => `<section class="state-card" id="${state.id}" data-group="${state.group}"><header class="state-heading"><h2><span>${String(i + 1).padStart(2, '0')}</span>${state.title}</h2><a href="#${state.id}" aria-label="单独查看${state.title}">单独查看 ↗</a></header><div class="device">${state.render()}</div>${state.note ? `<p class="state-note">${state.note}</p>` : ''}</section>`).join('');
 
 // Review navigation only. It does not implement in-app interaction.
 function selectView() {
-  const selected = location.hash.slice(1);
-  document.body.classList.toggle('focused', states.some(state => state.id === selected));
-  for (const card of gallery.children) card.hidden = document.body.classList.contains('focused') && card.id !== selected;
+  const selected = location.hash.slice(1) || 'group/feed';
+  const focused = states.find(state => state.id === selected);
+  const group = selected.startsWith('group/') && groupTitles[selected.slice(6)] ? selected.slice(6) : null;
+  document.body.classList.toggle('focused', !!focused);
+  for (const card of gallery.children) card.hidden = focused ? card.id !== selected : group ? card.dataset.group !== group : false;
+  document.getElementById('review-title').textContent = focused ? focused.title : groupTitles[group] || '全部静态稿';
+  document.querySelectorAll('.review-tools a').forEach(link => {
+    if (link.hash === `#${selected}`) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
   requestAnimationFrame(resizeDevices);
 }
 function resizeDevices() {
