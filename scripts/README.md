@@ -9,6 +9,7 @@
 | MySQL | `npm run db:up`、`db:migrate`、`db:check`、`test:db` | `test-db.mjs`；真库检查使用隔离测试环境 |
 | 备份与恢复 | `npm run db:backup`、`db:restore`、`test:backup` | `db_backup.py`、`test_backup.py`；恢复前按文档确认目标 |
 | 网页检查 | `npm run test:web`、`test:local-chat` | `check-web.cjs`、`check-local-chat.cjs` |
+| Only Us V1 交互原型 | `node scripts/check-only-us-interactions.cjs` | 先按 `prototypes/only-us-v1/README.md` 启动 4176 预览服务；仅合成数据，Edge 浏览器检查 |
 | 界面专项 | `node scripts/check-*.cjs` 中的具体文件 | 按其文件头的地址、服务与数据要求单独运行，不用通配符批量执行 |
 | 手机连接 | `npm run setup:lan`、`dev:lan`、`test:lan` | `setup-lan.mjs`、`check-lan.mjs` |
 | EasyTier | `npm run setup:easytier`、`start:easytier`、`test:easytier` | 当前私人连接方式；软件仅安装至 D 盘 |

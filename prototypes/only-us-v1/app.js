@@ -62,7 +62,7 @@ const chatStates = [
 const states = [...companionStates, ...chatStates.map(state => ({ ...state, group: 'chat' })), ...completionStates];
 const groupTitles = { feed: 'Feed', plan: '共同计划', memory: '记忆管理', chat: 'Chat 与设置' };
 const gallery = document.getElementById('gallery');
-gallery.innerHTML = states.map((state, i) => `<section class="state-card" id="${state.id}" data-group="${state.group}"><header class="state-heading"><h2><span>${String(i + 1).padStart(2, '0')}</span>${state.title}</h2><a href="#${state.id}" aria-label="单独查看${state.title}">单独查看 ↗</a></header><div class="device">${state.render()}</div>${state.note ? `<p class="state-note">${state.note}</p>` : ''}</section>`).join('');
+if (gallery) gallery.innerHTML = states.map((state, i) => `<section class="state-card" id="${state.id}" data-group="${state.group}"><header class="state-heading"><h2><span>${String(i + 1).padStart(2, '0')}</span>${state.title}</h2><a href="#${state.id}" aria-label="单独查看${state.title}">单独查看 ↗</a></header><div class="device">${state.render()}</div>${state.note ? `<p class="state-note">${state.note}</p>` : ''}</section>`).join('');
 
 // Review navigation only. It does not implement in-app interaction.
 function selectView() {
@@ -83,6 +83,8 @@ function resizeDevices() {
     if (device.offsetWidth) device.style.setProperty('--scale', device.offsetWidth / 390);
   });
 }
-window.addEventListener('hashchange', selectView);
-new ResizeObserver(resizeDevices).observe(gallery);
-selectView();
+if (gallery) {
+  window.addEventListener('hashchange', selectView);
+  new ResizeObserver(resizeDevices).observe(gallery);
+  selectView();
+}
