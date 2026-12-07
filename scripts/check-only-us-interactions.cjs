@@ -196,7 +196,7 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
           assert.equal(await dialog().count(), 0);
           await page.screenshot({ path: `.local/screenshots/only-us-v1/live-reactions-${width}.png`, fullPage: true });
           await page.keyboard.press('Escape');
-          await page.locator('[data-post-id="reading"] [data-action="comments"]').click();
+          await page.locator('[data-post-id="reading"] .post-actions [data-action="comments"]').click();
           await page.locator('[data-post-id="reading"] [data-action="comment-add"]').click();
           await page.getByRole('textbox', { name: '写下回应', exact: true }).fill('就在这条动态下面回应。');
           await page.screenshot({ path: `.local/screenshots/only-us-v1/live-inline-response-${width}.png`, fullPage: true });
@@ -213,5 +213,10 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     }
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
     console.log('PASS: drafts, failures, comments/quota, deletion links, featured, plans/dates, chat/quotes/queue/read/retry/history/export, memory, model, responsive/focus, no external requests.');
+  } catch (error) {
+    console.error(JSON.stringify({ url: page.url(), pageErrors: errors, external }));
+    await fs.mkdir('.local/screenshots/only-us-v1', { recursive: true });
+    await page.screenshot({ path: '.local/screenshots/only-us-v1/interaction-failure.png', fullPage: true }).catch(() => {});
+    throw error;
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

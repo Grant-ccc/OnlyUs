@@ -6,6 +6,10 @@
 
 ## 本页交互演示
 
+已接入项目技能 [`only-us-static-to-interactive`](../../.agents/skills/only-us-static-to-interactive/SKILL.md)，负责协调 `screenshot-to-code` 视觉还原与 `figma-to-prototype` 交互串联。两个上游固定版本原件安装在 `D:/Apps/CodexSkills/OnlyUs/`，未复制进代码仓库。Codex 后续可通过 `$only-us-static-to-interactive` 使用项目规则；其他机器需先按技能记录的来源准备上游文件。
+
+首批 Feed 对照修正发布按钮尺寸、时间字号、自己的头像底色、收起时的角色回复摘要和书店动态原稿分段。执行 `node scripts/check-only-us-feed-visual.cjs` 会生成静态／交互截图、最新表情及行内回应截图和 `comparison.html`／`metrics.json`，输出在 `.local/screenshots/only-us-v1/feed-comparison/`。仅比较选定的共用视觉参数，示例记录数量、评论计数以及后来批准的交互变更单独说明，不将结果声称为整页像素相同。
+
 本轮反馈修订：表情栏锚定在被点击爱心下方，不遮暗整页；新回应和评论编辑均在对应评论区输入，不弹编辑浮窗，草稿在本页切换／收起后保留。已精选动态使用从页边垂下的实色书签。修复按钮通用样式覆盖原稿边框、内边距和字号的问题，恢复计划勾选、设置行图标与留白、底栏字号；Chat 气泡按内容收紧，日期与已读位置沿用静态稿。
 
 - 四项底部导航、设置子页、浮窗、取消／返回、未保存输入保护；Feed 发布、自有内容编辑删除、六表情、原地两轮评论、转 Chat 上下文。
