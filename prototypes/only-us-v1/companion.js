@@ -61,7 +61,7 @@ function planCard(title, description, deadline) {
   return `<article class="plan-card"><header><i class="completion-circle"></i><strong>${title}</strong></header><p>${description}</p><footer><span>截止 ${deadline}</span><strong>查看计划 ›</strong></footer></article>`;
 }
 function planContent() {
-  return `<div class="plan-content"><section class="plan-intro"><h3>把「以后」写进生活。</h3><p>不赶进度，一起把想做的事慢慢完成。</p></section><div class="plan-filters"><span class="current">未完成 · 2</span><span>已完成 · 1</span></div>${planCard('一起去旧书店', '找一本彼此想推荐的书。', '12月12日')}${planCard('试着做一次焦糖布丁', '这次换我来，你负责指导。', '12月20日')}<article class="completed-plan"><strong>✓ 做一顿不看菜谱的晚餐</strong><time>已完成 · 12月3日</time><p>心得「盐放多了一点，但我们都吃完了。」</p></article></div>`;
+  return `<div class="plan-content"><section class="plan-intro"><h3>把「以后」写进生活。</h3><p>不赶进度，一起把想做的事慢慢完成。</p></section><div class="plan-filters"><span class="current">全部 · 3</span><span>未完成 · 2</span><span>已完成 · 1</span></div>${planCard('一起去旧书店', '找一本彼此想推荐的书。', '12月12日')}${planCard('试着做一次焦糖布丁', '这次换我来，你负责指导。', '12月20日')}<article class="completed-plan"><strong>✓ 做一顿不看菜谱的晚餐</strong><time>已完成 · 12月3日</time><p>心得「盐放多了一点，但我们都吃完了。」</p></article></div>`;
 }
 function planDetail(saved = false) {
   return `<section class="plan-detail floating ${saved ? 'saved-detail' : ''}"><header><span>${saved ? '已完成 · 12月3日' : '未完成'}</span><span>关闭</span></header><h3>${saved ? '做一顿不看菜谱的晚餐' : '试着做一次焦糖布丁'}</h3>${saved ? '' : '<div class="deadline-line"><span>截止日期</span><strong>12月20日</strong></div><p class="plan-description">这次换我来，你负责指导。</p>'}<div class="thoughts-title"><strong>心得</strong><span>${saved ? '编辑' : '记录心得'}</span></div><p class="thoughts-content ${saved ? '' : 'placeholder'}">${saved ? '盐放多了一点，但我们都吃完了。<br />下次先尝一口，再决定要不要加盐。' : '暂无心得'}</p>${saved ? '' : '<div class="wide-action">标记为完成</div>'}</section>`;
@@ -89,7 +89,7 @@ function memoryDetail() {
   return '<section class="memory-detail floating"><header><small>偏好</small><span>关闭</span></header><h3>咖啡里不放糖</h3><p>你说，比起甜味，<br />更喜欢咖啡原本的味道。</p><footer><span class="danger">删除</span><strong class="solid-action">修改／纠正</strong></footer></section>';
 }
 function memoryConflict() {
-  return '<section class="memory-conflict floating"><header><h3>确认这项偏好</h3><span>关闭</span></header><small>原记忆</small><p>喝咖啡不加糖</p><hr /><small>待确认</small><p>现在喝咖啡会加一勺糖</p><footer><span>保留原记忆</span><strong class="solid-action">更新当前偏好</strong></footer></section>';
+  return '<section class="memory-conflict floating"><header><h3>确认这项偏好</h3><span>关闭</span></header><small>原记忆</small><p>喝咖啡不加糖</p><hr /><small>待确认</small><p>现在喝咖啡会加一勺糖</p><div class="temporary-choice">只是这段时间</div><footer><span>保留原记忆</span><strong class="solid-action">更新当前偏好</strong></footer></section>';
 }
 function memoryScreen(state = 'home') {
   let overlay = state === 'home' ? '' : lightShade();

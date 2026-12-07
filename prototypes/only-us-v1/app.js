@@ -14,7 +14,7 @@ const icons = {
 const svg = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const status = () => '<div class="status"><span>9:41</span><div class="system-icons"><i class="signal"></i><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 5Q10-2 18 5M5 8q5-4 10 0M8 11q2-2 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14" r="1.4"/></svg><i class="battery"></i></div></div>';
 const home = () => '<div class="home-indicator"></div>';
-const nav = (active = 'chat') => `<nav class="bottom-nav" aria-label="应用导航">${[['feed', 'Feed'], ['plan', '共同计划'], ['chat', 'Chat'], ['settings', '设置']].map(([key, label]) => `<div class="nav-item ${key === active ? 'active' : ''}">${svg(key)}<span>${label}</span>${key === 'chat' && active !== 'chat' ? '<b class="unread-badge">2</b>' : ''}</div>`).join('')}</nav>${home()}`;
+const nav = (active = 'chat', feedNew = false) => `<nav class="bottom-nav" aria-label="应用导航">${[['feed', 'Feed'], ['plan', '共同计划'], ['chat', 'Chat'], ['settings', '设置']].map(([key, label]) => `<div class="nav-item ${key === active ? 'active' : ''}">${svg(key)}<span>${label}</span>${key === 'chat' && active !== 'chat' ? '<b class="unread-badge">2</b>' : ''}${key === 'feed' && feedNew ? '<i class="feed-new-dot"></i>' : ''}</div>`).join('')}</nav>${home()}`;
 const chatHeader = () => `<div class="chat-header"><div><strong>李泽言</strong><small>生活状态未更新</small></div>${svg('history')}</div>`;
 const titleHeader = title => `<div class="page-header">${svg('back')}<strong>${title}</strong></div>`;
 
@@ -59,7 +59,7 @@ const chatStates = [
   { id: 'model-picker', title: '选择已开放模型', render: model, note: '模型名称、金额与统计均为设计示例。' },
   { id: 'history-export', title: '聊天记录导出入口', render: renderHistory, note: '后续点击入口直接调用系统保存／分享，不再弹出应用内确认。' },
 ];
-const states = [...companionStates, ...chatStates.map(state => ({ ...state, group: 'chat' }))];
+const states = [...companionStates, ...chatStates.map(state => ({ ...state, group: 'chat' })), ...completionStates];
 const groupTitles = { feed: 'Feed', plan: '共同计划', memory: '记忆管理', chat: 'Chat 与设置' };
 const gallery = document.getElementById('gallery');
 gallery.innerHTML = states.map((state, i) => `<section class="state-card" id="${state.id}" data-group="${state.group}"><header class="state-heading"><h2><span>${String(i + 1).padStart(2, '0')}</span>${state.title}</h2><a href="#${state.id}" aria-label="单独查看${state.title}">单独查看 ↗</a></header><div class="device">${state.render()}</div>${state.note ? `<p class="state-note">${state.note}</p>` : ''}</section>`).join('');
