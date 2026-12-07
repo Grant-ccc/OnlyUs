@@ -34,10 +34,13 @@
     ], model: '模型 A', feedNew: true,
   });
   let data = seed();
+  const commentDrafts = new Map(), commentEditors = new Set();
+  let reactionPost = null;
   const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 10, jump: null, generation: null, newMessages: false };
   let generationTimer = null, toastTimer = null, closingModal = false, previousFocus = null, afterClose = null;
   const day = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(value ? new Date(value) : new Date());
   const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+  const chatDayLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(`${value}T12:00:00+08:00`));
   const getPost = key => data.posts.find(p => p.id === key);
   const getPlan = key => data.plans.find(p => p.id === key);
   const getMemory = key => data.memories.find(m => m.id === key);
@@ -60,6 +63,7 @@
     if (dirty()) { ui.modal = { type: 'discard', back: ui.modal, route }; renderModal(); return; }
     if (ui.modal) { closeModal(); return; }
     rememberScroll();
+    reactionPost = null;
     history.pushState({ route }, '', `#${route}`); ui.route = route;
     if (route === 'chat') data.messages.filter(m => m.author === 'role').forEach(m => m.read = true);
     if (route === 'feed') data.feedNew = false;
@@ -112,10 +116,17 @@
   function comments(post) {
     if (!ui.expanded.has(post.id)) return '';
     const canReply = post.next === 'you' && post.turns.you < 2;
-    return `<section class="inline-comments"><header><strong>评论</strong><small>${post.comments.length} 条</small>${button('收起', 'comments', `data-id="${post.id}"`)}</header>${post.comments.map(c => `<article class="inline-comment"><div class="avatar">${c.author === 'you' ? '你' : '言'}</div><div><header><strong>${c.author === 'you' ? '你' : '李泽言'}</strong>${c.author === 'you' ? iconButton('more', '管理我的评论', 'comment-menu', `data-post="${post.id}" data-id="${c.id}"`) : ''}</header><p>${multiline(c.text)}</p></div></article>`).join('')}${canReply ? button(post.turns.you ? '再回应一句…' : '写下回应…', 'comment-add', `data-id="${post.id}"`, 'inline-reply') : post.turns.you >= 2 && post.turns.role >= 2 ? button('去 Chat 继续聊', 'share-post', `data-id="${post.id}"`, 'inline-chat') : '<small class="waiting-reply">等待对方回应</small>'}</section>`;
+    return `<section class="inline-comments"><header><strong>评论</strong><small>${post.comments.length} 条</small>${button('收起', 'comments', `data-id="${post.id}"`)}</header>${post.comments.map(c => `<article class="inline-comment"><div class="avatar">${c.author === 'you' ? '你' : '言'}</div><div><header><strong>${c.author === 'you' ? '你' : '李泽言'}</strong>${c.author === 'you' ? iconButton('more', '管理我的评论', 'comment-menu', `data-post="${post.id}" data-id="${c.id}"`) : ''}</header><p>${multiline(c.text)}</p></div></article>`).join('')}${commentEditors.has(post.id) ? inlineResponse(post) : canReply ? button(post.turns.you ? '再回应一句…' : '写下回应…', 'comment-add', `data-id="${post.id}"`, 'inline-reply') : post.turns.you >= 2 && post.turns.role >= 2 ? button('去 Chat 继续聊', 'share-post', `data-id="${post.id}"`, 'inline-chat') : '<small class="waiting-reply">等待对方回应</small>'}</section>`;
+  }
+  function inlineResponse(post) {
+    const draft = commentDrafts.get(post.id) || { text: '' };
+    return `<form class="inline-response" data-post="${post.id}"><textarea aria-label="${draft.id ? '编辑评论' : '写下回应'}" placeholder="写下回应…" rows="2">${esc(draft.text)}</textarea>${draft.error ? `<p class="dialog-error" role="alert">${esc(draft.error)}</p>` : ''}<footer>${button('取消', 'comment-cancel', `data-id="${post.id}"`)}<button type="submit" ${draft.text.trim() ? '' : 'disabled'}>${draft.id ? '保存' : '发送'}</button></footer></form>`;
+  }
+  function reactionPicker(post) {
+    return `<div class="reaction-anchor">${button(post.reactions.you || companionIcon('heart'), 'reactions', `data-id="${post.id}" aria-label="回应动态" aria-expanded="${reactionPost === post.id}"`, 'icon-button')}${reactionPost === post.id ? `<div class="reaction-popover" role="group" aria-label="表情回应"><div class="reaction-options">${['❤️', '😊', '😂', '😮', '😢', '👍'].map(emoji => button(emoji, 'react', `data-id="${post.id}" data-emoji="${emoji}" aria-label="回应 ${emoji}" aria-pressed="${post.reactions.you === emoji}"`)).join('')}</div>${post.reactions.you ? button('取消回应', 'react', `data-id="${post.id}" data-emoji=""`, 'reaction-remove') : ''}</div>` : ''}</div>`;
   }
   function renderPost(post) {
-    return `<article class="timeline-post" data-post-id="${post.id}"><header><div class="avatar">${post.author === 'you' ? '你' : '言'}</div><strong>${post.author === 'you' ? '你' : '李泽言'}</strong><time>· ${timeLabel(post.time)}</time>${post.special ? companionIcon('bookmark', 'special-mark') : ''}${post.author === 'you' ? iconButton('more', '管理我的动态', 'post-menu', `data-id="${post.id}"`) : ''}</header><p class="post-body">${multiline(post.text)}</p><div class="post-actions">${post.author === 'you' ? `<span class="received-heart" aria-label="角色的表情回应">${post.reactions.role || companionIcon('heart')}</span>` : button(post.reactions.you || companionIcon('heart'), 'reactions', `data-id="${post.id}" aria-label="回应动态"`, 'icon-button')}${iconButton('comment', '展开评论', 'comments', `data-id="${post.id}"`)}<small>${post.comments.length || ''}</small>${iconButton('send', '分享动态到 Chat', 'share-post', `data-id="${post.id}"`)}</div>${post.reactions.role ? `<div class="received-reaction">${post.reactions.role} 李泽言回应了</div>` : ''}${comments(post)}</article>`;
+    return `<article class="timeline-post" data-post-id="${post.id}">${post.special ? '<span class="page-bookmark" role="img" aria-label="已加入精选"></span>' : ''}<header><div class="avatar">${post.author === 'you' ? '你' : '言'}</div><strong>${post.author === 'you' ? '你' : '李泽言'}</strong><time>· ${timeLabel(post.time)}</time>${post.author === 'you' ? iconButton('more', '管理我的动态', 'post-menu', `data-id="${post.id}"`) : ''}</header><p class="post-body">${multiline(post.text)}</p><div class="post-actions">${post.author === 'you' ? `<span class="received-heart" aria-label="角色的表情回应">${post.reactions.role || companionIcon('heart')}</span>` : reactionPicker(post)}${iconButton('comment', '展开评论', 'comments', `data-id="${post.id}"`)}<small>${post.comments.length || ''}</small>${iconButton('send', '分享动态到 Chat', 'share-post', `data-id="${post.id}"`)}</div>${post.reactions.role ? `<div class="received-reaction">${post.reactions.role} 李泽言回应了</div>` : ''}${comments(post)}</article>`;
   }
   function feedBody(featured = false) {
     const posts = [...data.posts].sort((a, b) => new Date(b.time) - new Date(a.time)).filter(p => !featured || p.special).filter(p => !featured || ((!ui.featuredFrom || day(p.time) >= ui.featuredFrom) && (!ui.featuredTo || day(p.time) <= ui.featuredTo)));
@@ -130,13 +141,13 @@
     return `<section class="memory-intro"><h2>被记住的，<br />不只是发生过的事。</h2><p>你可以查看、纠正、修改或删除重要记忆。</p></section>${button('<strong>成长记录</strong><small>在共同经历中，看到细微的改变</small>' + companionIcon('right'), 'navigate', 'data-route="growth"', 'growth-entry')}<div class="memory-list-title"><strong>重要记忆</strong><span>${data.memories.length} 条</span></div>${data.memories.length ? data.memories.map(m => button(`<header><small>${esc(m.category)}</small>${companionIcon('right')}</header><h3>${esc(m.title)}</h3><p>${esc(m.body)}</p>${m.temporary ? `<small>临时偏好 · ${esc(m.temporary.from)} — ${esc(m.temporary.to)}</small>` : ''}`, 'memory-detail', `data-id="${m.id}"`, 'memory-card')).join('') : emptyBlock('还没有重要记忆')}`;
   }
   function settingsBody() {
-    return `<section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${[['memory', '记忆管理中心', '查看与纠正重要记忆'], ['model', '文字模型', `当前：${data.model}`], ['history', '聊天记录', '按日期查看、导出或清空'], ['about', '关于应用', '了解 Only Us']].map(([route, title, sub]) => button(`<div><strong>${title}</strong><small>${esc(sub)}</small></div>${companionIcon('right')}`, 'navigate', `data-route="${route}"`, 'settings-row')).join('')}</div>`;
+    return `<section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${[['memory', '记忆管理中心', '查看与纠正重要记忆', 'feed'], ['model', '文字模型', `当前：${data.model}`, 'settings'], ['history', '聊天记录', '按日期查看、导出或清空', 'history'], ['about', '关于应用', '了解 Only Us', 'chat']].map(([route, title, sub, icon]) => button(`${svg(icon)}<div><strong>${title}</strong><small>${esc(sub)}</small></div>${companionIcon('right')}`, 'navigate', `data-route="${route}"`, 'settings-row')).join('')}</div><p class="live-settings-motto">在这里，日常被分享，重要的事被记住。</p>`;
   }
   function chatBody() {
     const visible = data.messages.slice(-ui.chatLimit);
     let priorDay = '';
     return `${data.messages.length > visible.length ? button('加载更早的消息', 'older', '', 'load-older') : ''}${visible.length ? visible.map(m => {
-      const date = m.day !== priorDay ? `<time class="live-day" data-day="${m.day}">${esc(m.day)}</time>` : ''; priorDay = m.day;
+      const date = m.day !== priorDay ? `<time class="live-day" data-day="${m.day}">${chatDayLabel(m.day)}</time>` : ''; priorDay = m.day;
       return `${date}<article class="live-message ${m.author === 'you' ? 'outgoing' : 'incoming'}" data-message-id="${m.id}"><div class="avatar">${m.author === 'you' ? '你' : '言'}</div><div class="live-bubble" tabindex="0" aria-label="${m.author === 'you' ? '你的' : '角色的'}消息" data-message="${m.id}">${m.quote ? `<div class="sent-quote"><small>引用 · ${m.quote.author === 'you' ? '你' : '李泽言'}</small><p>${multiline(m.quote.text)}</p></div>` : ''}${m.feedQuote ? `<div class="live-feed-quote"><small>来自 Feed · ${m.feedQuote.author === 'you' ? '你' : '李泽言'}</small><time>${timeLabel(m.feedQuote.time)}</time><p>${multiline(m.feedQuote.text)}</p></div>` : ''}${m.text ? `<p>${multiline(m.text)}</p>` : ''}</div>${m.author === 'you' ? `<footer>${m.status === 'pending' ? `<span>待发送</span>${button('编辑', 'queue-edit', `data-id="${m.id}"`)}${button('取消', 'queue-cancel', `data-id="${m.id}"`)}` : `<span>${m.read ? '已读' : '未读'}</span>`}</footer>` : ''}</article>`;
     }).join('') : '<p class="live-chat-empty">想说的话，可以从这里开始。</p>'}${ui.generation ? `<div class="live-reply-error">${ui.generation === 'retrying' ? '正在重新尝试回复…' : `回复未能生成 ${button('重试', 'reply-retry')}`}</div>` : ''}`;
   }
@@ -186,6 +197,31 @@
   }
 
   function formModal(type, draft, extra = {}) { openModal({ type, draft, ...extra }); }
+  function editComment(postId, commentId = null) {
+    rememberScroll(); ui.expanded.add(postId); commentEditors.add(postId);
+    if (commentId) commentDrafts.set(postId, { id: commentId, text: getPost(postId).comments.find(c => c.id === commentId).text });
+    else if (!commentDrafts.has(postId) || commentDrafts.get(postId).id) commentDrafts.set(postId, { text: '' });
+    render();
+    const field = app.querySelector(`[data-post-id="${postId}"] .inline-response textarea`);
+    field?.focus({ preventScroll: true }); field?.closest('form').scrollIntoView({ block: 'nearest' });
+  }
+  function submitComment(form) {
+    const postId = form.dataset.post, post = getPost(postId), draft = commentDrafts.get(postId);
+    if (!draft?.text.trim() || !post) return;
+    rememberScroll();
+    if (ui.failSave) {
+      ui.failSave = false; document.getElementById('demo-save-fail').checked = false;
+      draft.error = '未能保存，请重试'; render(); return;
+    }
+    if (draft.id) {
+      const comment = post.comments.find(c => c.id === draft.id && c.author === 'you');
+      if (!comment) return; comment.text = draft.text.trim();
+    } else {
+      if (post.next !== 'you' || post.turns.you >= 2) return;
+      post.comments.push({ id: id('comment'), author: 'you', text: draft.text.trim() }); post.turns.you++; post.next = 'role';
+    }
+    commentEditors.delete(postId); commentDrafts.delete(postId); render();
+  }
   function calendar(target, range = false, back = null) {
     const from = target === 'plan' ? back.draft.deadline : target === 'temporary' ? back.draft.from : target === 'featured' ? ui.featuredFrom : '';
     const to = target === 'temporary' ? back.draft.to : target === 'featured' ? ui.featuredTo : '';
@@ -209,10 +245,6 @@
   function dialogHeader(title) { return `<header class="panel-heading"><h3 id="dialog-title">${title}</h3>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header>`; }
   function modalHTML(m) {
     if (m.type === 'calendar') return calendarHTML(m);
-    if (m.type === 'reactions') {
-      const post = getPost(m.id);
-      return `${dialogHeader('回应这条动态')}<div class="reaction-options">${['❤️', '😊', '😂', '😮', '😢', '👍'].map(emoji => button(emoji, 'react', `data-id="${m.id}" data-emoji="${emoji}" aria-label="回应 ${emoji}" aria-pressed="${post?.reactions.you === emoji}"`, post?.reactions.you === emoji ? 'chosen-reaction' : '')).join('')}</div>${button('取消回应', 'react', `data-id="${m.id}" data-emoji=""`, 'text-action')}`;
-    }
     if (m.type === 'post-menu' || m.type === 'comment-menu') return `${dialogHeader('管理我的内容')}<div class="live-menu-actions">${button('编辑', m.type === 'post-menu' ? 'post-edit' : 'comment-edit', `data-id="${m.id}" data-post="${m.post || ''}"`)}${button('删除', m.type === 'post-menu' ? 'post-delete' : 'comment-delete', `data-id="${m.id}" data-post="${m.post || ''}"`, 'danger')}</div>`;
     if (m.type === 'message-menu') return `${dialogHeader('消息')}<div class="live-menu-actions">${button('复制', 'copy-message', `data-id="${m.id}"`)}${button('引用', 'quote-message', `data-id="${m.id}"`)}</div>`;
     if (m.type === 'confirm') return `${dialogHeader(m.title)}<footer class="dialog-actions">${button('取消', 'modal-close')}${button(m.label || '删除', 'confirm-action', '', 'solid-action')}</footer>`;
@@ -329,11 +361,17 @@
     if (action === 'post-edit') return openModal({ type: 'post-form', id: key, draft: { text: getPost(key).text } }, true);
     if (action === 'post-delete') return openModal({ type: 'confirm', kind: 'post', id: key, title: getPost(key).special ? '删除这条共同经历？' : '删除这条动态？' }, true);
     if (action === 'comments') { rememberScroll(); ui.activePost = key; ui.expanded.has(key) ? ui.expanded.delete(key) : ui.expanded.add(key); render(); return; }
-    if (action === 'comment-add') return formModal('comment-form', { text: '' }, { post: key });
-    if (action === 'comment-edit') { const post = element.dataset.post; return openModal({ type: 'comment-form', post, id: key, draft: { text: getPost(post).comments.find(c => c.id === key).text } }, true); }
+    if (action === 'comment-add') return editComment(key);
+    if (action === 'comment-cancel') { rememberScroll(); commentEditors.delete(key); render(); return; }
+    if (action === 'comment-edit') { const post = element.dataset.post; afterClose = () => editComment(post, key); closeModal(true); return; }
     if (action === 'comment-delete') return openModal({ type: 'confirm', kind: 'comment', post: element.dataset.post, id: key, title: '删除这条评论？' }, true);
-    if (action === 'reactions') { ui.activePost = key; return openModal({ type: action, id: key }); }
-    if (action === 'react') { const p = getPost(key); if (p.author !== 'role') return; const emoji = element.dataset.emoji; p.reactions.you = p.reactions.you === emoji ? '' : emoji; closeModal(true); return; }
+    if (action === 'reactions') {
+      ui.activePost = key; rememberScroll(); reactionPost = reactionPost === key ? null : key; render();
+      const picker = app.querySelector('.reaction-popover');
+      if (picker) { const area = areaAfter(), bottom = picker.getBoundingClientRect().bottom; area.scrollTop += Math.max(0, bottom - area.getBoundingClientRect().bottom + 12); picker.querySelector('button')?.focus({ preventScroll: true }); }
+      return;
+    }
+    if (action === 'react') { const p = getPost(key); if (p.author !== 'role') return; const emoji = element.dataset.emoji; p.reactions.you = p.reactions.you === emoji ? '' : emoji; rememberScroll(); reactionPost = null; render(); app.querySelector(`[data-post-id="${key}"] [data-action="reactions"]`)?.focus({ preventScroll: true }); return; }
     if (action === 'share-post') { const p = getPost(key); ui.attachment = { id: p.id, author: p.author, text: p.text, time: p.time }; ui.quote = null; ui.activePost = key; navigate('chat'); return; }
     if (action === 'plan-add') return formModal('plan-form', { title: '', text: '', deadline: '' });
     if (action === 'plan-filter') { rememberScroll(); ui.filter = element.dataset.filter; render(); return; }
@@ -415,10 +453,16 @@
   });
   app.addEventListener('submit', event => {
     event.preventDefault();
+    if (event.target.matches('.inline-response')) submitComment(event.target);
     if (event.target.id === 'chat-form') sendChat();
     if (event.target.id === 'modal-form') submitModal();
   });
   app.addEventListener('input', event => {
+    const response = event.target.closest('.inline-response');
+    if (response && event.target.matches('textarea')) {
+      const draft = commentDrafts.get(response.dataset.post); draft.text = event.target.value; draft.error = '';
+      response.querySelector('[type="submit"]').disabled = !draft.text.trim(); response.querySelector('[role="alert"]')?.remove();
+    }
     if (event.target.id === 'chat-input') { ui.draft = event.target.value; app.querySelector('#chat-form [type="submit"]').disabled = !ui.draft.trim() && !ui.attachment; }
     if (event.target.closest('#modal-form') && ui.modal?.draft) { ui.modal.draft[event.target.name] = event.target.value; ui.modal.error = ''; validateForm(); }
   });
@@ -437,6 +481,7 @@
   app.addEventListener('pointermove', event => { if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancelPress(); });
   app.addEventListener('pointerup', cancelPress); app.addEventListener('pointercancel', cancelPress);
   document.addEventListener('keydown', event => {
+    if (reactionPost && event.key === 'Escape') { const key = reactionPost; reactionPost = null; rememberScroll(); render(); app.querySelector(`[data-post-id="${key}"] [data-action="reactions"]`)?.focus({ preventScroll: true }); return; }
     if (!ui.modal) return;
     if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
     if (event.key === 'Tab') {
@@ -446,6 +491,9 @@
       if (event.shiftKey && index <= 0) { event.preventDefault(); focusable.at(-1).focus(); }
       else if (!event.shiftKey && index === focusable.length - 1) { event.preventDefault(); focusable[0].focus(); }
     }
+  });
+  document.addEventListener('pointerdown', event => {
+    if (reactionPost && !event.target.closest('.reaction-anchor')) { reactionPost = null; app.querySelector('.reaction-popover')?.remove(); app.querySelector('[data-action="reactions"][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false'); }
   });
   document.getElementById('demo-offline').addEventListener('change', event => {
     ui.offline = event.target.checked;
@@ -470,7 +518,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = null; clearTimeout(generationTimer); ui.chatLimit = 10; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    data = seed(); commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = null; clearTimeout(generationTimer); ui.chatLimit = 10; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });

@@ -42,11 +42,29 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
 
     // Reaction selection/removal; two-round quota survives deletion of a comment.
     const book = page.locator('[data-post-id="bookstore"]');
-    await click('reactions', book); await dialog().getByRole('button', { name: '回应 😊', exact: true }).click(); await closed();
+    await click('reactions', book);
+    assert.equal(await dialog().count(), 0);
+    const heartBox = await action('reactions', book).boundingBox(), pickerBox = await page.locator('.reaction-popover').boundingBox();
+    assert.ok(pickerBox.y >= heartBox.y + heartBox.height && pickerBox.y < heartBox.y + heartBox.height + 12);
+    await page.getByRole('button', { name: '回应 😊', exact: true }).click();
     assert.equal(await action('reactions', book).textContent(), '😊');
-    await click('reactions', book); await dialog().getByRole('button', { name: '取消回应', exact: true }).click(); await closed();
+    await click('reactions', book); await page.getByRole('button', { name: '取消回应', exact: true }).click();
     await click('comments', book); await click('comment-add', book);
-    await page.locator('#modal-form textarea').fill('第二轮回应'); await save();
+    assert.equal(await dialog().count(), 0);
+    await book.locator('.inline-response textarea').fill('第二轮回应');
+    await nav('plan'); await nav('feed');
+    assert.equal(await book.locator('.inline-response textarea').inputValue(), '第二轮回应');
+    await page.locator('#demo-save-fail').check();
+    await book.locator('.inline-response [type="submit"]').click();
+    assert.equal(await book.getByRole('alert').textContent(), '未能保存，请重试');
+    assert.equal(await book.locator('.inline-response textarea').inputValue(), '第二轮回应');
+    await book.locator('.inline-response [type="submit"]').click();
+    await book.locator('.inline-comment').filter({ hasText: '第二轮回应' }).getByRole('button').click();
+    await click('comment-edit'); await closed();
+    assert.equal(await dialog().count(), 0);
+    assert.equal(await book.locator('.inline-response textarea').inputValue(), '第二轮回应');
+    await book.locator('.inline-response textarea').fill('第二轮回应（已修订）');
+    await book.locator('.inline-response [type="submit"]').click();
     await demo('post-reply');
     assert.equal(await action('comment-add', book).count(), 0);
     assert.equal(await book.getByRole('button', { name: '去 Chat 继续聊' }).count(), 1);
@@ -149,11 +167,41 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
 
     // Responsive main routes, modal bounds/focus trap and viewport resizing.
     await fs.mkdir('.local/screenshots/only-us-v1', { recursive: true });
-    for (const width of [1440, 375]) {
+    for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
       for (const name of ['feed', 'plan', 'chat', 'settings', 'memory', 'growth', 'model', 'about']) {
         await route(name);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} overflows at ${width}`);
+        if (name === 'settings') {
+          assert.equal(await page.locator('.settings-row').first().evaluate(el => getComputedStyle(el).paddingLeft), '16px');
+          assert.equal(await page.locator('.live-nav .nav-item').first().evaluate(el => getComputedStyle(el).fontSize), '12px');
+        }
+        if (name === 'plan') {
+          assert.equal(await page.locator('.completion-circle').first().evaluate(el => getComputedStyle(el).borderTopStyle), 'solid');
+          assert.equal(await page.locator('.is-done .completion-circle').evaluate(el => getComputedStyle(el).opacity), '1');
+        }
+        if (name === 'chat') {
+          for (const message of await page.locator('.outgoing').all()) {
+            const bubble = await message.locator('.live-bubble').boundingBox(), receipt = await message.locator('footer').boundingBox();
+            assert.ok(receipt.x + receipt.width <= bubble.x, 'read receipt overlaps outgoing bubble');
+          }
+        }
+        if (name === 'feed') {
+          const postBox = await page.locator('[data-post-id="dinner"]').boundingBox();
+          const ribbon = await page.locator('.page-bookmark').boundingBox();
+          assert.equal(ribbon.y, postBox.y);
+          await click('reactions');
+          const pop = await page.locator('.reaction-popover').boundingBox();
+          assert.ok(pop.x >= 0 && pop.x + pop.width <= width);
+          assert.equal(await dialog().count(), 0);
+          await page.screenshot({ path: `.local/screenshots/only-us-v1/live-reactions-${width}.png`, fullPage: true });
+          await page.keyboard.press('Escape');
+          await page.locator('[data-post-id="reading"] [data-action="comments"]').click();
+          await page.locator('[data-post-id="reading"] [data-action="comment-add"]').click();
+          await page.getByRole('textbox', { name: '写下回应', exact: true }).fill('就在这条动态下面回应。');
+          await page.screenshot({ path: `.local/screenshots/only-us-v1/live-inline-response-${width}.png`, fullPage: true });
+          assert.equal(await dialog().count(), 0);
+        }
         await page.screenshot({ path: `.local/screenshots/only-us-v1/live-${name}-${width}.png`, fullPage: true });
       }
       await route('feed'); await click('compose'); await page.locator('#modal-form textarea').fill('手机浮窗核对');
