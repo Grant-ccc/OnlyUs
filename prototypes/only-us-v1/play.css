@@ -94,23 +94,31 @@
 .live-phone.live-chat .live-main { top: 108px; bottom: 155px; padding: 8px 20px 20px; }
 .live-phone.live-chat:has(.live-input-reference) .live-main { bottom: 243px; }
 .live-phone.live-chat:has(.live-network) .live-main { top: 140px; }
-.live-day { display: block; text-align: right; color: var(--muted); font-size: 12px; line-height: 18px; padding: 0 0 10px; }
+.live-day { display: block; text-align: center; color: var(--muted); font-size: 12px; line-height: 18px; padding: 0 0 10px; }
+.live-chat .chat-header > .icon-button { color: var(--wine); transform: translate(11px, 4px); }
+.live-message.incoming { grid-template-columns: 32px minmax(0, 1fr); }
+.live-message.incoming .live-bubble { max-width: min(278px, calc(100% - 24px)); }
+.incoming-read { position: absolute; right: -24px; bottom: 0; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.live-typing { display: flex; align-items: start; gap: 8px; }
+.live-typing > span { padding: 10px 14px; border-radius: 18px; background: #ede8e1; color: var(--muted); font-size: 12px; line-height: 20px; }
 .live-message { position: relative; display: grid; grid-template-columns: 32px minmax(0, 278px); gap: 6px 8px; margin: 0 0 14px; align-items: start; }
 .live-message.outgoing { width: calc(100% - 32px); margin-left: 32px; grid-template-columns: minmax(0, 278px) 32px; justify-content: end; }
 .live-message.outgoing .avatar { grid-column: 2; grid-row: 1; }
 .live-message.outgoing .live-bubble { grid-column: 1; grid-row: 1; color: var(--paper); background: var(--wine); }
-.live-bubble { width: fit-content; max-width: min(278px, 100%); padding: 14px; border-radius: 18px; font-size: 16px; line-height: 24px; background: #ede8e1; overflow-wrap: anywhere; user-select: text; }
+.live-bubble { position: relative; width: fit-content; max-width: min(278px, 100%); padding: 14px; border-radius: 18px; font-size: 16px; line-height: 24px; background: #ede8e1; overflow-wrap: anywhere; user-select: text; }
 .live-message.outgoing .live-bubble { justify-self: end; }
 .live-message footer { position: absolute; left: 0; bottom: 0; display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
 .live-message.outgoing footer { left: -32px; }
 .live-message:has([data-action="queue-edit"]) footer { position: static; grid-column: 1; justify-content: end; }
 .live-message footer button { color: var(--wine); font-size: 12px; }
 .live-message .sent-quote { width: auto; }
+.live-message .sent-quote small { line-height: 18px; }
+.live-chat .live-composer { height: 58px; min-height: 58px; border-width: 1px; }
 .live-feed-quote { padding: 12px; background: var(--paper); color: var(--ink); border-radius: 12px; }
 .live-feed-quote small { font-size: 12px; color: var(--wine); }
 .live-feed-quote time { display: block; font-size: 11px; color: var(--muted); margin: 6px 0 10px; }
 .live-feed-quote p { font-size: 14px; }
-.live-composer-wrap { position: absolute; bottom: 104px; left: 20px; right: 20px; }
+.live-composer-wrap { position: absolute; bottom: 105px; left: 20px; right: 20px; }
 .live-composer { display: flex; gap: 10px; padding: 9px; align-items: end; background: var(--paper); border: 1.5px solid #928379; border-radius: 12px; min-height: 50px; }
 .live-composer textarea { resize: none; min-height: 28px; max-height: 84px; flex: 1; width: 0; font-size: 15px; line-height: 26px; background: transparent; color: var(--ink); border: 0; padding: 0; outline: none !important; }
 .live-composer button { display: grid; place-items: center; color: var(--paper); background: var(--wine); border-radius: 10px; width: 36px; height: 36px; }
@@ -119,7 +127,7 @@
 .live-input-reference strong { color: var(--wine); }
 .live-input-reference p { margin: 5px 0 0; color: var(--muted); max-height: 44px; overflow-y: auto; font-size: 13px; line-height: 22px; }
 .live-network { position: absolute; left: 0; top: 108px; width: 100%; text-align: center; height: 32px; line-height: 32px; font-size: 12px; color: var(--wine); background: #eee3df; }
-.load-older { display: block; margin: 0 auto 18px; color: var(--wine) !important; font-size: 12px; }
+.load-older { position: absolute; left: 20px; top: 8px; display: block; color: var(--muted) !important; font-size: 10px; }
 .live-chat-empty { margin: 120px 0 0 !important; text-align: center; font-size: 14px; color: var(--muted); }
 .live-reply-error { font-size: 13px; color: var(--muted); padding: 8px 0; }
 .live-reply-error button { color: var(--wine); margin-left: 14px; }

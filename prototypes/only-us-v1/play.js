@@ -30,17 +30,17 @@
       { id: 'msg1', author: 'role', text: '书店的事看到了？\n等你收拾好再出门。', day: '2026-12-06', read: true, status: 'sent' },
       { id: 'msg2', author: 'you', text: '看到了！其实我已经把想找的书单写好了。', day: '2026-12-06', read: true, status: 'sent' },
       { id: 'msg3', author: 'role', text: '发给我。省得某人进去之后，又忘了原本要找什么。', day: '2026-12-06', read: false, status: 'sent' },
-      { id: 'msg4', author: 'role', text: '那就吃完饭再出门。', day: '2026-12-06', read: false, status: 'sent' },
+      { id: 'msg4', author: 'you', text: '那你要负责提醒我。', quote: { author: 'role', text: '省得某人进去之后，又忘了原本要找什么。' }, day: '2026-12-06', read: true, status: 'sent' },
     ], model: '模型 A', feedNew: true,
   });
   let data = seed();
   const commentDrafts = new Map(), commentEditors = new Set();
   let reactionPost = null;
-  const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 10, jump: null, generation: null, newMessages: false };
+  const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 4, jump: null, generation: 'preview', newMessages: false };
   let generationTimer = null, toastTimer = null, closingModal = false, previousFocus = null, afterClose = null;
   const day = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(value ? new Date(value) : new Date());
   const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
-  const chatDayLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(`${value}T12:00:00+08:00`));
+  const chatDayLabel = value => { const date = new Date(`${value}T12:00:00+08:00`); return `${date.getUTCMonth() + 1}月${date.getUTCDate()}日  ${['周日','周一','周二','周三','周四','周五','周六'][date.getUTCDay()]}`; };
   const getPost = key => data.posts.find(p => p.id === key);
   const getPlan = key => data.plans.find(p => p.id === key);
   const getMemory = key => data.memories.find(m => m.id === key);
@@ -108,7 +108,7 @@
     if (ui.route === 'feed') return `<header class="feed-header">${brand()}<div>${iconButton('bookmark', '打开精选', 'featured')}${iconButton('plus', '发布动态', 'compose')}</div></header>`;
     if (ui.route === 'plan') return `<header class="plan-header">${brand()}<div><h2>共同计划</h2>${iconButton('plus', '添加计划', 'plan-add')}</div></header>`;
     if (ui.route === 'settings') return `<header class="settings-heading">${brand()}<h2>设置</h2></header>`;
-    if (ui.route === 'chat') return `<header class="chat-header"><div><strong>李泽言</strong><small>${ui.offline ? '离线 · 查看已缓存内容' : '本地示例 · 未连接模型'}</small></div>${button(svg('history'), 'navigate', 'data-route="history" aria-label="聊天记录"', 'icon-button')}</header>`;
+    if (ui.route === 'chat') return `<header class="chat-header"><div><strong>李泽言</strong><small>${ui.offline ? '离线 · 查看已缓存内容' : '生活状态未更新'}</small></div>${button(svg('history'), 'navigate', 'data-route="history" aria-label="聊天记录"', 'icon-button')}</header>`;
     const titles = { featured: '精选', memory: '记忆管理中心', growth: '成长记录', model: '文字模型', history: '聊天记录', about: '关于应用' };
     const back = ui.route === 'featured' ? 'feed' : ui.route === 'growth' ? 'memory' : 'settings';
     return `<header class="page-header">${button(svg('back'), 'navigate', `data-route="${back}" aria-label="返回"`, 'icon-button')}<strong>${titles[ui.route]}</strong></header>`;
@@ -150,8 +150,8 @@
     let priorDay = '';
     return `${data.messages.length > visible.length ? button('加载更早的消息', 'older', '', 'load-older') : ''}${visible.length ? visible.map(m => {
       const date = m.day !== priorDay ? `<time class="live-day" data-day="${m.day}">${chatDayLabel(m.day)}</time>` : ''; priorDay = m.day;
-      return `${date}<article class="live-message ${m.author === 'you' ? 'outgoing' : 'incoming'}" data-message-id="${m.id}"><div class="avatar">${m.author === 'you' ? '你' : '言'}</div><div class="live-bubble" tabindex="0" aria-label="${m.author === 'you' ? '你的' : '角色的'}消息" data-message="${m.id}">${m.quote ? `<div class="sent-quote"><small>引用 · ${m.quote.author === 'you' ? '你' : '李泽言'}</small><p>${multiline(m.quote.text)}</p></div>` : ''}${m.feedQuote ? `<div class="live-feed-quote"><small>来自 Feed · ${m.feedQuote.author === 'you' ? '你' : '李泽言'}</small><time>${timeLabel(m.feedQuote.time)}</time><p>${multiline(m.feedQuote.text)}</p></div>` : ''}${m.text ? `<p>${multiline(m.text)}</p>` : ''}</div>${m.author === 'you' ? `<footer>${m.status === 'pending' ? `<span>待发送</span>${button('编辑', 'queue-edit', `data-id="${m.id}"`)}${button('取消', 'queue-cancel', `data-id="${m.id}"`)}` : `<span>${m.read ? '已读' : '未读'}</span>`}</footer>` : ''}</article>`;
-    }).join('') : '<p class="live-chat-empty">想说的话，可以从这里开始。</p>'}${ui.generation ? `<div class="live-reply-error">${ui.generation === 'retrying' ? '正在重新尝试回复…' : `回复未能生成 ${button('重试', 'reply-retry')}`}</div>` : ''}`;
+      return `${date}<article class="live-message ${m.author === 'you' ? 'outgoing' : 'incoming'}" data-message-id="${m.id}"><div class="avatar">${m.author === 'you' ? '你' : '言'}</div><div class="live-bubble" tabindex="0" aria-label="${m.author === 'you' ? '你的' : '角色的'}消息" data-message="${m.id}">${m.quote ? `<div class="sent-quote"><small>引用 · ${m.quote.author === 'you' ? '你' : '李泽言'}</small><p>${multiline(m.quote.text)}</p></div>` : ''}${m.feedQuote ? `<div class="live-feed-quote"><small>来自 Feed · ${m.feedQuote.author === 'you' ? '你' : '李泽言'}</small><time>${timeLabel(m.feedQuote.time)}</time><p>${multiline(m.feedQuote.text)}</p></div>` : ''}${m.text ? `<p>${multiline(m.text)}</p>` : ''}${m.author === 'role' ? `<span class="incoming-read">${m.read ? '已读' : '未读'}</span>` : ''}</div>${m.author === 'you' ? `<footer>${m.status === 'pending' ? `<span>待发送</span>${button('编辑', 'queue-edit', `data-id="${m.id}"`)}${button('取消', 'queue-cancel', `data-id="${m.id}"`)}` : `<span>${m.read ? '已读' : '未读'}</span>`}</footer>` : ''}</article>`;
+    }).join('') : '<p class="live-chat-empty">想说的话，可以从这里开始。</p>'}${ui.generation === 'preview' ? '<div class="live-typing"><div class="avatar">言</div><span>正在回复……</span></div>' : ui.generation ? `<div class="live-reply-error">${ui.generation === 'retrying' ? '正在重新尝试回复…' : `回复未能生成 ${button('重试', 'reply-retry')}`}</div>` : ''}`;
   }
   function chatInput() {
     return `<section class="live-composer-wrap">${ui.quote ? `<div class="live-input-reference"><strong>引用 · ${ui.quote.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.quote.text)}</p></div>` : ui.attachment ? `<div class="live-input-reference"><strong>来自 Feed · ${ui.attachment.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.attachment.text)}</p></div>` : ''}<form id="chat-form" class="live-composer"><textarea id="chat-input" name="message" aria-label="聊天消息" placeholder="想说的话……" rows="1">${esc(ui.draft)}</textarea><button type="submit" aria-label="发送消息" ${ui.draft.trim() || ui.attachment ? '' : 'disabled'}>${svg('up')}</button></form></section>`;
@@ -336,6 +336,7 @@
   }
   function sendChat() {
     if (!ui.draft.trim() && !ui.attachment) return;
+    if (ui.generation === 'preview') ui.generation = null;
     data.messages.push({ id: id('msg'), author: 'you', text: ui.draft.trim(), quote: ui.quote ? { ...ui.quote } : null, feedQuote: ui.attachment ? { ...ui.attachment } : null, day: day(), read: false, status: ui.offline ? 'pending' : 'sent' });
     ui.draft = ''; ui.quote = null; ui.attachment = null; render('bottom'); app.querySelector('#chat-input').focus();
   }
@@ -424,7 +425,7 @@
     if (action === 'clear-chat') return openModal({ type: 'confirm', kind: 'chat', title: '清空聊天记录？', label: '清空记录' });
     if (action === 'export') return exportTXT();
     if (action === 'cancel-reference') { ui.quote = null; ui.attachment = null; rememberScroll(); render(); return; }
-    if (action === 'older') { const area = app.querySelector('.live-main'), height = area.scrollHeight, top = area.scrollTop; ui.chatLimit += 10; render('preserve'); areaAfter().scrollTop = areaAfter().scrollHeight - height + top; return; }
+    if (action === 'older') { const area = app.querySelector('.live-main'), height = area.scrollHeight, top = area.scrollTop; ui.chatLimit = Math.max(10, ui.chatLimit) + 10; render('preserve'); areaAfter().scrollTop = areaAfter().scrollHeight - height + top; return; }
     if (action === 'queue-edit') { const msg = data.messages.find(m => m.id === key); if (msg?.status === 'pending') formModal('queue-form', { text: msg.text }, { id: key }); return; }
     if (action === 'queue-cancel') { data.messages = data.messages.filter(m => m.id !== key || m.status !== 'pending'); rememberScroll(); render('preserve'); return; }
     if (action === 'quote-message') { const msg = data.messages.find(m => m.id === key); ui.quote = { author: msg.author, text: msg.text || msg.feedQuote?.text || '' }; ui.attachment = null; closeModal(true); setTimeout(() => app.querySelector('#chat-input')?.focus(), 0); return; }
@@ -515,6 +516,7 @@
       if (!post || post.next !== 'role' || post.turns.role >= 2) { toast('当前动态正在等待你的回应，或已结束两轮'); return; }
       post.comments.push({ id: id('example'), author: 'role', text: '这是一条用于核对评论流程的示例回应。' }); post.turns.role++; post.next = 'you'; post.reactions.role = '😊'; rememberScroll(); render();
     }
+    if (demo === 'typing') { ui.generation = ui.generation === 'preview' ? null : 'preview'; rememberScroll(); render('bottom'); }
     if (demo === 'incoming') addIncoming('这是一条用于交互演示的角色消息。');
     if (demo === 'read') { data.messages.filter(m => m.author === 'you' && m.status === 'sent').forEach(m => m.read = true); rememberScroll(); render('preserve'); toast('示例角色已批量读取当前消息'); }
     if (demo === 'reply-fail') { ui.generation = 'retrying'; render('preserve'); clearTimeout(generationTimer); generationTimer = setTimeout(() => { ui.generation = 'failed'; rememberScroll(); render('preserve'); }, 1000); }
@@ -523,7 +525,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = null; clearTimeout(generationTimer); ui.chatLimit = 10; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    data = seed(); commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });

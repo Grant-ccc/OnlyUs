@@ -114,7 +114,7 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     // Chat quotes, outgoing read state, ordered offline queue edits/cancel/reconnect.
     await route('chat');
     await page.locator('[data-message="msg3"]').click({ button: 'right' }); await click('quote-message'); await closed();
-    await send('带着引用的回答'); assert.equal(await page.locator('.sent-quote').count(), 1);
+    await send('带着引用的回答'); assert.equal(await page.locator('.sent-quote').count(), 2);
     assert.equal(await page.locator('.outgoing').last().locator('footer span').textContent(), '未读');
     await demo('read'); assert.equal(await page.locator('.outgoing').last().locator('footer span').textContent(), '已读');
     await page.locator('#demo-offline').check(); await send('离线一'); await send('离线二');
