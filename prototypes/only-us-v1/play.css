@@ -88,7 +88,8 @@
 .live-phone .settings-rows { position: static; margin: 0 20px 24px; width: auto; }
 .live-phone .settings-row { width: 100%; display: flex; text-align: left; }
 .live-phone .settings-row > div { flex: 1; }
-.live-phone .settings-row > .icon { color: var(--muted); }
+.live-phone .settings-row > .icon { color: var(--wine); }
+.live-phone .settings-row > .icon:last-child { color: var(--muted); }
 .live-phone .settings-row small { color: var(--muted); }
 .live-settings-motto { font-size: 13px; color: var(--muted); margin: 0 20px 24px !important; }
 .live-phone.live-chat .live-main { top: 108px; bottom: 155px; padding: 8px 20px 20px; }

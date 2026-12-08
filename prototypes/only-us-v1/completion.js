@@ -26,10 +26,10 @@ function featuredScreen(state = 'list') {
 }
 function settingsScreen(unread = false) {
   const rows = [
-    ['记忆管理中心', '查看与纠正重要记忆', 'feed'],
-    ['文字模型', '从已开放模型中切换', 'settings'],
+    ['记忆管理中心', '查看与纠正重要记忆', 'memory'],
+    ['文字模型', '从已开放模型中切换', 'model'],
     ['聊天记录', '按日期查看，或清空聊天记录', 'history'],
-    ['关于应用', '了解 Only Us', 'chat'],
+    ['关于应用', '了解 Only Us', 'about'],
   ];
   return `<div class="phone settings-phone">${status()}<div class="settings-heading">${brand()}<h2>设置</h2></div><section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${rows.map(([title, subtitle, icon]) => `<div class="settings-row">${svg(icon)}<div><strong>${title}</strong><small>${subtitle}</small></div>${companionIcon('right')}</div>`).join('')}</div><p class="settings-motto">在这里，日常被分享，重要的事被记住。</p>${nav('settings', unread)}</div>`;
 }
