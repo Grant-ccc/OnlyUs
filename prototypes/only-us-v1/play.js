@@ -483,6 +483,7 @@
   app.addEventListener('pointermove', event => { if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancelPress(); });
   app.addEventListener('pointerup', cancelPress); app.addEventListener('pointercancel', cancelPress);
   document.addEventListener('keydown', event => {
+    if (document.body.classList.contains('mobile-preview') && event.key === 'Escape' && document.getElementById('demo-tools').open) { document.getElementById('demo-tools').open = false; return; }
     if (reactionPost && event.key === 'Escape') { const key = reactionPost; reactionPost = null; rememberScroll(); render(); app.querySelector(`[data-post-id="${key}"] [data-action="reactions"]`)?.focus({ preventScroll: true }); return; }
     if (!ui.modal) return;
     if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
@@ -495,6 +496,7 @@
     }
   });
   document.addEventListener('pointerdown', event => {
+    if (document.body.classList.contains('mobile-preview') && !event.target.closest('#demo-tools')) document.getElementById('demo-tools').open = false;
     if (reactionPost && !event.target.closest('.reaction-anchor')) { reactionPost = null; app.querySelector('.reaction-popover')?.remove(); app.querySelector('[data-action="reactions"][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false'); }
   });
   document.getElementById('demo-offline').addEventListener('change', event => {
@@ -506,6 +508,7 @@
   document.querySelector('.demo-controls').addEventListener('click', event => {
     const demo = event.target.closest('[data-demo]')?.dataset.demo;
     if (!demo) return;
+    if (document.body.classList.contains('mobile-preview')) document.getElementById('demo-tools').open = false;
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
     if (demo === 'post-reply') {
       const post = getPost(ui.activePost) || data.posts[0];
@@ -526,7 +529,7 @@
   });
   window.addEventListener('popstate', onPop);
   window.addEventListener('hashchange', () => { if (!ui.modal) { const route = routeName(); if (routes.has(route) && route !== ui.route) { ui.route = route; render(); } } });
-  function viewport() { if (window.innerWidth <= 760) document.documentElement.style.setProperty('--live-height', `${window.visualViewport?.height || window.innerHeight}px`); }
+  function viewport() { if (window.innerWidth <= 760 || document.body.classList.contains('mobile-preview')) document.documentElement.style.setProperty('--live-height', `${window.visualViewport?.height || window.innerHeight}px`); }
   window.visualViewport?.addEventListener('resize', viewport); window.addEventListener('resize', viewport); viewport();
   ui.route = routes.has(routeName()) ? routeName() : 'feed';
   if (ui.route === 'chat') data.messages.filter(m => m.author === 'role').forEach(m => m.read = true);

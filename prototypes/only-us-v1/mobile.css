@@ -1,0 +1,20 @@
+/* Mobile review shell. The product views and state remain shared with play.html. */
+.mobile-preview { background: var(--board); }
+.mobile-preview .play-top { width: min(100%, 430px); height: 36px; min-height: 36px; margin: 0 auto; padding: 8px 12px; background: var(--paper); font-size: 11px; }
+.mobile-preview .play-top > span { display: none; }
+.mobile-preview .play-layout { display: block; width: min(100%, 430px); margin: 0 auto; }
+.mobile-preview .play-stage { width: 100%; }
+.mobile-preview .live-phone { width: 100%; height: calc(var(--live-height, 100dvh) - 36px); min-height: 0; box-shadow: none; }
+.mobile-preview .demo-controls { padding: 0; }
+.mobile-preview .demo-controls > h1, .mobile-preview .demo-controls > p { display: none; }
+.mobile-preview #demo-tools { position: absolute; top: 3px; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(340px, calc(100vw - 24px)); z-index: 25; }
+.mobile-preview #demo-tools summary { padding: 5px 10px; border: 0; border-radius: 6px; background: var(--paper); font-size: 11px; }
+.mobile-preview #demo-tools[open] { width: min(340px, calc(100vw - 24px)); padding: 8px 14px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 8px 24px #33261f26; }
+.mobile-preview #demo-tools[open] summary { margin-bottom: 6px; }
+.mobile-preview .live-phone .live-main { scroll-padding-bottom: 16px; }
+.mobile-preview .live-phone .nav-item { -webkit-tap-highlight-color: transparent; }
+.mobile-preview .live-dialog { max-height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-preview .reaction-popover { animation: mobile-pop-in 160ms ease-out; }
+  @keyframes mobile-pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+}
