@@ -83,7 +83,7 @@ async function metrics(page, frameSelector, postSelector) {
     for (const width of [390, 375, 320]) {
       await interactive.setViewportSize({ width, height: 884 });
       await interactive.reload({ waitUntil: 'networkidle' });
-      await interactive.locator('[data-action="reactions"]').click();
+      await interactive.locator('[data-action="reactions"]').click({ delay: 560 });
       const anchor = await interactive.locator('[data-action="reactions"]').boundingBox();
       const picker = await interactive.locator('.reaction-popover').boundingBox();
       assert.ok(picker.y > anchor.y + anchor.height && picker.y < anchor.y + anchor.height + 12);

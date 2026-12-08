@@ -123,7 +123,7 @@
     return `<form class="inline-response" data-post="${post.id}"><textarea aria-label="${draft.id ? '编辑评论' : '写下回应'}" placeholder="写下回应…" rows="2">${esc(draft.text)}</textarea>${draft.error ? `<p class="dialog-error" role="alert">${esc(draft.error)}</p>` : ''}<footer>${button('取消', 'comment-cancel', `data-id="${post.id}"`)}<button type="submit" ${draft.text.trim() ? '' : 'disabled'}>${draft.id ? '保存' : '发送'}</button></footer></form>`;
   }
   function reactionPicker(post) {
-    return `<div class="reaction-anchor">${button(post.reactions.you || companionIcon('heart'), 'reactions', `data-id="${post.id}" aria-label="回应动态" aria-expanded="${reactionPost === post.id}"`, 'icon-button')}${reactionPost === post.id ? `<div class="reaction-popover" role="group" aria-label="表情回应"><div class="reaction-options">${['❤️', '😊', '😂', '😮', '😢', '👍'].map(emoji => button(emoji, 'react', `data-id="${post.id}" data-emoji="${emoji}" aria-label="回应 ${emoji}" aria-pressed="${post.reactions.you === emoji}"`)).join('')}</div>${post.reactions.you ? button('取消回应', 'react', `data-id="${post.id}" data-emoji=""`, 'reaction-remove') : ''}</div>` : ''}</div>`;
+    return `<div class="reaction-anchor">${button(post.reactions.you === '❤️' ? companionIcon('heart', 'heart-active') : post.reactions.you || companionIcon('heart'), 'reactions', `data-id="${post.id}" aria-label="回应动态" aria-description="单击喜欢，长按选择表情" aria-pressed="${!!post.reactions.you}" aria-expanded="${reactionPost === post.id}"`, `icon-button ${post.reactions.you ? 'liked' : ''}`)}${reactionPost === post.id ? `<div class="reaction-popover" role="group" aria-label="表情回应"><div class="reaction-options">${['❤️', '😊', '😂', '😮', '😢', '👍'].map(emoji => button(emoji, 'react', `data-id="${post.id}" data-emoji="${emoji}" aria-label="回应 ${emoji}" aria-pressed="${post.reactions.you === emoji}"`)).join('')}</div>${post.reactions.you ? button('取消回应', 'react', `data-id="${post.id}" data-emoji=""`, 'reaction-remove') : ''}</div>` : ''}</div>`;
   }
   function renderPost(post) {
     const lastReply = post.comments.findLast(comment => comment.author === 'role');
@@ -369,10 +369,10 @@
     if (action === 'comment-edit') { const post = element.dataset.post; afterClose = () => editComment(post, key); closeModal(true); return; }
     if (action === 'comment-delete') return openModal({ type: 'confirm', kind: 'comment', post: element.dataset.post, id: key, title: '删除这条评论？' }, true);
     if (action === 'reactions') {
-      ui.activePost = key; rememberScroll(); reactionPost = reactionPost === key ? null : key; render();
-      const picker = app.querySelector('.reaction-popover');
-      if (picker) { const area = areaAfter(), bottom = picker.getBoundingClientRect().bottom; area.scrollTop += Math.max(0, bottom - area.getBoundingClientRect().bottom + 12); picker.querySelector('button')?.focus({ preventScroll: true }); }
-      return;
+      const post = getPost(key); if (post?.author !== 'role') return;
+      if (longHeartClick?.id === key && performance.now() < longHeartClick.until) { longHeartClick = null; return; }
+      ui.activePost = key; post.reactions.you = post.reactions.you ? '' : '❤️';
+      rememberScroll(); reactionPost = null; render(); return;
     }
     if (action === 'react') { const p = getPost(key); if (p.author !== 'role') return; const emoji = element.dataset.emoji; p.reactions.you = p.reactions.you === emoji ? '' : emoji; rememberScroll(); reactionPost = null; render(); app.querySelector(`[data-post-id="${key}"] [data-action="reactions"]`)?.focus({ preventScroll: true }); return; }
     if (action === 'share-post') { const p = getPost(key); ui.attachment = { id: p.id, author: p.author, text: p.text, time: p.time }; ui.quote = null; ui.activePost = key; navigate('chat'); return; }
@@ -477,6 +477,26 @@
     const msg = data.messages.find(m => m.id === key);
     if (msg && msg.status !== 'pending') openModal({ type: 'message-menu', id: key });
   }
+  let heartPress = null, longHeartClick = null;
+  function cancelHeartPress() { if (heartPress) clearTimeout(heartPress.timer); heartPress = null; }
+  function openHeartPicker(key) {
+    ui.activePost = key; rememberScroll(); reactionPost = key; render();
+    const picker = app.querySelector('.reaction-popover');
+    if (picker) { const area = areaAfter(); area.scrollTop += Math.max(0, picker.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom + 12); picker.querySelector('button')?.focus({ preventScroll: true }); }
+  }
+  app.addEventListener('pointerdown', event => {
+    const heart = event.target.closest('[data-action="reactions"]');
+    if (!heart || event.button !== 0) return;
+    cancelHeartPress(); longHeartClick = null;
+    const key = heart.dataset.id;
+    heartPress = { id: key, x: event.clientX, y: event.clientY, timer: setTimeout(() => { heartPress = null; longHeartClick = { id: key, until: performance.now() + 1500 }; openHeartPicker(key); }, 500) };
+  });
+  document.addEventListener('pointermove', event => { if (heartPress && Math.hypot(event.clientX-heartPress.x,event.clientY-heartPress.y)>10) { longHeartClick = { id: heartPress.id, until: performance.now() + 1500 }; cancelHeartPress(); } });
+  document.addEventListener('pointerup', cancelHeartPress);
+  document.addEventListener('pointercancel', cancelHeartPress);
+  app.addEventListener('scroll', cancelHeartPress, true);
+  window.addEventListener('blur', cancelHeartPress);
+  app.addEventListener('contextmenu', event => { const heart = event.target.closest('[data-action="reactions"]'); if (heart) { event.preventDefault(); cancelHeartPress(); openHeartPicker(heart.dataset.id); } });
   let press = null;
   const cancelPress = () => { if (press) clearTimeout(press.timer); press = null; };
   app.addEventListener('contextmenu', event => { const bubble = event.target.closest('[data-message]'); if (bubble) { event.preventDefault(); cancelPress(); openMessageMenu(bubble.dataset.message); } });

@@ -11,7 +11,7 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { if (new URL(r.url()).origin !== new URL(base).origin && !r.url().startsWith('blob:')) external.push(r.url()); });
   const action = (name, root = page) => root.locator(`[data-action="${name}"]`);
-  const click = (name, root) => action(name, root).click();
+  const click = (name, root) => action(name, root).click(name === 'reactions' ? { delay: 560 } : {});
   const dialog = () => page.getByRole('dialog');
   const closed = () => page.getByRole('dialog').waitFor({ state: 'hidden' });
   const save = async () => { await page.locator('#modal-form [type="submit"]').click(); await closed(); };

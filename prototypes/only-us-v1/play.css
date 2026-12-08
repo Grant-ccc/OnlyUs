@@ -41,6 +41,9 @@
 .live-phone .received-heart { display: grid; place-items: center; width: 44px; height: 44px; color: var(--wine); }
 .live-phone .post-actions small { font-size: 12px; }
 .reaction-anchor { position: relative; width: 44px; height: 44px; }
+.reaction-anchor > button { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
+.reaction-anchor > button.liked { color: var(--wine); }
+.reaction-anchor .heart-active { fill: currentColor; }
 .reaction-popover { position: absolute; top: calc(100% + 6px); left: 0; width: 296px; padding: 10px; z-index: 5; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: 0 5px 18px #33261f1a; }
 .reaction-popover::before { content: ''; position: absolute; left: 16px; top: -5px; width: 8px; height: 8px; background: var(--paper); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
 .reaction-popover .reaction-options { position: static; display: flex; gap: 2px; }
