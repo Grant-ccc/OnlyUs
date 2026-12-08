@@ -1,6 +1,7 @@
 @font-face { font-family: 'Noto Sans SC'; src: local('Noto Sans SC'); font-weight: 100 900; }
 @font-face { font-family: 'Noto Serif SC'; src: local('Noto Serif SC'); font-weight: 100 900; }
 :root { --paper: #fffcf8; --chat-paper: #f7f3ed; --ink: #34302e; --muted: #6e625b; --wine: #722f3e; --line: #ded4ca; --board: #ece8e2; }
+.settings-heading h2, .plan-header h2, .chat-header strong { font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', serif; font-weight: 500; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--board); font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
 .review-header, .gallery, .review-footer { width: min(1740px, calc(100% - 72px)); margin-inline: auto; }
