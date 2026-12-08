@@ -115,8 +115,8 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     await route('chat');
     await page.locator('[data-message="msg3"]').click({ button: 'right' }); await click('quote-message'); await closed();
     await send('带着引用的回答'); assert.equal(await page.locator('.sent-quote').count(), 2);
-    assert.equal(await page.locator('.outgoing').last().locator('footer span').textContent(), '未读');
-    await demo('read'); assert.equal(await page.locator('.outgoing').last().locator('footer span').textContent(), '已读');
+    assert.equal(await page.locator('.outgoing').last().locator('.outgoing-read').textContent(), '未读');
+    await demo('read'); assert.equal(await page.locator('.outgoing').last().locator('.outgoing-read').textContent(), '已读');
     await page.locator('#demo-offline').check(); await send('离线一'); await send('离线二');
     const queued = page.locator('.live-message').filter({ has: page.locator('[data-action="queue-edit"]') });
     const ids = await queued.evaluateAll(ns => ns.map(n => n.dataset.messageId));
@@ -182,7 +182,7 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
         }
         if (name === 'chat') {
           for (const message of await page.locator('.outgoing').all()) {
-            const bubble = await message.locator('.live-bubble').boundingBox(), receipt = await message.locator('footer').boundingBox();
+            const bubble = await message.locator('.live-bubble').boundingBox(), receipt = await message.locator('.outgoing-read').boundingBox();
             assert.ok(receipt.x + receipt.width <= bubble.x, 'read receipt overlaps outgoing bubble');
           }
         }

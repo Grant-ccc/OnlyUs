@@ -98,7 +98,9 @@
 .live-chat .chat-header > .icon-button { color: var(--wine); transform: translate(11px, 4px); }
 .live-message.incoming { grid-template-columns: 32px minmax(0, 1fr); }
 .live-message.incoming .live-bubble { max-width: min(278px, calc(100% - 24px)); }
-.incoming-read { position: absolute; right: -24px; bottom: 0; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.incoming-read, .outgoing-read { position: absolute; bottom: 0; font-size: 11px; line-height: 16px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.incoming-read { left: calc(100% + 4px); }
+.outgoing-read { right: calc(100% + 4px); }
 .live-typing { display: flex; align-items: start; gap: 8px; }
 .live-typing > span { padding: 10px 14px; border-radius: 18px; background: #ede8e1; color: var(--muted); font-size: 12px; line-height: 20px; }
 .live-message { position: relative; display: grid; grid-template-columns: 32px minmax(0, 278px); gap: 6px 8px; margin: 0 0 14px; align-items: start; }
