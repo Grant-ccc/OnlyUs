@@ -145,9 +145,10 @@
     return `<section class="memory-intro"><h2>被记住的，<br />不只是发生过的事。</h2><p>你可以查看、纠正、修改或删除重要记忆。</p></section>${button('<strong>成长记录</strong><small>在共同经历中，看到细微的改变</small>' + companionIcon('right'), 'navigate', 'data-route="growth"', 'growth-entry')}<div class="memory-list-title"><strong>重要记忆</strong><span>${data.memories.length} 条</span></div>${data.memories.length ? data.memories.map(m => button(`<header><small>${esc(m.category)}</small>${companionIcon('right')}</header><h3>${esc(m.title)}</h3><p>${esc(m.body)}</p>${m.temporary ? `<small>临时偏好 · ${esc(m.temporary.from)} — ${esc(m.temporary.to)}</small>` : ''}`, 'memory-detail', `data-id="${m.id}"`, 'memory-card')).join('') : emptyBlock('还没有重要记忆')}`;
   }
   function personalizationBody() {
-    const p = data.profile;
+    const p = { ...data.profile, ...ui.personalDraft };
+    const dateField = (key, title) => `<div class="profile-date-row"><span>${title}</span><input type="hidden" name="${key}" value="${esc(p[key])}" />${button(`<span>${esc(p[key] || '年 / 月 / 日')}</span>${svg('calendar')}`, 'profile-date', `data-field="${key}" aria-label="${title}"`)}</div>`;
     const avatar = (who, name) => `<label class="profile-person"><span class="profile-avatar"><span>${who === 'role' ? '言' : '你'}</span><img src="${esc(p[who + 'Avatar'])}" alt="${name}头像" onerror="this.hidden=true" /><i>＋</i></span><strong>${esc(name)}</strong><input type="file" data-avatar="${who}" aria-label="修改${who === 'role' ? '李泽言' : '用户'}头像" accept="image/png,image/jpeg,image/webp,image/gif" /></label>`;
-    return `<form id="personal-form"><section class="profile-pair" aria-label="双人头像">${avatar('role', '李泽言')}${avatar('user', p.nickname || '你')}</section><p class="profile-upload-hint">修改头像 · 点击上方头像上传图片</p><section class="profile-fields"><label><span>昵称</span><input name="nickname" aria-label="昵称" maxlength="20" value="${esc(p.nickname)}" placeholder="你的昵称" required /></label><label><span>纪念日</span><input name="anniversary" aria-label="纪念日" type="date" value="${esc(p.anniversary)}" /></label><label><span>日常称呼</span><input name="address" aria-label="日常称呼" maxlength="20" value="${esc(p.address)}" placeholder="希望他怎样称呼你" /></label><label><span>生日</span><input name="birthday" aria-label="生日" type="date" value="${esc(p.birthday)}" /></label></section><p class="profile-note">头像与资料仅保存在本次演示中，刷新后重置。</p><button class="profile-save solid-action" type="submit">保存</button></form>`;
+    return `<form id="personal-form"><section class="profile-pair" aria-label="双人头像">${avatar('role', '李泽言')}${avatar('user', p.nickname || '你')}</section><p class="profile-upload-hint">修改头像 · 点击上方头像上传图片</p><section class="profile-fields"><label><span>昵称</span><input name="nickname" aria-label="昵称" maxlength="20" value="${esc(p.nickname)}" placeholder="你的昵称" required /></label>${dateField('anniversary', '纪念日')}<label><span>日常称呼</span><input name="address" aria-label="日常称呼" maxlength="20" value="${esc(p.address)}" placeholder="希望他怎样称呼你" /></label>${dateField('birthday', '生日')}</section><p class="profile-note">头像与资料仅保存在本次演示中，刷新后重置。</p><button class="profile-save solid-action" type="submit">保存</button></form>`;
   }
   function settingsBody() {
     return `<section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${[['personalization', '个性化', '头像、昵称与属于彼此的日子', 'personalization'], ['memory', '记忆管理中心', '查看与纠正重要记忆', 'memory'], ['model', '文字模型', `当前：${data.model}`, 'model'], ['about', '关于应用', '了解 Only Us', 'about']].map(([route, title, sub, icon]) => button(`${svg(icon)}<div><strong>${title}</strong><small>${esc(sub)}</small></div>${companionIcon('right')}`, 'navigate', `data-route="${route}"`, 'settings-row')).join('')}</div><p class="live-settings-motto">在这里，日常被分享，重要的事被记住。</p>`;
@@ -277,33 +278,45 @@
 
     return `${dialogHeader(titles[m.target])}<div class="calendar-month">${button('&lt;', 'month', 'data-step="-1" aria-label="上个月"' + (year === 1900 && month === 1 ? ' disabled' : ''))}${button(`${year}年${month}月`, 'month-picker', 'aria-label="选择年份和月份"', 'month-title')}${button('&gt;', 'month', 'data-step="1" aria-label="下个月"' + (year === 2100 && month === 12 ? ' disabled' : ''))}</div><div class="weekdays">${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${grid}</div><footer class="dialog-actions">${button(m.target === 'plan' ? '不设置' : '重置', 'calendar-reset')}${button(m.target === 'history' ? '查看记录' : '确定日期', 'calendar-apply', (!m.from || (m.range && !m.to)) && (m.target !== 'featured' || m.from) ? 'disabled' : '', 'solid-action')}</footer>`;
   }
+  const wheelDays = m => new Date(Date.UTC(m.year, m.month, 0)).getUTCDate();
+  const wheelOption = (part, n, value) => `<button type="button" role="option" tabindex="-1" data-action="wheel-select" data-part="${part}" data-value="${n}" aria-selected="${n === value}">${n}${{year: '年', month: '月', day: '日'}[part]}</button>`;
   function monthPickerHTML(m) {
-    const column = (part, values, unit) => `<div class="month-wheel" data-wheel="${part}" role="listbox" aria-label="${unit === '年' ? '年份' : '月份'}" tabindex="0">${values.map(n => `<button type="button" role="option" tabindex="-1" data-action="wheel-select" data-part="${part}" data-value="${n}" aria-selected="${n === m[part]}">${n}${unit}</button>`).join('')}</div>`;
-    return `${dialogHeader('选择年月')}<div class="month-wheels">${column('year', Array.from({ length: 201 }, (_, i) => 1900 + i), '年')}${column('month', Array.from({ length: 12 }, (_, i) => i + 1), '月')}</div><footer class="dialog-actions">${button('取消', 'modal-close')}${button('确定', 'month-apply', '', 'solid-action')}</footer>`;
+    const full = m.type === 'date-picker';
+    const column = (part, count, base) => `<div class="month-wheel" data-wheel="${part}" role="listbox" aria-label="${{year:'年份',month:'月份',day:'日期'}[part]}" tabindex="0">${Array.from({ length: count }, (_, i) => wheelOption(part, base + i, m[part])).join('')}</div>`;
+    return `${dialogHeader(full ? (m.field === 'birthday' ? '选择生日' : '选择纪念日') : '选择年月')}<div class="month-wheels ${full ? 'date-wheels' : ''}">${column('year', 201, 1900)}${column('month', 12, 1)}${full ? column('day', wheelDays(m), 1) : ''}</div><footer class="dialog-actions">${button(full ? '不设置' : '取消', full ? 'date-clear' : 'modal-close')}${button('确定', full ? 'date-apply' : 'month-apply', '', 'solid-action')}</footer>`;
   }
   function initMonthWheels(host) {
-    if (ui.modal?.type !== 'month-picker') return;
+    if (!['month-picker', 'date-picker'].includes(ui.modal?.type)) return;
     const m = ui.modal;
+    const limit = part => part === 'year' ? 2100 : part === 'month' ? 12 : wheelDays(m);
     host.querySelectorAll('[data-wheel]').forEach(wheel => {
       const part = wheel.dataset.wheel, base = part === 'year' ? 1900 : 1;
       wheel.scrollTop = (m[part] - base) * 40;
       wheel.addEventListener('scroll', () => {
-        m[part] = Math.min(part === 'year' ? 2100 : 12, Math.max(base, base + Math.round(wheel.scrollTop / 40)));
+        m[part] = Math.min(limit(part), Math.max(base, base + Math.round(wheel.scrollTop / 40)));
         wheel.querySelectorAll('[role="option"]').forEach(option => option.setAttribute('aria-selected', String(Number(option.dataset.value) === m[part])));
+        if (m.type === 'date-picker' && part !== 'day') {
+          const days = wheelDays(m), dayWheel = host.querySelector('[data-wheel="day"]');
+          m.day = Math.min(m.day, days);
+          if (dayWheel.children.length !== days) {
+            dayWheel.innerHTML = Array.from({ length: days }, (_, i) => wheelOption('day', i + 1, m.day)).join('');
+            dayWheel.scrollTop = (m.day - 1) * 40;
+          }
+        }
       }, { passive: true });
       wheel.addEventListener('keydown', event => {
         const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[event.key];
         if (!step && !['Home', 'End'].includes(event.key)) return;
         event.preventDefault();
-        const value = event.key === 'Home' ? base : event.key === 'End' ? (part === 'year' ? 2100 : 12) : m[part] + step;
-        wheel.scrollTop = (Math.max(base, Math.min(part === 'year' ? 2100 : 12, value)) - base) * 40;
+        const value = event.key === 'Home' ? base : event.key === 'End' ? limit(part) : m[part] + step;
+        wheel.scrollTop = (Math.max(base, Math.min(limit(part), value)) - base) * 40;
       });
     });
   }
   function dialogHeader(title) { return `<header class="panel-heading"><h3 id="dialog-title">${title}</h3>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header>`; }
   function modalHTML(m) {
     if (m.type === 'calendar') return calendarHTML(m);
-    if (m.type === 'month-picker') return monthPickerHTML(m);
+    if (m.type === 'month-picker' || m.type === 'date-picker') return monthPickerHTML(m);
     if (m.type === 'post-menu' || m.type === 'comment-menu') return `${dialogHeader('管理我的内容')}<div class="live-menu-actions">${button('编辑', m.type === 'post-menu' ? 'post-edit' : 'comment-edit', `data-id="${m.id}" data-post="${m.post || ''}"`)}${button('删除', m.type === 'post-menu' ? 'post-delete' : 'comment-delete', `data-id="${m.id}" data-post="${m.post || ''}"`, 'danger')}</div>`;
     if (m.type === 'message-menu') return `${dialogHeader('消息')}<div class="live-menu-actions">${button('复制', 'copy-message', `data-id="${m.id}"`)}${button('引用', 'quote-message', `data-id="${m.id}"`)}</div>`;
     if (m.type === 'confirm') return `${dialogHeader(m.title)}<footer class="dialog-actions">${button('取消', 'modal-close')}${button(m.label || '删除', 'confirm-action', '', 'solid-action')}</footer>`;
@@ -339,7 +352,7 @@
     app.querySelectorAll('.live-bubble.selected').forEach(el => el.classList.remove('selected'));
     if (!ui.modal) { host.innerHTML = ''; return; }
     const underlay = ui.modal.type === 'month-picker' ? `<section class="live-dialog floating calendar-dialog calendar-underlay" inert aria-hidden="true">${calendarHTML(ui.modal.back).replace('id="dialog-title"', 'id="calendar-underlay-title"')}</section>` : '';
-    host.innerHTML = `${underlay}<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating ${ui.modal.type === 'calendar' ? 'calendar-dialog' : ui.modal.type === 'month-picker' ? 'month-picker-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
+    host.innerHTML = `${underlay}<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating ${ui.modal.type === 'calendar' ? 'calendar-dialog' : ['month-picker', 'date-picker'].includes(ui.modal.type) ? 'month-picker-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
     if (ui.modal.type === 'message-menu') {
       const bubble = app.querySelector(`[data-message="${ui.modal.id}"]`);
       const dialog = host.querySelector('.live-dialog');
@@ -459,6 +472,17 @@
     if (action === 'model-retry') { ui.modal.failed = false; renderModal(); return; }
     if (action === 'model-select') { data.model = element.dataset.model; closeModal(true); return; }
 
+    if (action === 'profile-date') {
+      ui.personalDraft = Object.fromEntries(new FormData(app.querySelector('#personal-form')));
+      const field = element.dataset.field;
+      const [year, month, date] = (ui.personalDraft[field] || day()).split('-').map(Number);
+      openModal({ type: 'date-picker', field, year, month, day: date }); return;
+    }
+    if (action === 'date-apply' || action === 'date-clear') {
+      const m = ui.modal;
+      ui.personalDraft[m.field] = action === 'date-clear' ? '' : `${m.year}-${String(m.month).padStart(2, '0')}-${String(Math.min(m.day, wheelDays(m))).padStart(2, '0')}`;
+      closeModal(true); return;
+    }
     if (action === 'month-picker') { const [year, month] = ui.modal.month.split('-').map(Number); openModal({ type: 'month-picker', year, month, back: ui.modal }, true); return; }
     if (action === 'wheel-select') { const wheel = element.closest('[data-wheel]'); wheel.scrollTop = (Number(element.dataset.value) - (element.dataset.part === 'year' ? 1900 : 1)) * 40; return; }
     if (action === 'month-apply') { const m = ui.modal; m.back.month = `${m.year}-${String(m.month).padStart(2, '0')}`; ui.modal = m.back; renderModal(); return; }
@@ -528,7 +552,7 @@
       if (!nickname) { toast('请填写昵称'); return; }
       if (ui.failSave) { ui.failSave = false; document.getElementById('demo-save-fail').checked = false; toast('未能保存，请重试'); return; }
       for (const key of ['nickname', 'anniversary', 'address', 'birthday']) data.profile[key] = String(fields.get(key)).trim();
-      rememberScroll(); render(); toast('已保存个性化资料');
+      ui.personalDraft = null; rememberScroll(); render(); toast('已保存个性化资料');
     }
     if (event.target.id === 'chat-form') sendChat();
     if (event.target.id === 'modal-form') submitModal();
@@ -635,7 +659,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); historyQuery = ''; historyDate = ''; historyDateEnd = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    data = seed(); ui.personalDraft = null; historyQuery = ''; historyDate = ''; historyDateEnd = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });
