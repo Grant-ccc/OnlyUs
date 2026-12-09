@@ -9,6 +9,7 @@
   let serial = 100;
   const id = prefix => `${prefix}-${++serial}`;
   const seed = () => ({
+    profile: { nickname: '你', anniversary: '', address: '', birthday: '', roleAvatar: '.local/avatars/role.jpg', userAvatar: '.local/avatars/user.jpg' },
     posts: [
       { id: 'bookstore', author: 'role', time: '2026-12-06T18:40:00+08:00', text: '路过那家你说想去的书店，\n还没打烊。\n\n吃完饭，陪你去。', reactions: {}, special: false, comments: [{ id: 'c1', author: 'you', text: '好呀，我想看看那本一直没找到的书。' }, { id: 'c2', author: 'role', text: '书名发我。到了之后一起找。' }], turns: { you: 1, role: 1 }, next: 'you' },
       { id: 'reading', author: 'you', time: '2026-12-06T16:12:00+08:00', text: '终于把搁置很久的那本书读完了。\n比起结局，更喜欢一起读书的下午。', reactions: { role: '❤️' }, special: false, comments: [{ id: 'c3', author: 'role', text: '下次不用等到读完，随时可以说给我听。' }], turns: { you: 0, role: 1 }, next: 'you' },
@@ -59,7 +60,7 @@
     return !!modal?.draft && JSON.stringify(modal.draft) !== modal.initial;
   }
   const routeName = () => location.hash.slice(1).split('/')[0] || 'feed';
-  const routes = new Set(['feed', 'featured', 'plan', 'chat', 'settings', 'memory', 'growth', 'model', 'history', 'about']);
+  const routes = new Set(['feed', 'featured', 'plan', 'chat', 'settings', 'memory', 'growth', 'model', 'history', 'about', 'personalization']);
   function navigate(route) {
     if (dirty()) { ui.modal = { type: 'discard', back: ui.modal, route }; renderModal(); return; }
     if (ui.modal) { closeModal(); return; }
@@ -108,9 +109,9 @@
   function liveHeader() {
     if (ui.route === 'feed') return `<header class="feed-header">${brand()}<div>${iconButton('bookmark', '打开精选', 'featured')}${iconButton('plus', '发布动态', 'compose')}</div></header>`;
     if (ui.route === 'plan') return `<header class="plan-header">${brand()}<div><h2>共同计划</h2>${iconButton('plus', '添加计划', 'plan-add')}</div></header>`;
-    if (ui.route === 'settings') return `<header class="settings-heading">${brand()}<h2>设置</h2></header>`;
+    if (ui.route === 'settings') return `<header class="settings-heading">${brand()}</header>`;
     if (ui.route === 'chat') return `<header class="chat-header"><div><strong>李泽言</strong><small>${ui.offline ? '离线 · 查看已缓存内容' : '生活状态未更新'}</small></div>${button(svg('history'), 'navigate', 'data-route="history" aria-label="聊天记录"', 'icon-button')}</header>`;
-    const titles = { featured: '精选', memory: '记忆管理中心', growth: '成长记录', model: '文字模型', history: '聊天记录', about: '关于应用' };
+    const titles = { personalization: '个性化', featured: '精选', memory: '记忆管理中心', growth: '成长记录', model: '文字模型', history: '聊天记录', about: '关于应用' };
     const back = ui.route === 'featured' ? 'feed' : ui.route === 'growth' ? 'memory' : 'settings';
     return `<header class="page-header">${button(svg('back'), 'navigate', `data-route="${back}" aria-label="返回"`, 'icon-button')}<strong>${titles[ui.route]}</strong></header>`;
   }
@@ -143,8 +144,13 @@
   function memoryBody() {
     return `<section class="memory-intro"><h2>被记住的，<br />不只是发生过的事。</h2><p>你可以查看、纠正、修改或删除重要记忆。</p></section>${button('<strong>成长记录</strong><small>在共同经历中，看到细微的改变</small>' + companionIcon('right'), 'navigate', 'data-route="growth"', 'growth-entry')}<div class="memory-list-title"><strong>重要记忆</strong><span>${data.memories.length} 条</span></div>${data.memories.length ? data.memories.map(m => button(`<header><small>${esc(m.category)}</small>${companionIcon('right')}</header><h3>${esc(m.title)}</h3><p>${esc(m.body)}</p>${m.temporary ? `<small>临时偏好 · ${esc(m.temporary.from)} — ${esc(m.temporary.to)}</small>` : ''}`, 'memory-detail', `data-id="${m.id}"`, 'memory-card')).join('') : emptyBlock('还没有重要记忆')}`;
   }
+  function personalizationBody() {
+    const p = data.profile;
+    const avatar = (who, name) => `<label class="profile-person"><span class="profile-avatar"><span>${who === 'role' ? '言' : '你'}</span><img src="${esc(p[who + 'Avatar'])}" alt="${name}头像" onerror="this.hidden=true" /><i>＋</i></span><strong>${esc(name)}</strong><input type="file" data-avatar="${who}" aria-label="修改${who === 'role' ? '李泽言' : '用户'}头像" accept="image/png,image/jpeg,image/webp,image/gif" /></label>`;
+    return `<form id="personal-form"><section class="profile-pair" aria-label="双人头像">${avatar('role', '李泽言')}${avatar('user', p.nickname || '你')}</section><p class="profile-upload-hint">修改头像 · 点击上方头像上传图片</p><section class="profile-fields"><label><span>昵称</span><input name="nickname" aria-label="昵称" maxlength="20" value="${esc(p.nickname)}" placeholder="你的昵称" required /></label><label><span>纪念日</span><input name="anniversary" aria-label="纪念日" type="date" value="${esc(p.anniversary)}" /></label><label><span>日常称呼</span><input name="address" aria-label="日常称呼" maxlength="20" value="${esc(p.address)}" placeholder="希望他怎样称呼你" /></label><label><span>生日</span><input name="birthday" aria-label="生日" type="date" value="${esc(p.birthday)}" /></label></section><p class="profile-note">头像与资料仅保存在本次演示中，刷新后重置。</p><button class="profile-save solid-action" type="submit">保存</button></form>`;
+  }
   function settingsBody() {
-    return `<section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${[['memory', '记忆管理中心', '查看与纠正重要记忆', 'memory'], ['model', '文字模型', `当前：${data.model}`, 'model'], ['history', '聊天记录', '按日期查看、导出或清空', 'history'], ['about', '关于应用', '了解 Only Us', 'about']].map(([route, title, sub, icon]) => button(`${svg(icon)}<div><strong>${title}</strong><small>${esc(sub)}</small></div>${companionIcon('right')}`, 'navigate', `data-route="${route}"`, 'settings-row')).join('')}</div><p class="live-settings-motto">在这里，日常被分享，重要的事被记住。</p>`;
+    return `<section class="brand-card"><h3>Only Us</h3><p>两个人的生活，有自己的秩序。</p><small>PRIVATE LIFE, SHARED WITH YOU</small></section><div class="settings-rows">${[['personalization', '个性化', '头像、昵称与属于彼此的日子', 'personalization'], ['memory', '记忆管理中心', '查看与纠正重要记忆', 'memory'], ['model', '文字模型', `当前：${data.model}`, 'model'], ['about', '关于应用', '了解 Only Us', 'about']].map(([route, title, sub, icon]) => button(`${svg(icon)}<div><strong>${title}</strong><small>${esc(sub)}</small></div>${companionIcon('right')}`, 'navigate', `data-route="${route}"`, 'settings-row')).join('')}</div><p class="live-settings-motto">在这里，日常被分享，重要的事被记住。</p>`;
   }
   function chatBody() {
     const visible = data.messages.slice(-ui.chatLimit);
@@ -198,6 +204,7 @@
     if (ui.route === 'plan') return planBody();
     if (ui.route === 'memory') return memoryBody();
     if (ui.route === 'settings') return settingsBody();
+    if (ui.route === 'personalization') return personalizationBody();
     if (ui.route === 'chat') return chatBody();
     if (ui.route === 'history') return historyBody();
     if (ui.route === 'growth') return `<section class="growth-timeline">${data.posts.filter(p => p.special).sort((a, b) => new Date(b.time) - new Date(a.time)).map(p => `<article><time>${timeLabel(p.time)}</time><h3>${p.id === 'dinner' ? '第一次一起做晚餐' : '共同经历'}</h3><p>${multiline(p.text)}</p></article>`).join('') || emptyBlock('还没有共同经历记录')}</section>`;
@@ -210,6 +217,7 @@
     const oldScroll = ui.scroll[ui.route] || 0;
     app.className = `phone live-phone live-${ui.route} ${primary ? '' : 'subpage'}`;
     app.innerHTML = `<div class="live-base">${status()}${liveHeader()}${ui.route === 'chat' && ui.offline ? '<div class="live-network">当前离线，联网后按顺序发送</div>' : ''}<main class="live-main" tabindex="-1">${body()}</main>${ui.route === 'chat' ? chatInput() : ui.route === 'history' ? historyFooter() : ''}${primary ? liveNav(ui.route) : home()}</div><div id="modal-host"></div>`;
+    app.querySelectorAll('.avatar').forEach(el => { const who = el.textContent.trim() === '你' ? 'user' : 'role'; el.innerHTML = `<img src="${esc(data.profile[who + 'Avatar'])}" alt="" onerror="this.hidden=true" /><span>${who === 'user' ? '你' : '言'}</span>`; });
     const area = app.querySelector('.live-main');
     area.scrollTop = oldScroll;
     if (ui.route === 'chat') {
@@ -482,8 +490,32 @@
   app.addEventListener('submit', event => {
     event.preventDefault();
     if (event.target.matches('.inline-response')) submitComment(event.target);
+    if (event.target.id === 'personal-form') {
+      const fields = new FormData(event.target);
+      const nickname = String(fields.get('nickname')).trim();
+      if (!nickname) { toast('请填写昵称'); return; }
+      if (ui.failSave) { ui.failSave = false; document.getElementById('demo-save-fail').checked = false; toast('未能保存，请重试'); return; }
+      for (const key of ['nickname', 'anniversary', 'address', 'birthday']) data.profile[key] = String(fields.get(key)).trim();
+      rememberScroll(); render(); toast('已保存个性化资料');
+    }
     if (event.target.id === 'chat-form') sendChat();
     if (event.target.id === 'modal-form') submitModal();
+  });
+  app.addEventListener('change', async event => {
+    const who = event.target.dataset.avatar;
+    if (!who) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) { toast('请选择 5MB 以内的 PNG、JPG、WebP 或 GIF 图片'); event.target.value = ''; return; }
+    const url = URL.createObjectURL(file);
+    try { const image = new Image(); image.src = url; await image.decode(); }
+    catch { URL.revokeObjectURL(url); toast('图片无法读取，请换一张'); return; }
+    const old = data.profile[who + 'Avatar'];
+    data.profile[who + 'Avatar'] = url;
+    if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    const preview = app.querySelector(`[data-avatar="${who}"]`)?.closest('label').querySelector('img');
+    if (preview) { preview.src = url; preview.hidden = false; }
+    toast('头像已更换');
   });
   app.addEventListener('input', event => {
     if (event.target.id === 'history-keyword') { historyQuery = event.target.value; refreshHistoryResults(); }

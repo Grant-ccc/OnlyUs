@@ -226,3 +226,29 @@
   .live-phone .live-message.outgoing { grid-template-columns: minmax(0, 1fr) 32px; }
   .live-dialog { padding: 16px; }
 }
+
+/* Personalization: paired portraits and a single, ordered set of fields. */
+.live-phone.live-settings .settings-heading { height: 56px; }
+.live-phone.live-settings .live-main { top: 100px; }
+.live-personalization { background: var(--chat-paper); }
+.live-personalization .live-main { padding: 16px 20px 24px; }
+.profile-pair { display: flex; justify-content: center; padding-top: 12px; }
+.profile-person { position: relative; width: 100px; text-align: center; cursor: pointer; }
+.profile-person + .profile-person { margin-left: -8px; }
+.profile-avatar { position: relative; width: 100px; height: 100px; display: grid; place-items: center; border: 4px solid var(--chat-paper); border-radius: 50%; background: #ecdde0; color: var(--wine); font-size: 28px; }
+.profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.profile-avatar i { position: absolute; right: 1px; bottom: 1px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--chat-paper); background: var(--wine); color: white; font: normal 18px/1 sans-serif; }
+.profile-person strong { display: block; margin-top: 10px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.profile-person input[type=file] { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.profile-person:focus-within .profile-avatar { outline: 2px solid var(--wine); outline-offset: 2px; }
+.profile-upload-hint { text-align: center; font-size: 12px; color: var(--muted); margin: 16px 0 28px !important; }
+.profile-fields { background: var(--paper); border-radius: 18px; overflow: hidden; }
+.profile-fields label { display: flex; align-items: center; gap: 14px; min-height: 70px; padding: 14px 18px; }
+.profile-fields label + label { border-top: 1px solid var(--line); }
+.profile-fields label > span { flex: 0 0 64px; font-size: 15px; }
+.profile-fields input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font-size: 14px; text-align: right; padding: 8px 0; }
+.profile-fields input::placeholder { color: var(--muted); }
+.profile-note { margin: 18px 2px !important; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.live-phone .profile-save { width: 100%; padding: 13px; border-radius: 12px; background: var(--wine); color: white; }
+.live-phone .avatar { position: relative; overflow: hidden; }
+.live-phone .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
