@@ -104,15 +104,15 @@
   }
   function liveNav(active) {
     const unread = data.messages.filter(m => m.author === 'role' && !m.read).length;
-    return `<nav class="bottom-nav live-nav" aria-label="主导航">${[['feed', 'Feed'], ['plan', '共同计划'], ['chat', 'Chat'], ['settings', '设置']].map(([key, label]) => button(`${svg(key)}<span>${label}</span>${key === 'chat' && unread && active !== 'chat' ? `<b class="unread-badge">${unread}</b>` : ''}${key === 'feed' && data.feedNew && active !== 'feed' ? '<i class="feed-new-dot"></i>' : ''}`, 'navigate', `data-route="${key}" aria-current="${active === key ? 'page' : 'false'}"`, `nav-item ${active === key ? 'active' : ''}`)).join('')}</nav>${home()}`;
+    return `<nav class="bottom-nav live-nav" aria-label="主导航">${[['feed', 'Feed'], ['plan', 'Plan'], ['chat', 'Chat'], ['settings', 'Settings']].map(([key, label]) => button(`${svg(key)}<span>${label}</span>${key === 'chat' && unread && active !== 'chat' ? `<b class="unread-badge">${unread}</b>` : ''}${key === 'feed' && data.feedNew && active !== 'feed' ? '<i class="feed-new-dot"></i>' : ''}`, 'navigate', `data-route="${key}" aria-current="${active === key ? 'page' : 'false'}"`, `nav-item ${active === key ? 'active' : ''}`)).join('')}</nav>${home()}`;
   }
   function liveHeader() {
     if (ui.route === 'feed') return `<header class="feed-header">${brand()}<div>${iconButton('bookmark', '打开精选', 'featured')}${iconButton('plus', '发布动态', 'compose')}</div></header>`;
-    if (ui.route === 'plan') return `<header class="plan-header">${brand()}<div><h2>共同计划</h2>${iconButton('plus', '添加计划', 'plan-add')}</div></header>`;
+    if (ui.route === 'plan') return `<header class="plan-header">${brand()}${iconButton('plus', '添加计划', 'plan-add')}</header>`;
     if (ui.route === 'settings') return `<header class="settings-heading">${brand()}</header>`;
     if (ui.route === 'chat') return `<header class="chat-header"><div><strong>李泽言</strong><small>${ui.offline ? '离线 · 查看已缓存内容' : '生活状态未更新'}</small></div>${button(svg('history'), 'navigate', 'data-route="history" aria-label="聊天记录"', 'icon-button')}</header>`;
     const titles = { personalization: '个性化', featured: '精选', memory: '记忆管理中心', growth: '成长记录', model: '文字模型', history: '聊天记录', about: '关于应用' };
-    const back = ui.route === 'featured' ? 'feed' : ui.route === 'growth' ? 'memory' : 'settings';
+    const back = ui.route === 'featured' ? 'feed' : ui.route === 'growth' ? 'memory' : ui.route === 'history' ? 'chat' : 'settings';
     return `<header class="page-header">${button(svg('back'), 'navigate', `data-route="${back}" aria-label="返回"`, 'icon-button')}<strong>${titles[ui.route]}</strong></header>`;
   }
   function comments(post) {
