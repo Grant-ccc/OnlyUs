@@ -304,7 +304,9 @@
 .live-phone .profile-save-footer .profile-save { height: 48px; }
 .profile-person:first-child .profile-avatar i { left: 1px; right: auto; }
 
-.live-phone .plan-header { position: relative; z-index: 3; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 6px 20px; }
+.live-phone .plan-header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 6px 20px; }
 .live-phone.live-plan .live-main { top: 100px; }
 
-.live-phone .plan-header > .icon-button { position: absolute; top: 58px; right: 20px; }
+.plan-intro-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.plan-intro-heading h3 { min-width: 0; }
+.live-phone .plan-intro-heading .icon-button { width: 36px; height: 36px; border-radius: 50%; background: var(--wine); color: var(--paper); }
