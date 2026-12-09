@@ -36,6 +36,7 @@
   let data = seed();
   const commentDrafts = new Map(), commentEditors = new Set();
   let reactionPost = null;
+  let historyQuery = '', historyDate = '', jumpMessage = null;
   const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 4, jump: null, generation: 'preview', newMessages: false };
   let generationTimer = null, toastTimer = null, closingModal = false, previousFocus = null, afterClose = null;
   const day = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(value ? new Date(value) : new Date());
@@ -156,9 +157,30 @@
   function chatInput() {
     return `<section class="live-composer-wrap">${ui.quote ? `<div class="live-input-reference"><strong>引用 · ${ui.quote.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.quote.text)}</p></div>` : ui.attachment ? `<div class="live-input-reference"><strong>来自 Feed · ${ui.attachment.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.attachment.text)}</p></div>` : ''}<form id="chat-form" class="live-composer"><textarea id="chat-input" name="message" aria-label="聊天消息" placeholder="想说的话……" rows="1">${esc(ui.draft)}</textarea><button type="submit" aria-label="发送消息" ${ui.draft.trim() || ui.attachment ? '' : 'disabled'}>${svg('up')}</button></form></section>`;
   }
+  const historyText = m => [m.text, m.quote?.text, m.feedQuote?.text].filter(Boolean).join(' · ');
+  function historyMatches() {
+    const query = historyQuery.trim().normalize('NFKC').toLocaleLowerCase();
+    return data.messages.filter(m => m.status === 'sent' && (!historyDate || m.day === historyDate) && (!query || historyText(m).normalize('NFKC').toLocaleLowerCase().includes(query)));
+  }
+  function historyResults() {
+    const messages = historyMatches().slice().reverse(); let prior = '';
+    return `<div class="history-result-summary" role="status"><span>共 ${messages.length} 条记录</span>${historyDate || historyQuery ? button('重置筛选', 'history-reset') : ''}</div>${messages.map(m => {
+      const date = m.day !== prior ? `<time class="history-result-day">${esc(m.day)}</time>` : ''; prior = m.day;
+      return date + button(`<strong>${m.author === 'you' ? '你' : '李泽言'}</strong><p>${esc(historyText(m))}</p>`, 'history-message', `data-id="${m.id}"`, 'history-result');
+    }).join('')}${!messages.length ? emptyBlock(data.messages.some(m => m.status === 'sent') ? '没有符合条件的记录' : '还没有聊天记录', ui.offline ? '离线时仅搜索本页已有记录。' : '') : ''}`;
+  }
   function historyBody() {
-    const days = [...new Set(data.messages.filter(m => m.status === 'sent').map(m => m.day))].sort().reverse();
-    return `${button(svg('calendar') + '<strong>按日期查看</strong><span>选择日期</span>', 'history-date', '', 'date-entry')}${days.length ? days.map(date => button(`<strong>${esc(date)}</strong><span>查看 ›</span>`, 'history-jump', `data-date="${date}"`, 'history-day')).join('') : emptyBlock('还没有聊天记录')}${button('<strong>导出聊天记录</strong><span>TXT</span>', 'export', `${days.length ? '' : 'disabled'}`, 'export-entry')}<div class="clear-history"><small>清空聊天记录后，长期记忆仍会保留。</small>${button('清空聊天记录', 'clear-chat', `${data.messages.some(m => m.status === 'sent') ? '' : 'disabled'}`)}</div>`;
+    return `<div class="history-controls"><label class="history-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="history-keyword" aria-label="搜索聊天记录" placeholder="搜索关键词" value="${esc(historyQuery)}" /></label><div class="history-tools">${button(svg('calendar') + `<span>${esc(historyDate || '全部日期')}</span>`, 'history-date')}${button('导出全部记录 · TXT', 'export', '', 'history-export')}</div></div><section id="history-results" aria-label="聊天记录搜索结果">${historyResults()}</section>`;
+  }
+  function historyFooter() {
+    return `<div class="clear-history"><small>清空聊天记录后，长期记忆仍会保留。</small>${button('清空聊天记录', 'clear-chat', `${data.messages.some(m => m.status === 'sent') ? '' : 'disabled'}`)}</div>`;
+  }
+  function refreshHistoryResults() {
+    const results = app.querySelector('#history-results'); if (!results) return;
+    results.innerHTML = historyResults();
+    const exportButton = app.querySelector('.history-export');
+    exportButton.textContent = historyDate || historyQuery.trim() ? '导出筛选结果 · TXT' : '导出全部记录 · TXT';
+    exportButton.disabled = !historyMatches().length;
   }
   function modelBody() {
     const template = document.createElement('template');
@@ -187,15 +209,16 @@
     const primary = ['feed', 'plan', 'chat', 'settings'].includes(ui.route);
     const oldScroll = ui.scroll[ui.route] || 0;
     app.className = `phone live-phone live-${ui.route} ${primary ? '' : 'subpage'}`;
-    app.innerHTML = `<div class="live-base">${status()}${liveHeader()}${ui.route === 'chat' && ui.offline ? '<div class="live-network">当前离线，联网后按顺序发送</div>' : ''}<main class="live-main" tabindex="-1">${body()}</main>${ui.route === 'chat' ? chatInput() : ''}${primary ? liveNav(ui.route) : home()}</div><div id="modal-host"></div>`;
+    app.innerHTML = `<div class="live-base">${status()}${liveHeader()}${ui.route === 'chat' && ui.offline ? '<div class="live-network">当前离线，联网后按顺序发送</div>' : ''}<main class="live-main" tabindex="-1">${body()}</main>${ui.route === 'chat' ? chatInput() : ui.route === 'history' ? historyFooter() : ''}${primary ? liveNav(ui.route) : home()}</div><div id="modal-host"></div>`;
     const area = app.querySelector('.live-main');
     area.scrollTop = oldScroll;
     if (ui.route === 'chat') {
-      if (ui.jump) { area.querySelector(`[data-day="${ui.jump}"]`)?.scrollIntoView({ block: 'start' }); ui.jump = null; }
+      if (jumpMessage) { area.querySelector(`[data-message-id="${jumpMessage}"]`)?.scrollIntoView({ block: 'center' }); jumpMessage = null; }
+      else if (ui.jump) { area.querySelector(`[data-day="${ui.jump}"]`)?.scrollIntoView({ block: 'start' }); ui.jump = null; }
       else if (chatMode === 'bottom' || (chatMode !== 'preserve' && !oldScroll)) area.scrollTop = area.scrollHeight;
     }
     area.addEventListener('scroll', () => { ui.scroll[ui.route] = area.scrollTop; }, { passive: true });
-    renderModal();
+    renderModal(); refreshHistoryResults();
   }
 
   function formModal(type, draft, extra = {}) { openModal({ type, draft, ...extra }); }
@@ -225,7 +248,7 @@
     commentEditors.delete(postId); commentDrafts.delete(postId); render();
   }
   function calendar(target, range = false, back = null) {
-    const from = target === 'plan' ? back.draft.deadline : target === 'temporary' ? back.draft.from : target === 'featured' ? ui.featuredFrom : '';
+    const from = target === 'plan' ? back.draft.deadline : target === 'temporary' ? back.draft.from : target === 'featured' ? ui.featuredFrom : target === 'history' ? historyDate : '';
     const to = target === 'temporary' ? back.draft.to : target === 'featured' ? ui.featuredTo : '';
     const initial = from || day();
     openModal({ type: 'calendar', target, range, from: from || '', to: to || '', month: initial.slice(0, 7), back, selectingEnd: false }, !!back);
@@ -341,7 +364,7 @@
     ui.draft = ''; ui.quote = null; ui.attachment = null; render('bottom'); app.querySelector('#chat-input').focus();
   }
   function exportTXT() {
-    const messages = data.messages.filter(m => m.status === 'sent');
+    const messages = ui.route === 'history' ? historyMatches() : data.messages.filter(m => m.status === 'sent');
     if (!messages.length) return;
     const text = 'Only Us · 本地交互示例\n\n' + messages.map(m => `${m.day} ${m.author === 'you' ? '你' : '李泽言'}\n${m.quote ? `引用：${m.quote.text}\n` : ''}${m.feedQuote ? `来自 Feed：${m.feedQuote.text}\n` : ''}${m.text}`).join('\n\n');
     const blob = new Blob(['\ufeff', text], { type: 'text/plain;charset=utf-8' });
@@ -418,11 +441,13 @@
       if (m.target === 'plan') { m.back.draft.deadline = m.from; ui.modal = m.back; renderModal(); }
       if (m.target === 'temporary') { m.back.draft.from = m.from; m.back.draft.to = m.to; ui.modal = m.back; renderModal(); }
       if (m.target === 'featured') { ui.featuredFrom = m.from; ui.featuredTo = m.to; closeModal(true); }
-      if (m.target === 'history') { const chosen = m.from; afterClose = () => jumpHistory(chosen); closeModal(true); }
+      if (m.target === 'history') { historyDate = m.from; closeModal(true); }
       return;
     }
+    if (action === 'history-reset') { historyQuery = ''; historyDate = ''; ui.scroll.history = 0; render(); return; }
+    if (action === 'history-message') { const index = data.messages.findIndex(m => m.id === key); if (index < 0) return; ui.chatLimit = Math.max(10, data.messages.length - index); jumpMessage = key; navigate('chat'); return; }
     if (action === 'history-jump') return jumpHistory(element.dataset.date);
-    if (action === 'clear-chat') return openModal({ type: 'confirm', kind: 'chat', title: '清空聊天记录？', label: '清空记录' });
+    if (action === 'clear-chat') return openModal({ type: 'confirm', kind: 'chat', title: '清空全部聊天记录？', label: '清空记录' });
     if (action === 'export') return exportTXT();
     if (action === 'cancel-reference') { ui.quote = null; ui.attachment = null; rememberScroll(); render(); return; }
     if (action === 'older') { const area = app.querySelector('.live-main'), height = area.scrollHeight, top = area.scrollTop; ui.chatLimit = Math.max(10, ui.chatLimit) + 10; render('preserve'); areaAfter().scrollTop = areaAfter().scrollHeight - height + top; return; }
@@ -461,6 +486,7 @@
     if (event.target.id === 'modal-form') submitModal();
   });
   app.addEventListener('input', event => {
+    if (event.target.id === 'history-keyword') { historyQuery = event.target.value; refreshHistoryResults(); }
     const response = event.target.closest('.inline-response');
     if (response && event.target.matches('textarea')) {
       const draft = commentDrafts.get(response.dataset.post); draft.text = event.target.value; draft.error = '';
@@ -545,7 +571,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    data = seed(); historyQuery = ''; historyDate = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });
