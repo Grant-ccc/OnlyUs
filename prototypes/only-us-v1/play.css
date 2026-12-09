@@ -252,3 +252,35 @@
 .live-phone .profile-save { width: 100%; padding: 13px; border-radius: 12px; background: var(--wine); color: white; }
 .live-phone .avatar { position: relative; overflow: hidden; }
 .live-phone .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+
+/* Stable six-week calendar and nested year/month wheels. */
+.live-dialog.calendar-dialog { height: 534px; display: flex; flex-direction: column; }
+.calendar-dialog .panel-heading { flex-shrink: 0; margin-bottom: 12px; }
+.calendar-modes, .calendar-mode-space { display: flex; height: 34px; flex-shrink: 0; gap: 8px; }
+.calendar-modes button { min-width: 70px; padding: 5px 12px; border-radius: 16px; color: var(--muted); font-size: 13px; }
+.calendar-modes button[aria-pressed=true] { background: #f0e4e5; color: var(--wine); }
+.calendar-dialog .live-date-summary { height: 24px; min-height: 24px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.calendar-dialog .calendar-month { flex-shrink: 0; height: 48px; margin: 0; }
+.calendar-month > button { min-width: 40px; min-height: 44px; color: var(--wine); font-size: 24px; }
+.calendar-month > .month-title { font-size: 16px; font-weight: 500; color: var(--ink); padding: 0 12px; }
+.calendar-dialog .weekdays { height: 28px; min-height: 28px; align-items: center; }
+.calendar-dialog .calendar-grid { flex-shrink: 0; height: 240px; grid-template-rows: repeat(6, 40px); align-items: center; justify-items: center; }
+.calendar-dialog .calendar-grid .calendar-day { height: 36px; border-radius: 18px; }
+.calendar-dialog .dialog-actions { flex-shrink: 0; margin-top: auto; padding-top: 16px; }
+.live-dialog.calendar-underlay { position: absolute; top: 50%; left: 16px; width: calc(100% - 32px); transform: translateY(-50%); pointer-events: none; }
+.live-dialog.month-picker-dialog { width: min(100%, 310px); justify-self: center; overflow: hidden; }
+.month-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; position: relative; }
+.month-wheels::before { content: ''; position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 10px; background: #f0e4e5; pointer-events: none; }
+.month-wheel { position: relative; height: 200px; padding: 80px 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; mask-image: linear-gradient(transparent, black 30%, black 70%, transparent); touch-action: pan-y; }
+.month-wheel::-webkit-scrollbar { display: none; }
+.month-wheel button { display: block; width: 100%; height: 40px; min-height: 40px; scroll-snap-align: center; font-size: 20px; color: var(--muted); }
+.month-wheel button[aria-selected=true] { color: var(--wine); font-weight: 600; }
+.month-picker-dialog .dialog-actions { margin-top: 18px; }
+@media (max-height: 650px) {
+  .live-dialog.calendar-dialog { height: 456px; }
+  .calendar-dialog .calendar-grid { height: 192px; grid-template-rows: repeat(6, 32px); }
+  .calendar-dialog .calendar-grid .calendar-day { height: 30px; }
+  .calendar-dialog .calendar-mode-space { height: 20px; }
+  .calendar-dialog .panel-heading { margin-bottom: 4px; }
+  .calendar-dialog .dialog-actions { padding-top: 8px; }
+}

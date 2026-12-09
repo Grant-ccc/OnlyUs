@@ -37,7 +37,7 @@
   let data = seed();
   const commentDrafts = new Map(), commentEditors = new Set();
   let reactionPost = null;
-  let historyQuery = '', historyDate = '', jumpMessage = null;
+  let historyQuery = '', historyDate = '', historyDateEnd = '', jumpMessage = null;
   const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 4, jump: null, generation: 'preview', newMessages: false };
   let generationTimer = null, toastTimer = null, closingModal = false, previousFocus = null, afterClose = null;
   const day = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(value ? new Date(value) : new Date());
@@ -166,7 +166,7 @@
   const historyText = m => [m.text, m.quote?.text, m.feedQuote?.text].filter(Boolean).join(' · ');
   function historyMatches() {
     const query = historyQuery.trim().normalize('NFKC').toLocaleLowerCase();
-    return data.messages.filter(m => m.status === 'sent' && (!historyDate || m.day === historyDate) && (!query || historyText(m).normalize('NFKC').toLocaleLowerCase().includes(query)));
+    return data.messages.filter(m => m.status === 'sent' && (!historyDate || (m.day >= historyDate && m.day <= (historyDateEnd || historyDate))) && (!query || historyText(m).normalize('NFKC').toLocaleLowerCase().includes(query)));
   }
   function historyResults() {
     const messages = historyMatches().slice().reverse(); let prior = '';
@@ -176,7 +176,7 @@
     }).join('')}${!messages.length ? emptyBlock(data.messages.some(m => m.status === 'sent') ? '没有符合条件的记录' : '还没有聊天记录', ui.offline ? '离线时仅搜索本页已有记录。' : '') : ''}`;
   }
   function historyBody() {
-    return `<div class="history-controls"><label class="history-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="history-keyword" aria-label="搜索聊天记录" placeholder="搜索关键词" value="${esc(historyQuery)}" /></label><div class="history-tools">${button(svg('calendar') + `<span>${esc(historyDate || '全部日期')}</span>`, 'history-date')}${button('导出全部记录 · TXT', 'export', '', 'history-export')}</div></div><section id="history-results" aria-label="聊天记录搜索结果">${historyResults()}</section>`;
+    return `<div class="history-controls"><label class="history-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="history-keyword" aria-label="搜索聊天记录" placeholder="搜索关键词" value="${esc(historyQuery)}" /></label><div class="history-tools">${button(svg('calendar') + `<span>${esc(historyDate ? historyDate + (historyDateEnd ? ' — ' + historyDateEnd : '') : '全部日期')}</span>`, 'history-date')}${button('导出全部记录 · TXT', 'export', '', 'history-export')}</div></div><section id="history-results" aria-label="聊天记录搜索结果">${historyResults()}</section>`;
   }
   function historyFooter() {
     return `<div class="clear-history"><small>清空聊天记录后，长期记忆仍会保留。</small>${button('清空聊天记录', 'clear-chat', `${data.messages.some(m => m.status === 'sent') ? '' : 'disabled'}`)}</div>`;
@@ -257,7 +257,8 @@
   }
   function calendar(target, range = false, back = null) {
     const from = target === 'plan' ? back.draft.deadline : target === 'temporary' ? back.draft.from : target === 'featured' ? ui.featuredFrom : target === 'history' ? historyDate : '';
-    const to = target === 'temporary' ? back.draft.to : target === 'featured' ? ui.featuredTo : '';
+    const to = target === 'temporary' ? back.draft.to : target === 'featured' ? ui.featuredTo : target === 'history' ? historyDateEnd : '';
+    if (target === 'history') range = !!historyDateEnd;
     const initial = from || day();
     openModal({ type: 'calendar', target, range, from: from || '', to: to || '', month: initial.slice(0, 7), back, selectingEnd: false }, !!back);
   }
@@ -265,19 +266,45 @@
     const [year, month] = m.month.split('-').map(Number);
     const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
     const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const cells = Math.ceil((offset + total) / 7) * 7;
+    const cells = 42;
     const grid = Array.from({ length: cells }, (_, i) => {
       const n = i - offset + 1;
       if (n < 1 || n > total) return '<span></span>';
       const d = `${m.month}-${String(n).padStart(2, '0')}`;
       return button(String(n), 'calendar-day', `data-date="${d}" aria-label="${d}" aria-pressed="${d === m.from || d === m.to}"`, `calendar-day ${d === m.from || d === m.to ? 'selected-day' : m.range && d > m.from && d < m.to ? 'in-range' : ''}`);
     }).join('');
-    const titles = { plan: '选择截止日期', featured: '筛选日期范围', history: '跳转到日期', temporary: '选择适用日期' };
-    return `${dialogHeader(titles[m.target])}<p class="live-date-summary">${esc(m.from || '请选择日期')}${m.range ? ` — ${esc(m.to || '结束日期')}` : ''}</p><div class="calendar-month">${button('上月', 'month', 'data-step="-1"')}<strong>${year}年${month}月</strong>${button('下月', 'month', 'data-step="1"')}</div><div class="weekdays">${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${grid}</div><footer class="dialog-actions">${button(m.target === 'plan' ? '不设置' : '重置', 'calendar-reset')}${button(m.target === 'history' ? '查看记录' : '确定日期', 'calendar-apply', m.target !== 'featured' && (!m.from || (m.range && !m.to)) ? 'disabled' : '', 'solid-action')}</footer>`;
+    const titles = { plan: '选择截止日期', featured: '筛选日期范围', history: '筛选聊天日期', temporary: '选择适用日期' };
+    const summary = m.from ? m.from + (m.range ? ' — ' + (m.to || '…') : '') : '';
+    const mode = m.target === 'history' ? `<div class="calendar-modes" aria-label="日期选择方式">${button('单日', 'calendar-mode', `data-range="false" aria-pressed="${!m.range}"`)}${button('连续日期', 'calendar-mode', `data-range="true" aria-pressed="${m.range}"`)}</div>` : '<div class="calendar-mode-space"></div>';
+    return `${dialogHeader(titles[m.target])}${mode}<p class="live-date-summary" aria-live="polite">${esc(summary)}</p><div class="calendar-month">${button('&lt;', 'month', 'data-step="-1" aria-label="上个月"' + (year === 1900 && month === 1 ? ' disabled' : ''))}${button(`${year}年${month}月`, 'month-picker', 'aria-label="选择年份和月份"', 'month-title')}${button('&gt;', 'month', 'data-step="1" aria-label="下个月"' + (year === 2100 && month === 12 ? ' disabled' : ''))}</div><div class="weekdays">${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${grid}</div><footer class="dialog-actions">${button(m.target === 'plan' ? '不设置' : '重置', 'calendar-reset')}${button(m.target === 'history' ? '查看记录' : '确定日期', 'calendar-apply', (!m.from || (m.range && !m.to)) && (m.target !== 'featured' || m.from) ? 'disabled' : '', 'solid-action')}</footer>`;
+  }
+  function monthPickerHTML(m) {
+    const column = (part, values, unit) => `<div class="month-wheel" data-wheel="${part}" role="listbox" aria-label="${unit === '年' ? '年份' : '月份'}" tabindex="0">${values.map(n => `<button type="button" role="option" tabindex="-1" data-action="wheel-select" data-part="${part}" data-value="${n}" aria-selected="${n === m[part]}">${n}${unit}</button>`).join('')}</div>`;
+    return `${dialogHeader('选择年月')}<div class="month-wheels">${column('year', Array.from({ length: 201 }, (_, i) => 1900 + i), '年')}${column('month', Array.from({ length: 12 }, (_, i) => i + 1), '月')}</div><footer class="dialog-actions">${button('取消', 'modal-close')}${button('确定', 'month-apply', '', 'solid-action')}</footer>`;
+  }
+  function initMonthWheels(host) {
+    if (ui.modal?.type !== 'month-picker') return;
+    const m = ui.modal;
+    host.querySelectorAll('[data-wheel]').forEach(wheel => {
+      const part = wheel.dataset.wheel, base = part === 'year' ? 1900 : 1;
+      wheel.scrollTop = (m[part] - base) * 40;
+      wheel.addEventListener('scroll', () => {
+        m[part] = Math.min(part === 'year' ? 2100 : 12, Math.max(base, base + Math.round(wheel.scrollTop / 40)));
+        wheel.querySelectorAll('[role="option"]').forEach(option => option.setAttribute('aria-selected', String(Number(option.dataset.value) === m[part])));
+      }, { passive: true });
+      wheel.addEventListener('keydown', event => {
+        const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[event.key];
+        if (!step && !['Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const value = event.key === 'Home' ? base : event.key === 'End' ? (part === 'year' ? 2100 : 12) : m[part] + step;
+        wheel.scrollTop = (Math.max(base, Math.min(part === 'year' ? 2100 : 12, value)) - base) * 40;
+      });
+    });
   }
   function dialogHeader(title) { return `<header class="panel-heading"><h3 id="dialog-title">${title}</h3>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header>`; }
   function modalHTML(m) {
     if (m.type === 'calendar') return calendarHTML(m);
+    if (m.type === 'month-picker') return monthPickerHTML(m);
     if (m.type === 'post-menu' || m.type === 'comment-menu') return `${dialogHeader('管理我的内容')}<div class="live-menu-actions">${button('编辑', m.type === 'post-menu' ? 'post-edit' : 'comment-edit', `data-id="${m.id}" data-post="${m.post || ''}"`)}${button('删除', m.type === 'post-menu' ? 'post-delete' : 'comment-delete', `data-id="${m.id}" data-post="${m.post || ''}"`, 'danger')}</div>`;
     if (m.type === 'message-menu') return `${dialogHeader('消息')}<div class="live-menu-actions">${button('复制', 'copy-message', `data-id="${m.id}"`)}${button('引用', 'quote-message', `data-id="${m.id}"`)}</div>`;
     if (m.type === 'confirm') return `${dialogHeader(m.title)}<footer class="dialog-actions">${button('取消', 'modal-close')}${button(m.label || '删除', 'confirm-action', '', 'solid-action')}</footer>`;
@@ -312,7 +339,8 @@
     base.inert = !!ui.modal;
     app.querySelectorAll('.live-bubble.selected').forEach(el => el.classList.remove('selected'));
     if (!ui.modal) { host.innerHTML = ''; return; }
-    host.innerHTML = `<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
+    const underlay = ui.modal.type === 'month-picker' ? `<section class="live-dialog floating calendar-dialog calendar-underlay" inert aria-hidden="true">${calendarHTML(ui.modal.back).replace('id="dialog-title"', 'id="calendar-underlay-title"')}</section>` : '';
+    host.innerHTML = `${underlay}<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating ${ui.modal.type === 'calendar' ? 'calendar-dialog' : ui.modal.type === 'month-picker' ? 'month-picker-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
     if (ui.modal.type === 'message-menu') {
       const bubble = app.querySelector(`[data-message="${ui.modal.id}"]`);
       const dialog = host.querySelector('.live-dialog');
@@ -326,7 +354,8 @@
       }
     }
     validateForm();
-    requestAnimationFrame(() => host.querySelector('input,textarea,button')?.focus());
+    initMonthWheels(host);
+    requestAnimationFrame(() => host.querySelector('[role="dialog"] input,[role="dialog"] textarea,[role="dialog"] button')?.focus({ preventScroll: true }));
   }
   function validateForm() {
     const form = document.getElementById('modal-form');
@@ -430,6 +459,10 @@
     if (action === 'model-picker') { const failed = ui.failModels; ui.failModels = false; return openModal({ type: action, failed }); }
     if (action === 'model-retry') { ui.modal.failed = false; renderModal(); return; }
     if (action === 'model-select') { data.model = element.dataset.model; closeModal(true); return; }
+    if (action === 'calendar-mode') { const m = ui.modal; m.range = element.dataset.range === 'true'; m.to = ''; m.selectingEnd = m.range && !!m.from; renderModal(); return; }
+    if (action === 'month-picker') { const [year, month] = ui.modal.month.split('-').map(Number); openModal({ type: 'month-picker', year, month, back: ui.modal }, true); return; }
+    if (action === 'wheel-select') { const wheel = element.closest('[data-wheel]'); wheel.scrollTop = (Number(element.dataset.value) - (element.dataset.part === 'year' ? 1900 : 1)) * 40; return; }
+    if (action === 'month-apply') { const m = ui.modal; m.back.month = `${m.year}-${String(m.month).padStart(2, '0')}`; ui.modal = m.back; renderModal(); return; }
     if (action === 'month') { const [year, month] = ui.modal.month.split('-').map(Number); const next = new Date(Date.UTC(year, month - 1 + Number(element.dataset.step), 1)); ui.modal.month = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`; renderModal(); return; }
     if (action === 'calendar-day') {
       const m = ui.modal, d = element.dataset.date;
@@ -449,10 +482,10 @@
       if (m.target === 'plan') { m.back.draft.deadline = m.from; ui.modal = m.back; renderModal(); }
       if (m.target === 'temporary') { m.back.draft.from = m.from; m.back.draft.to = m.to; ui.modal = m.back; renderModal(); }
       if (m.target === 'featured') { ui.featuredFrom = m.from; ui.featuredTo = m.to; closeModal(true); }
-      if (m.target === 'history') { historyDate = m.from; closeModal(true); }
+      if (m.target === 'history') { historyDate = m.from; historyDateEnd = m.range ? m.to : ''; closeModal(true); }
       return;
     }
-    if (action === 'history-reset') { historyQuery = ''; historyDate = ''; ui.scroll.history = 0; render(); return; }
+    if (action === 'history-reset') { historyQuery = ''; historyDate = ''; historyDateEnd = ''; ui.scroll.history = 0; render(); return; }
     if (action === 'history-message') { const index = data.messages.findIndex(m => m.id === key); if (index < 0) return; ui.chatLimit = Math.max(10, data.messages.length - index); jumpMessage = key; navigate('chat'); return; }
     if (action === 'history-jump') return jumpHistory(element.dataset.date);
     if (action === 'clear-chat') return openModal({ type: 'confirm', kind: 'chat', title: '清空全部聊天记录？', label: '清空记录' });
@@ -567,7 +600,7 @@
     if (!ui.modal) return;
     if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
     if (event.key === 'Tab') {
-      const focusable = [...app.querySelectorAll('.live-dialog button:not([disabled]),.live-dialog input,.live-dialog textarea')];
+      const focusable = [...app.querySelectorAll('[role="dialog"] button:not([disabled]),[role="dialog"] input,[role="dialog"] textarea,[role="dialog"] [role="listbox"]')].filter(el => el.tabIndex >= 0);
       if (!focusable.length) return;
       const index = focusable.indexOf(document.activeElement);
       if (event.shiftKey && index <= 0) { event.preventDefault(); focusable.at(-1).focus(); }
@@ -603,7 +636,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); historyQuery = ''; historyDate = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    data = seed(); historyQuery = ''; historyDate = ''; historyDateEnd = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });
