@@ -258,9 +258,9 @@
   function calendar(target, range = false, back = null) {
     const from = target === 'plan' ? back.draft.deadline : target === 'temporary' ? back.draft.from : target === 'featured' ? ui.featuredFrom : target === 'history' ? historyDate : '';
     const to = target === 'temporary' ? back.draft.to : target === 'featured' ? ui.featuredTo : target === 'history' ? historyDateEnd : '';
-    if (target === 'history') range = !!historyDateEnd;
+    if (target === 'history') range = true;
     const initial = from || day();
-    openModal({ type: 'calendar', target, range, from: from || '', to: to || '', month: initial.slice(0, 7), back, selectingEnd: false }, !!back);
+    openModal({ type: 'calendar', target, range, from: from || '', to: to || (range ? from : '') || '', month: initial.slice(0, 7), back, selectingEnd: false }, !!back);
   }
   function calendarHTML(m) {
     const [year, month] = m.month.split('-').map(Number);
@@ -271,12 +271,12 @@
       const n = i - offset + 1;
       if (n < 1 || n > total) return '<span></span>';
       const d = `${m.month}-${String(n).padStart(2, '0')}`;
-      return button(String(n), 'calendar-day', `data-date="${d}" aria-label="${d}" aria-pressed="${d === m.from || d === m.to}"`, `calendar-day ${d === m.from || d === m.to ? 'selected-day' : m.range && d > m.from && d < m.to ? 'in-range' : ''}`);
+      return button(`<span>${n}</span>`, 'calendar-day', `data-date="${d}" aria-label="${d}" aria-pressed="${d === m.from || d === m.to}"`, `calendar-day ${d === m.from || d === m.to ? 'selected-day' : m.range && d > m.from && d < m.to ? 'in-range' : ''} ${m.range && m.to && d >= m.from && d <= m.to ? 'range-selected' : ''} ${m.range && d === m.from ? 'range-start' : ''} ${m.range && d === m.to ? 'range-end' : ''}`);
     }).join('');
     const titles = { plan: '选择截止日期', featured: '筛选日期范围', history: '筛选聊天日期', temporary: '选择适用日期' };
     const summary = m.from ? m.from + (m.range ? ' — ' + (m.to || '…') : '') : '';
-    const mode = m.target === 'history' ? `<div class="calendar-modes" aria-label="日期选择方式">${button('单日', 'calendar-mode', `data-range="false" aria-pressed="${!m.range}"`)}${button('连续日期', 'calendar-mode', `data-range="true" aria-pressed="${m.range}"`)}</div>` : '<div class="calendar-mode-space"></div>';
-    return `${dialogHeader(titles[m.target])}${mode}<p class="live-date-summary" aria-live="polite">${esc(summary)}</p><div class="calendar-month">${button('&lt;', 'month', 'data-step="-1" aria-label="上个月"' + (year === 1900 && month === 1 ? ' disabled' : ''))}${button(`${year}年${month}月`, 'month-picker', 'aria-label="选择年份和月份"', 'month-title')}${button('&gt;', 'month', 'data-step="1" aria-label="下个月"' + (year === 2100 && month === 12 ? ' disabled' : ''))}</div><div class="weekdays">${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${grid}</div><footer class="dialog-actions">${button(m.target === 'plan' ? '不设置' : '重置', 'calendar-reset')}${button(m.target === 'history' ? '查看记录' : '确定日期', 'calendar-apply', (!m.from || (m.range && !m.to)) && (m.target !== 'featured' || m.from) ? 'disabled' : '', 'solid-action')}</footer>`;
+
+    return `${dialogHeader(titles[m.target])}<p class="live-date-summary" aria-live="polite">${esc(summary)}</p><div class="calendar-month">${button('&lt;', 'month', 'data-step="-1" aria-label="上个月"' + (year === 1900 && month === 1 ? ' disabled' : ''))}${button(`${year}年${month}月`, 'month-picker', 'aria-label="选择年份和月份"', 'month-title')}${button('&gt;', 'month', 'data-step="1" aria-label="下个月"' + (year === 2100 && month === 12 ? ' disabled' : ''))}</div><div class="weekdays">${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${grid}</div><footer class="dialog-actions">${button(m.target === 'plan' ? '不设置' : '重置', 'calendar-reset')}${button(m.target === 'history' ? '查看记录' : '确定日期', 'calendar-apply', (!m.from || (m.range && !m.to)) && (m.target !== 'featured' || m.from) ? 'disabled' : '', 'solid-action')}</footer>`;
   }
   function monthPickerHTML(m) {
     const column = (part, values, unit) => `<div class="month-wheel" data-wheel="${part}" role="listbox" aria-label="${unit === '年' ? '年份' : '月份'}" tabindex="0">${values.map(n => `<button type="button" role="option" tabindex="-1" data-action="wheel-select" data-part="${part}" data-value="${n}" aria-selected="${n === m[part]}">${n}${unit}</button>`).join('')}</div>`;
@@ -459,7 +459,7 @@
     if (action === 'model-picker') { const failed = ui.failModels; ui.failModels = false; return openModal({ type: action, failed }); }
     if (action === 'model-retry') { ui.modal.failed = false; renderModal(); return; }
     if (action === 'model-select') { data.model = element.dataset.model; closeModal(true); return; }
-    if (action === 'calendar-mode') { const m = ui.modal; m.range = element.dataset.range === 'true'; m.to = ''; m.selectingEnd = m.range && !!m.from; renderModal(); return; }
+
     if (action === 'month-picker') { const [year, month] = ui.modal.month.split('-').map(Number); openModal({ type: 'month-picker', year, month, back: ui.modal }, true); return; }
     if (action === 'wheel-select') { const wheel = element.closest('[data-wheel]'); wheel.scrollTop = (Number(element.dataset.value) - (element.dataset.part === 'year' ? 1900 : 1)) * 40; return; }
     if (action === 'month-apply') { const m = ui.modal; m.back.month = `${m.year}-${String(m.month).padStart(2, '0')}`; ui.modal = m.back; renderModal(); return; }
@@ -467,8 +467,8 @@
     if (action === 'calendar-day') {
       const m = ui.modal, d = element.dataset.date;
       if (!m.range) m.from = d;
-      else if (!m.selectingEnd || d < m.from) { m.from = d; m.to = ''; m.selectingEnd = true; }
-      else { m.to = d; m.selectingEnd = false; }
+      else if (!m.selectingEnd) { m.from = d; m.to = d; m.selectingEnd = true; }
+      else { m.to = d < m.from ? m.from : d; m.from = d < m.from ? d : m.from; m.selectingEnd = false; }
       renderModal(); return;
     }
     if (action === 'calendar-reset') {
