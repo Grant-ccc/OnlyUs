@@ -310,3 +310,5 @@
 .plan-intro-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .plan-intro-heading h3 { min-width: 0; }
 .live-phone .plan-intro-heading .icon-button { width: 36px; height: 36px; border-radius: 50%; background: var(--wine); color: var(--paper); }
+
+.live-phone .completion-circle svg { display: block; width: 16px; height: 16px; }
