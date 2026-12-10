@@ -328,3 +328,7 @@
 .plan-delete-confirm .dialog-actions { gap: 12px; }
 .plan-delete-confirm .dialog-actions > button { flex: 1; min-width: 0; padding: 0 12px; border-radius: 10px; }
 .plan-delete-confirm .cancel-action { background: #e8e3dd; color: var(--ink); }
+
+.live-bubble .stream-text { white-space: pre-wrap; display: inline; overflow-wrap: anywhere; }
+.stream-cursor { display: inline-block; width: 2px; height: 15px; margin-left: 3px; vertical-align: -2px; background: var(--wine); }
+@media (prefers-reduced-motion: no-preference) { .stream-cursor { animation: stream-blink 900ms steps(2, jump-none) infinite; } @keyframes stream-blink { to { opacity: 0; } } }

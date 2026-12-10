@@ -39,6 +39,7 @@
   let reactionPost = null;
   let historyQuery = '', historyDate = '', historyDateEnd = '', jumpMessage = null;
   const ui = { route: 'feed', modal: null, offline: false, failSave: false, failModels: false, expanded: new Set(), activePost: 'bookstore', filter: 'all', featuredFrom: '', featuredTo: '', draft: '', quote: null, attachment: null, scroll: {}, chatLimit: 4, jump: null, generation: 'preview', newMessages: false };
+  let streamRun = null, streamTimer = null;
   let generationTimer = null, toastTimer = null, closingModal = false, previousFocus = null, afterClose = null;
   const day = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(value ? new Date(value) : new Date());
   const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
@@ -103,7 +104,7 @@
     const next = afterClose; afterClose = null; next?.();
   }
   function liveNav(active) {
-    const unread = data.messages.filter(m => m.author === 'role' && !m.read).length;
+    const unread = data.messages.filter(m => m.author === 'role' && m.status === 'sent' && !m.read).length;
     return `<nav class="bottom-nav live-nav" aria-label="主导航">${[['feed', 'Feed'], ['plan', 'Plan'], ['chat', 'Chat'], ['settings', 'Settings']].map(([key, label]) => button(`${svg(key)}<span>${label}</span>${key === 'chat' && unread && active !== 'chat' ? `<b class="unread-badge">${unread}</b>` : ''}${key === 'feed' && data.feedNew && active !== 'feed' ? '<i class="feed-new-dot"></i>' : ''}`, 'navigate', `data-route="${key}" aria-current="${active === key ? 'page' : 'false'}"`, `nav-item ${active === key ? 'active' : ''}`)).join('')}</nav>${home()}`;
   }
   function liveHeader() {
@@ -158,8 +159,8 @@
     let priorDay = '';
     return `${data.messages.length > visible.length ? button('加载更早的消息', 'older', '', 'load-older') : ''}${visible.length ? visible.map(m => {
       const date = m.day !== priorDay ? `<time class="live-day" data-day="${m.day}">${chatDayLabel(m.day)}</time>` : ''; priorDay = m.day;
-      return `${date}<article class="live-message ${m.author === 'you' ? 'outgoing' : 'incoming'}" data-message-id="${m.id}"><div class="avatar">${m.author === 'you' ? '你' : '言'}</div><div class="live-bubble" tabindex="0" aria-label="${m.author === 'you' ? '你的' : '角色的'}消息" data-message="${m.id}">${m.quote ? `<div class="sent-quote"><small>引用 · ${m.quote.author === 'you' ? '你' : '李泽言'}</small><p>${multiline(m.quote.text)}</p></div>` : ''}${m.feedQuote ? `<div class="live-feed-quote"><small>来自 Feed · ${m.feedQuote.author === 'you' ? '你' : '李泽言'}</small><time>${timeLabel(m.feedQuote.time)}</time><p>${multiline(m.feedQuote.text)}</p></div>` : ''}${m.text ? `<p>${multiline(m.text)}</p>` : ''}${m.author === 'role' ? `<span class="incoming-read">${m.read ? '已读' : '未读'}</span>` : m.status === 'sent' ? `<span class="outgoing-read">${m.read ? '已读' : '未读'}</span>` : ''}</div>${m.author === 'you' && m.status === 'pending' ? `<footer>${m.status === 'pending' ? `<span>待发送</span>${button('编辑', 'queue-edit', `data-id="${m.id}"`)}${button('取消', 'queue-cancel', `data-id="${m.id}"`)}` : `<span>${m.read ? '已读' : '未读'}</span>`}</footer>` : ''}</article>`;
-    }).join('') : '<p class="live-chat-empty">想说的话，可以从这里开始。</p>'}${ui.generation === 'preview' ? '<div class="live-typing"><div class="avatar">言</div><span>正在回复……</span></div>' : ui.generation ? `<div class="live-reply-error">${ui.generation === 'retrying' ? '正在重新尝试回复…' : `回复未能生成 ${button('重试', 'reply-retry')}`}</div>` : ''}`;
+      return `${date}<article class="live-message ${m.author === 'you' ? 'outgoing' : 'incoming'}" data-message-id="${m.id}"><div class="avatar">${m.author === 'you' ? '你' : '言'}</div><div class="live-bubble ${m.status === 'streaming' ? 'is-streaming' : ''}" aria-busy="${m.status === 'streaming'}" tabindex="0" aria-label="${m.author === 'you' ? '你的' : '角色的'}消息" data-message="${m.id}">${m.quote ? `<div class="sent-quote"><small>引用 · ${m.quote.author === 'you' ? '你' : '李泽言'}</small><p>${multiline(m.quote.text)}</p></div>` : ''}${m.feedQuote ? `<div class="live-feed-quote"><small>来自 Feed · ${m.feedQuote.author === 'you' ? '你' : '李泽言'}</small><time>${timeLabel(m.feedQuote.time)}</time><p>${multiline(m.feedQuote.text)}</p></div>` : ''}${m.status === 'streaming' ? `<p class="stream-text">${multiline(m.text)}</p><i class="stream-cursor" aria-hidden="true"></i>` : m.text ? `<p>${multiline(m.text)}</p>` : ''}${m.author === 'role' && m.status === 'sent' ? `<span class="incoming-read">${m.read ? '已读' : '未读'}</span>` : m.status === 'sent' ? `<span class="outgoing-read">${m.read ? '已读' : '未读'}</span>` : ''}</div>${m.author === 'you' && m.status === 'pending' ? `<footer>${m.status === 'pending' ? `<span>待发送</span>${button('编辑', 'queue-edit', `data-id="${m.id}"`)}${button('取消', 'queue-cancel', `data-id="${m.id}"`)}` : `<span>${m.read ? '已读' : '未读'}</span>`}</footer>` : ''}</article>`;
+    }).join('') : '<p class="live-chat-empty">想说的话，可以从这里开始。</p>'}${ui.generation === 'preview' ? '<div class="live-typing"><div class="avatar">言</div><span>正在回复……</span></div>' : ui.generation && ui.generation !== 'streaming' ? `<div class="live-reply-error">${ui.generation === 'retrying' ? '正在重新尝试回复…' : `回复未能生成 ${button('重试', 'reply-retry')}`}</div>` : ''}`;
   }
   function chatInput() {
     return `<section class="live-composer-wrap">${ui.quote ? `<div class="live-input-reference"><strong>引用 · ${ui.quote.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.quote.text)}</p></div>` : ui.attachment ? `<div class="live-input-reference"><strong>来自 Feed · ${ui.attachment.author === 'you' ? '你' : '李泽言'}</strong>${button('取消', 'cancel-reference')}<p>${esc(ui.attachment.text)}</p></div>` : ''}<form id="chat-form" class="live-composer"><textarea id="chat-input" name="message" aria-label="聊天消息" placeholder="想说的话……" rows="1">${esc(ui.draft)}</textarea><button type="submit" aria-label="发送消息" ${ui.draft.trim() || ui.attachment ? '' : 'disabled'}>${svg('up')}</button></form></section>`;
@@ -409,14 +410,61 @@
     if (m.kind === 'comment') { const p = getPost(m.post); p.comments = p.comments.filter(c => c.id !== m.id || c.author !== 'you'); }
     if (m.kind === 'plan') data.plans = data.plans.filter(plan => plan.id !== m.id);
     if (m.kind === 'memory') data.memories = data.memories.filter(mem => mem.id !== m.id);
-    if (m.kind === 'chat') { data.messages = data.messages.filter(msg => msg.status === 'pending'); ui.generation = null; clearTimeout(generationTimer); ui.chatLimit = 10; }
+    if (m.kind === 'chat') { data.messages = data.messages.filter(msg => msg.status === 'pending'); ui.generation = null; stopStream(); clearTimeout(generationTimer); ui.chatLimit = 10; }
     closeModal(true); toast('已更新本页示例');
   }
   function sendChat() {
     if (!ui.draft.trim() && !ui.attachment) return;
     if (ui.generation === 'preview') ui.generation = null;
     data.messages.push({ id: id('msg'), author: 'you', text: ui.draft.trim(), quote: ui.quote ? { ...ui.quote } : null, feedQuote: ui.attachment ? { ...ui.attachment } : null, day: day(), read: false, status: ui.offline ? 'pending' : 'sent' });
+    if (streamRun && !ui.offline) streamRun.queued.push(data.messages.at(-1).id);
     ui.draft = ''; ui.quote = null; ui.attachment = null; render('bottom'); app.querySelector('#chat-input').focus();
+  }
+  function stopStream() {
+    clearTimeout(streamTimer); streamTimer = null; streamRun = null;
+  }
+  function startStream(text = '书单慢慢整理，不用着急。\n先把饭吃好，等你收拾好了，我们再一起出门。', queued = []) {
+    if (streamRun) { toast('示例回复正在生成，可以继续发送消息'); return; }
+    if (ui.offline) { toast('当前离线，联网后再演示流式回复'); return; }
+    clearTimeout(generationTimer);
+    const message = { id: id('stream'), author: 'role', text: '', day: day(), read: ui.route === 'chat', status: 'streaming' };
+    const run = { message, chars: Array.from(text), offset: 0, queued };
+    streamRun = run; ui.generation = 'streaming'; data.messages.push(message);
+    const area = ui.route === 'chat' ? app.querySelector('.live-main') : null;
+    const follow = area && area.scrollHeight - area.clientHeight - area.scrollTop < 50;
+    if (ui.route === 'chat') {
+      const input = app.querySelector('#chat-input');
+      const focused = document.activeElement === input, selection = [input?.selectionStart, input?.selectionEnd];
+      rememberScroll(); render(follow ? 'bottom' : 'preserve');
+      if (focused) { const field = app.querySelector('#chat-input'); field.focus({ preventScroll: true }); field.setSelectionRange(...selection); }
+    }
+    function tick() {
+      if (streamRun !== run) return;
+      if (ui.offline) { streamTimer = setTimeout(tick, 160); return; }
+      const area = ui.route === 'chat' ? app.querySelector('.live-main') : null;
+      const follow = area && area.scrollHeight - area.clientHeight - area.scrollTop < 50;
+      run.offset = Math.min(run.chars.length, run.offset + 1);
+      message.text = run.chars.slice(0, run.offset).join('');
+      const bubble = area?.querySelector(`[data-message="${message.id}"]`);
+      const paragraph = bubble?.querySelector('.stream-text');
+      if (paragraph) paragraph.textContent = message.text;
+      if (follow) { area.scrollTop = area.scrollHeight; ui.scroll.chat = area.scrollTop; }
+      if (run.offset < run.chars.length) { streamTimer = setTimeout(tick, 65); return; }
+      message.status = 'sent'; message.read = ui.route === 'chat';
+      if (bubble) {
+        bubble.classList.remove('is-streaming'); bubble.setAttribute('aria-busy', 'false');
+        bubble.querySelector('.stream-cursor')?.remove();
+        const read = document.createElement('span'); read.className = 'incoming-read'; read.textContent = message.read ? '已读' : '未读'; bubble.append(read);
+      }
+      const next = run.queued.filter(key => data.messages.some(m => m.id === key && m.status === 'sent'));
+      stopStream(); ui.generation = null; refreshHistoryResults();
+      if (ui.route !== 'chat') {
+        const nav = app.querySelector('.live-nav');
+        if (nav) nav.outerHTML = liveNav(ui.route).replace(home(), '');
+      }
+      if (next.length) startStream('刚才补充的消息我也看到了。先把这件事说完，接着听你说。');
+    }
+    streamTimer = setTimeout(tick, 300);
   }
   function exportTXT() {
     const messages = ui.route === 'history' ? historyMatches() : data.messages.filter(m => m.status === 'sent');
@@ -597,7 +645,7 @@
   });
   function openMessageMenu(key) {
     const msg = data.messages.find(m => m.id === key);
-    if (msg && msg.status !== 'pending') openModal({ type: 'message-menu', id: key });
+    if (msg && msg.status === 'sent') openModal({ type: 'message-menu', id: key });
   }
   let heartPress = null, longHeartClick = null;
   function cancelHeartPress() { if (heartPress) clearTimeout(heartPress.timer); heartPress = null; }
@@ -644,7 +692,7 @@
   });
   document.getElementById('demo-offline').addEventListener('change', event => {
     ui.offline = event.target.checked;
-    if (!ui.offline) data.messages.filter(m => m.status === 'pending').forEach(m => m.status = 'sent');
+    if (!ui.offline) data.messages.filter(m => m.status === 'pending').forEach(m => { m.status = 'sent'; if (streamRun) streamRun.queued.push(m.id); });
     rememberScroll(); render(ui.route === 'chat' ? 'bottom' : '');
   });
   document.getElementById('demo-save-fail').addEventListener('change', event => ui.failSave = event.target.checked);
@@ -658,6 +706,8 @@
       if (!post || post.next !== 'role' || post.turns.role >= 2) { toast('当前动态正在等待你的回应，或已结束两轮'); return; }
       post.comments.push({ id: id('example'), author: 'role', text: '这是一条用于核对评论流程的示例回应。' }); post.turns.role++; post.next = 'you'; post.reactions.role = '😊'; rememberScroll(); render();
     }
+    if (demo === 'streaming') { if (ui.route !== 'chat') navigate('chat'); startStream(); return; }
+    if (streamRun && ['typing', 'incoming', 'reply-fail', 'reply-retry'].includes(demo)) { toast('请等当前流式演示结束再切换回复示例'); return; }
     if (demo === 'typing') { ui.generation = ui.generation === 'preview' ? null : 'preview'; rememberScroll(); render('bottom'); }
     if (demo === 'incoming') addIncoming('这是一条用于交互演示的角色消息。');
     if (demo === 'read') { data.messages.filter(m => m.author === 'you' && m.status === 'sent').forEach(m => m.read = true); rememberScroll(); render('preserve'); toast('示例角色已批量读取当前消息'); }
@@ -667,7 +717,7 @@
   });
   document.getElementById('reset-demo').addEventListener('click', () => {
     if (ui.modal) { toast('请先关闭应用内浮窗'); return; }
-    data = seed(); ui.personalDraft = null; historyQuery = ''; historyDate = ''; historyDateEnd = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
+    stopStream(); data = seed(); ui.personalDraft = null; historyQuery = ''; historyDate = ''; historyDateEnd = ''; jumpMessage = null; commentDrafts.clear(); commentEditors.clear(); reactionPost = null; ui.draft = ''; ui.quote = null; ui.attachment = null; ui.expanded.clear(); ui.scroll = {}; ui.filter = 'all'; ui.featuredFrom = ''; ui.featuredTo = ''; ui.generation = 'preview'; clearTimeout(generationTimer); ui.chatLimit = 4; ui.offline = false; ui.failSave = false; ui.failModels = false; ui.activePost = 'bookstore'; ui.jump = null;
     document.getElementById('demo-offline').checked = false; document.getElementById('demo-save-fail').checked = false;
     navigate('feed'); toast('已重置本页示例');
   });

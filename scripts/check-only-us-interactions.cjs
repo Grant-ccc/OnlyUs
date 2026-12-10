@@ -121,7 +121,7 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     assert.match(await editedPlan.textContent(), /一起完成的心得/);
     await click('plan-detail', editedPlan); await click('plan-reopen');
     assert.equal(await dialog().getByRole('heading', { name: '未完成', exact: true }).count(), 1);
-    await click('plan-complete');
+    await click('plan-complete', dialog());
     assert.equal(await dialog().getByRole('heading', { name: '已完成', exact: true }).count(), 1);
     assert.match(await dialog().textContent(), /一起完成的心得/);
     await dialog().getByRole('button', { name: '关闭浮窗', exact: true }).click(); await closed();
@@ -130,6 +130,17 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     assert.equal(await action('plan-edit').count(), 1);
     await click('plan-delete'); await click('confirm-action'); await closed();
     assert.equal(await editedPlan.count(), 0);
+
+    // Explicit stream demo appends text without replacing a typed draft or interrupting on send.
+    await route('chat'); await demo('streaming');
+    await page.waitForFunction(() => (document.querySelector('.is-streaming p')?.textContent.length || 0) > 2);
+    const streamId = await page.locator('.is-streaming').getAttribute('data-message');
+    await send('流式过程中补充一句');
+    await page.locator('#chat-input').fill('未发送草稿');
+    await page.waitForFunction(id => document.querySelector(`[data-message="${id}"]`)?.getAttribute('aria-busy') === 'false', streamId);
+    await page.waitForFunction(() => document.querySelectorAll('[data-message^="stream-"]').length === 2 && !document.querySelector('.is-streaming'), null, { timeout: 12000 });
+    assert.equal(await page.locator('#chat-input').inputValue(), '未发送草稿');
+    assert.equal(await page.locator('#chat-input').evaluate(el => el === document.activeElement), true);
 
     // Chat quotes, outgoing read state, ordered offline queue edits/cancel/reconnect.
     await route('chat');
