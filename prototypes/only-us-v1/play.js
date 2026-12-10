@@ -329,7 +329,7 @@
     }
     if (m.type === 'plan-detail') {
       const p = getPlan(m.id);
-      return `<header class="panel-heading"><div class="plan-status-heading"><h3 id="dialog-title">${p.done ? '已完成' : '未完成'}</h3>${iconButton('trash', '删除计划', 'plan-delete', `data-id="${p.id}"`)}</div>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header><div class="plan-detail-title-row"><h3 class="detail-title">${esc(p.title)}</h3>${iconButton('edit', '编辑计划', 'plan-edit', `data-id="${p.id}"`)}</div><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${p.done ? '' : button('标记为完成', 'plan-complete', `data-id="${p.id}"`, 'wide-action')}`;
+      return `<header class="panel-heading"><div class="plan-status-heading"><h3 id="dialog-title">${p.done ? '已完成' : '未完成'}</h3>${iconButton('trash', '删除计划', 'plan-delete', `data-id="${p.id}"`)}</div>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header><div class="plan-detail-title-row"><h3 class="detail-title">${esc(p.title)}</h3>${iconButton('edit', '编辑计划', 'plan-edit', `data-id="${p.id}"`)}</div><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${button(p.done ? '标记为未完成' : '标记为已完成', p.done ? 'plan-reopen' : 'plan-complete', `data-id="${p.id}"`, 'wide-action')}`;
     }
     if (m.type === 'memory-detail') {
       const memory = getMemory(m.id);
@@ -459,7 +459,7 @@
     if (action === 'plan-edit') { const p = getPlan(key); return openModal({ type: 'plan-form', id: key, draft: { title: p.title, text: p.description, deadline: p.deadline }, back: ui.modal }, true); }
     if (action === 'plan-delete') return openModal({ type: 'confirm', kind: 'plan', id: key, title: '删除这条计划？', label: '删除', back: ui.modal }, true);
     if (action === 'plan-detail') return openModal({ type: action, id: key });
-    if (action === 'plan-complete') { getPlan(key).done = true; if (ui.modal) renderModal(); else { rememberScroll(); render(); } return; }
+    if (action === 'plan-complete' || action === 'plan-reopen') { getPlan(key).done = action === 'plan-complete'; rememberScroll(); render(); return; }
     if (action === 'thought-edit') return openModal({ type: 'thought-form', id: key, draft: { text: getPlan(key).thoughts } }, true);
     if (action === 'form-date') return calendar('plan', false, ui.modal);
     if (action === 'featured-date') return calendar('featured', true);
