@@ -328,7 +328,7 @@
     }
     if (m.type === 'plan-detail') {
       const p = getPlan(m.id);
-      return `${dialogHeader(p.done ? '已完成' : '未完成')}<h3 class="detail-title">${esc(p.title)}</h3><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${p.done ? '' : button('标记为完成', 'plan-complete', `data-id="${p.id}"`, 'wide-action')}<footer class="dialog-actions plan-manage-actions">${button('删除计划', 'plan-delete', `data-id="${p.id}"`, 'danger')}${button('编辑计划', 'plan-edit', `data-id="${p.id}"`, 'solid-action')}</footer>`;
+      return `<header class="panel-heading"><div class="plan-status-heading"><h3 id="dialog-title">${p.done ? '已完成' : '未完成'}</h3>${iconButton('trash', '删除计划', 'plan-delete', `data-id="${p.id}"`)}</div>${button('关闭', 'modal-close', 'aria-label="关闭浮窗"')}</header><div class="plan-detail-title-row"><h3 class="detail-title">${esc(p.title)}</h3>${iconButton('edit', '编辑计划', 'plan-edit', `data-id="${p.id}"`)}</div><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${p.done ? '' : button('标记为完成', 'plan-complete', `data-id="${p.id}"`, 'wide-action')}`;
     }
     if (m.type === 'memory-detail') {
       const memory = getMemory(m.id);
@@ -352,7 +352,7 @@
     app.querySelectorAll('.live-bubble.selected').forEach(el => el.classList.remove('selected'));
     if (!ui.modal) { host.innerHTML = ''; return; }
     const underlay = ui.modal.type === 'month-picker' ? `<section class="live-dialog floating calendar-dialog calendar-underlay" inert aria-hidden="true">${calendarHTML(ui.modal.back).replace('id="dialog-title"', 'id="calendar-underlay-title"')}</section>` : '';
-    host.innerHTML = `${underlay}<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating ${ui.modal.type === 'calendar' ? 'calendar-dialog' : ['month-picker', 'date-picker'].includes(ui.modal.type) ? 'month-picker-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
+    host.innerHTML = `${underlay}<div class="live-modal-scrim" data-action="modal-close"></div><section class="live-dialog floating ${ui.modal.type === 'confirm' && ui.modal.kind === 'plan' ? 'plan-delete-confirm' : ui.modal.type === 'calendar' ? 'calendar-dialog' : ['month-picker', 'date-picker'].includes(ui.modal.type) ? 'month-picker-dialog' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">${modalHTML(ui.modal)}</section>`;
     if (ui.modal.type === 'message-menu') {
       const bubble = app.querySelector(`[data-message="${ui.modal.id}"]`);
       const dialog = host.querySelector('.live-dialog');

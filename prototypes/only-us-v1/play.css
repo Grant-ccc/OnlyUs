@@ -313,4 +313,13 @@
 
 .live-phone .completion-circle svg { display: block; width: 16px; height: 16px; }
 
-.plan-manage-actions .danger { color: var(--wine); }
+
+
+.plan-status-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.live-dialog .plan-status-heading .icon-button { margin: 0; color: var(--wine); }
+.plan-status-heading .icon { width: 18px; height: 18px; }
+.plan-detail-title-row { display: flex; align-items: center; gap: 12px; margin: 12px 0 20px; }
+.plan-detail-title-row .detail-title { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; }
+.plan-detail-title-row .icon-button { color: var(--wine); }
+.plan-detail-title-row .icon { width: 19px; height: 19px; }
+.live-dialog.plan-delete-confirm { width: min(100%, 280px); justify-self: center; }
