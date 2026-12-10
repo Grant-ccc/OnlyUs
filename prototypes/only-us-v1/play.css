@@ -332,3 +332,18 @@
 .live-bubble .stream-text { white-space: pre-wrap; display: inline; overflow-wrap: anywhere; }
 .stream-cursor { display: inline-block; width: 2px; height: 15px; margin-left: 3px; vertical-align: -2px; background: var(--wine); }
 @media (prefers-reduced-motion: no-preference) { .stream-cursor { animation: stream-blink 900ms steps(2, jump-none) infinite; } @keyframes stream-blink { to { opacity: 0; } } }
+
+.live-phone .memory-list-title > span { margin-left: auto; }
+.memory-list-title > .icon-button { color: var(--wine); }
+.memory-source-list { max-height: 42dvh; overflow-y: auto; margin-top: 14px; }
+.memory-source-item { display: block; width: 100%; text-align: left; padding: 12px 0 !important; border-bottom: 1px solid var(--line) !important; }
+.memory-source-item small { color: var(--muted); font-size: 12px; }
+.memory-source-item p { font-size: 14px; line-height: 1.7; margin-top: 6px !important; overflow-wrap: anywhere; }
+#notification-host { position: absolute; top: 48px; left: 12px; right: 12px; z-index: 20; pointer-events: none; }
+.live-notification { position: relative; border-radius: 18px; border: 1px solid var(--line); background: var(--paper); box-shadow: 0 8px 24px #33261f26; pointer-events: auto; }
+.notification-open { display: block; width: 100%; text-align: left; padding: 14px 40px 16px 16px !important; }
+.notification-open small { display: block; color: var(--wine); font-size: 11px; }
+.notification-open strong { display: block; font-size: 14px; margin-top: 7px; }
+.notification-open p { font-size: 14px; line-height: 1.7; margin-top: 5px !important; overflow-wrap: anywhere; }
+.notification-dismiss { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; color: var(--muted); font-size: 22px; }
+@media (prefers-reduced-motion: no-preference) { .located-message .live-bubble { animation: located-highlight 2400ms ease-out; } @keyframes located-highlight { from { box-shadow: 0 0 0 3px #b78794; } to { box-shadow: 0 0 0 0 transparent; } } }

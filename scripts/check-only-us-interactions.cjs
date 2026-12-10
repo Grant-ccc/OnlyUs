@@ -200,6 +200,21 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     await click('model-retry'); await page.getByRole('button', { name: '模型 B', exact: true }).click(); await closed();
     assert.match(await page.locator('.live-model-content').textContent(), /模型 B/);
 
+    // User-designated memory is confirmed explicitly; notice opens its own message.
+    await route('memory'); await click('memory-add');
+    await action('memory-from-message').first().click();
+    await page.locator('#modal-form [name="title"]').fill('需要记住的重要事项');
+    await save();
+    assert.equal(await page.locator('.memory-card').count(), 4);
+    assert.match(await page.locator('.memory-card').first().textContent(), /用户指定 · 优先保留/);
+    await click('memory-add'); assert.equal(await action('memory-from-message').first().isDisabled(), true);
+    await dialog().getByRole('button', { name: '关闭浮窗', exact: true }).click(); await closed();
+    await route('settings'); await demo('notification-proactive');
+    const notificationId = await action('notification-open').getAttribute('data-id');
+    await click('notification-open'); await page.waitForURL(url => url.hash === '#chat');
+    assert.equal(await page.locator(`[data-message-id="${notificationId}"].located-message`).count(), 1);
+    assert.equal(await page.locator('.live-notification').count(), 0);
+
     // Responsive main routes, modal bounds/focus trap and viewport resizing.
     await fs.mkdir('.local/screenshots/only-us-v1', { recursive: true });
     for (const width of [1440, 375, 320]) {
