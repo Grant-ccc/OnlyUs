@@ -4,6 +4,7 @@
 - [Only Us PRD V1.0](Only_Us_PRD_V1.0.md)
 - [当前需求基线](Requirements-Baseline.md)
 - [V1.0 GitHub Issues 与依赖清单](Issue-Plan-V1.md)
+- [首批技术设计一页评审单](Design-Review-One-Page.md)
 - [#2 AI 接口详细设计](AI-Interface-Design.md)
 - [AI 负责人确认问题清单](AI-Review-Questions.md)
 - [#3 云端认证与恢复设计](Cloud-Auth-Design.md)
