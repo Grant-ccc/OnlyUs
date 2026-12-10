@@ -328,7 +328,7 @@
     }
     if (m.type === 'plan-detail') {
       const p = getPlan(m.id);
-      return `${dialogHeader(p.done ? '已完成' : '未完成')}<h3 class="detail-title">${esc(p.title)}</h3><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${p.done ? '' : button('标记为完成', 'plan-complete', `data-id="${p.id}"`, 'wide-action')}`;
+      return `${dialogHeader(p.done ? '已完成' : '未完成')}<h3 class="detail-title">${esc(p.title)}</h3><p>${esc(p.description)}</p><p class="detail-date">${p.deadline ? `截止 ${esc(p.deadline)}` : '无截止日期'}</p><div class="thoughts-title"><strong>心得</strong>${button(p.thoughts ? '编辑' : '记录心得', 'thought-edit', `data-id="${p.id}"`)}</div><p class="detail-body">${multiline(p.thoughts || '暂无心得')}</p>${p.done ? '' : button('标记为完成', 'plan-complete', `data-id="${p.id}"`, 'wide-action')}<footer class="dialog-actions plan-manage-actions">${button('删除计划', 'plan-delete', `data-id="${p.id}"`, 'danger')}${button('编辑计划', 'plan-edit', `data-id="${p.id}"`, 'solid-action')}</footer>`;
     }
     if (m.type === 'memory-detail') {
       const memory = getMemory(m.id);
@@ -340,7 +340,7 @@
     }
     if (m.draft) {
       const d = m.draft;
-      const titles = { 'post-form': m.id ? '编辑动态' : '写一条动态', 'comment-form': m.id ? '编辑评论' : '写下回应', 'plan-form': '添加共同计划', 'thought-form': '记录心得', 'memory-form': '修改记忆', 'temporary-form': '暂时偏好', 'queue-form': '编辑待发消息' };
+      const titles = { 'post-form': m.id ? '编辑动态' : '写一条动态', 'comment-form': m.id ? '编辑评论' : '写下回应', 'plan-form': m.id ? '编辑计划' : '添加共同计划', 'thought-form': '记录心得', 'memory-form': '修改记忆', 'temporary-form': '暂时偏好', 'queue-form': '编辑待发消息' };
       return `${dialogHeader(titles[m.type])}<form id="modal-form">${'title' in d ? `<label>${m.type === 'plan-form' ? '计划名称' : '记忆标题'}<input name="title" value="${esc(d.title)}" autocomplete="off" required /></label>` : ''}${m.type === 'thought-form' ? `<p class="form-context">${esc(getPlan(m.id).title)}</p>` : ''}<label>${m.type === 'plan-form' ? '补充说明' : '内容'}<textarea name="text" rows="4" ${m.type === 'plan-form' ? '' : 'required'}>${esc(d.text)}</textarea></label>${m.type === 'plan-form' ? button(`<span>截止日期（选填）</span><strong>${esc(d.deadline || '不设置')}</strong>`, 'form-date', '', 'form-date') : ''}${m.type === 'temporary-form' ? button(`<span>适用日期</span><strong>${esc(d.from || '开始日期')} — ${esc(d.to || '结束日期')}</strong>`, 'temporary-date', '', 'form-date') : ''}${m.error ? `<p class="dialog-error" role="alert">${esc(m.error)}</p>` : ''}<footer class="dialog-actions">${m.type === 'post-form' ? '<small>发布后双方可见</small>' : '<span></span>'}<button type="submit" class="solid-action">${m.type === 'post-form' && !m.id ? '发布' : m.type === 'comment-form' && !m.id ? '发送' : '保存'}</button></footer></form>`;
     }
     return dialogHeader('提示');
@@ -387,7 +387,11 @@
       if (m.id) { const c = post.comments.find(c => c.id === m.id); if (c?.author !== 'you') return; c.text = d.text.trim(); }
       else { if (post.next !== 'you' || post.turns.you >= 2) return; post.comments.push({ id: id('comment'), author: 'you', text: d.text.trim() }); post.turns.you++; post.next = 'role'; }
     }
-    if (m.type === 'plan-form') data.plans.unshift({ id: id('plan'), title: d.title.trim(), description: d.text.trim(), deadline: d.deadline, thoughts: '', done: false });
+    if (m.type === 'plan-form') {
+      const fields = { title: d.title.trim(), description: d.text.trim(), deadline: d.deadline };
+      if (m.id) Object.assign(getPlan(m.id), fields);
+      else data.plans.unshift({ id: id('plan'), ...fields, thoughts: '', done: false });
+    }
     if (m.type === 'thought-form') getPlan(m.id).thoughts = d.text.trim();
     if (m.type === 'memory-form') { const memory = getMemory(m.id); memory.history.push({ title: memory.title, body: memory.body }); memory.title = d.title.trim(); memory.body = d.text.trim(); }
     if (m.type === 'temporary-form') getMemory('m1').temporary = { text: d.text.trim(), from: d.from, to: d.to };
@@ -402,6 +406,7 @@
       data.posts = data.posts.filter(p => p.id !== m.id); data.memories = data.memories.filter(mem => mem.postId !== m.id); data.recommendations = data.recommendations.filter(key => key !== m.id);
     }
     if (m.kind === 'comment') { const p = getPost(m.post); p.comments = p.comments.filter(c => c.id !== m.id || c.author !== 'you'); }
+    if (m.kind === 'plan') data.plans = data.plans.filter(plan => plan.id !== m.id);
     if (m.kind === 'memory') data.memories = data.memories.filter(mem => mem.id !== m.id);
     if (m.kind === 'chat') { data.messages = data.messages.filter(msg => msg.status === 'pending'); ui.generation = null; clearTimeout(generationTimer); ui.chatLimit = 10; }
     closeModal(true); toast('已更新本页示例');
@@ -450,6 +455,8 @@
     if (action === 'share-post') { const p = getPost(key); ui.attachment = { id: p.id, author: p.author, text: p.text, time: p.time }; ui.quote = null; ui.activePost = key; navigate('chat'); return; }
     if (action === 'plan-add') return formModal('plan-form', { title: '', text: '', deadline: '' });
     if (action === 'plan-filter') { rememberScroll(); ui.filter = element.dataset.filter; render(); return; }
+    if (action === 'plan-edit') { const p = getPlan(key); return openModal({ type: 'plan-form', id: key, draft: { title: p.title, text: p.description, deadline: p.deadline }, back: ui.modal }, true); }
+    if (action === 'plan-delete') return openModal({ type: 'confirm', kind: 'plan', id: key, title: '删除这条计划？', label: '删除', back: ui.modal }, true);
     if (action === 'plan-detail') return openModal({ type: action, id: key });
     if (action === 'plan-complete') { getPlan(key).done = true; if (ui.modal) renderModal(); else { rememberScroll(); render(); } return; }
     if (action === 'thought-edit') return openModal({ type: 'thought-form', id: key, draft: { text: getPlan(key).thoughts } }, true);

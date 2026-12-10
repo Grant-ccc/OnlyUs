@@ -111,6 +111,20 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     await page.locator('[data-filter="open"]').click(); assert.equal(await plan.count(), 0);
     await page.locator('[data-filter="done"]').click(); assert.equal(await plan.count(), 1);
 
+    // Editing preserves completion and thoughts; deletion requires confirmation.
+    await click('plan-detail', plan); await click('plan-edit');
+    await page.locator('#modal-form input').fill('修改后的共同计划');
+    await page.locator('#modal-form textarea').fill('修改说明'); await save();
+    const editedPlan = page.locator('.plan-card').filter({ hasText: '修改后的共同计划' });
+    assert.equal(await editedPlan.count(), 1);
+    assert.equal(await editedPlan.evaluate(el => el.classList.contains('is-done')), true);
+    assert.match(await editedPlan.textContent(), /一起完成的心得/);
+    await click('plan-detail', editedPlan); await click('plan-delete');
+    await dialog().getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await action('plan-edit').count(), 1);
+    await click('plan-delete'); await click('confirm-action'); await closed();
+    assert.equal(await editedPlan.count(), 0);
+
     // Chat quotes, outgoing read state, ordered offline queue edits/cancel/reconnect.
     await route('chat');
     await page.locator('[data-message="msg3"]').click({ button: 'right' }); await click('quote-message'); await closed();
@@ -150,6 +164,8 @@ const base = process.env.ONLY_US_PREVIEW_URL || 'http://127.0.0.1:4176';
     assert.match(await fs.readFile(await download.path(), 'utf8'), /带着引用的回答/);
     await click('clear-chat'); await click('confirm-action'); await closed();
     await page.getByRole('button', { name: '返回', exact: true }).click();
+    await page.waitForURL(url => url.hash === '#chat');
+    await nav('settings');
     await page.locator('[data-route="memory"]').click();
     assert.equal(await page.locator('.memory-card').count(), 3);
 
