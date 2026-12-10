@@ -323,3 +323,8 @@
 .plan-detail-title-row .icon-button { color: var(--wine); }
 .plan-detail-title-row .icon { width: 19px; height: 19px; }
 .live-dialog.plan-delete-confirm { width: min(100%, 280px); justify-self: center; }
+
+.plan-delete-confirm .panel-heading { justify-content: center; text-align: center; }
+.plan-delete-confirm .dialog-actions { gap: 12px; }
+.plan-delete-confirm .dialog-actions > button { flex: 1; min-width: 0; padding: 0 12px; border-radius: 10px; }
+.plan-delete-confirm .cancel-action { background: #e8e3dd; color: var(--ink); }
