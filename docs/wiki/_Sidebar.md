@@ -3,6 +3,7 @@
 - [项目首页](Home.md)
 - [Only Us PRD V1.0](Only_Us_PRD_V1.0.md)
 - [当前需求基线](Requirements-Baseline.md)
+- [V1.0 GitHub Issues 与依赖清单](Issue-Plan-V1.md)
 - [V1.0 软件核对与需求增量](Software-Baseline-Audit.md)
 - [软件范围与技术设计](Software-Design.md)
 - [软件与 AI 协作契约草案](Software-AI-Contract.md)

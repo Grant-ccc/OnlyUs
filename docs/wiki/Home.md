@@ -2,6 +2,8 @@
 
 更新时间：2026-12-06。面向项目所有者与后续开发者。
 
+2026-12-10 Issues 阶段：[GitHub 总览 #1](https://github.com/Grant-ccc/OnlyUs/issues/1)及[全量任务／验收／优先级／依赖清单](Issue-Plan-V1.md)已创建并回读核对，当前待所有者评审／未开工。下段为此前规范准备阶段记录，不表示仍未拆分。
+
 2026-12-10 软件准备入口：[PRD／UX／代码核对及已确认需求变更](Software-Baseline-Audit.md) · [软件范围与设计](Software-Design.md) · [AI 协作契约草案](Software-AI-Contract.md) · [Issue／PR 规范](Engineering-Workflow.md) · [测试发布规范](Verification-and-Release.md)。本轮只交付核对与规范；下一阶段拆 Issues，拆完停止，不自动开发。头像上传及聊天历史关键词搜索已增量确认纳入首版。下方旧产品描述、运行与实现记录按原日期保留，以当前基线和增量确认为准。
 
 **当前需求基线：[Only Us PRD V1.0](Only_Us_PRD_V1.0.md)**，已由所有者锁定。后续所有原型设计、技术设计以它为基础，同时沿用原对话中更详细的已确认业务规则。适用规则、旧版差异和工作状态见[需求基线说明](Requirements-Baseline.md)。下文保留旧版实现与验证记录，不能替代新基线或作为 V1.0 已完成的依据。
