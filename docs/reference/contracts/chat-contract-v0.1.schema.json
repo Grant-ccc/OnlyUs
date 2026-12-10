@@ -1,0 +1,568 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:only-us:ai:chat:0.1",
+  "title": "Only Us chat transport design 0.1 (proposal, not implemented)",
+  "description": "Design artifact for chat.respond only. Ordering, idempotence, permissions and invalidation require semantic checks; other capabilities remain in the design document.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    },
+    {
+      "$ref": "#/$defs/event"
+    },
+    {
+      "$ref": "#/$defs/final"
+    }
+  ],
+  "$defs": {
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "message_group"
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "conversationEpoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inputThroughSequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "memoryRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deletionRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "source",
+        "conversationEpoch",
+        "inputThroughSequence",
+        "memoryRevision",
+        "deletionRevision",
+        "capturedAt"
+      ],
+      "additionalProperties": false
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "known",
+            "unknown",
+            "not_started"
+          ]
+        },
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "providerRequestId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "amount": [
+          "currency"
+        ]
+      }
+    },
+    "failure": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "enum": [
+            "retryable",
+            "not_retryable",
+            "outcome_unknown"
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "providerRequestId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "code",
+        "category",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "only-us.ai/0.1"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "const": "chat.respond"
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "relationshipId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "relationshipId",
+            "conversationId"
+          ],
+          "additionalProperties": false
+        },
+        "snapshot": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "messageIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            },
+            "contextRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modelSelectionVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timezone": {
+              "const": "Asia/Shanghai"
+            }
+          },
+          "required": [
+            "messageIds",
+            "contextRef",
+            "modelSelectionVersion",
+            "timezone"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "contractVersion",
+        "taskId",
+        "operationId",
+        "attemptId",
+        "kind",
+        "scope",
+        "snapshot",
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "final": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "only-us.ai/0.1"
+        },
+        "resultId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "chat.message"
+              },
+              "partId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inReplyToMessageIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "minItems": 1,
+                "maxItems": 100,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "type",
+              "partId",
+              "text",
+              "inReplyToMessageIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "resultId",
+        "taskId",
+        "attemptId",
+        "snapshot",
+        "outputs",
+        "usage",
+        "completedAt"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "only-us.ai/0.1"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "unknown",
+            "invalidated"
+          ]
+        },
+        "lastEventSequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "nextEligibleAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final": {
+          "$ref": "#/$defs/final"
+        },
+        "failure": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "taskId",
+        "attemptId",
+        "state",
+        "lastEventSequence"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "succeeded"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "final"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "waiting"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason",
+              "nextEligibleAt"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "failed",
+                  "unknown"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "failure"
+            ]
+          }
+        }
+      ]
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "contractVersion": {
+          "const": "only-us.ai/0.1"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventSequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "type": {
+          "enum": [
+            "started",
+            "delta",
+            "completed",
+            "failed"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "taskId",
+        "attemptId",
+        "eventId",
+        "eventSequence",
+        "type",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "delta"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "outputPartId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "outputPartId",
+                  "offset",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "completed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "resultId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "resultId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/failure"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

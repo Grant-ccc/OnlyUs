@@ -2,6 +2,8 @@
 
 日期：2026-12-10。状态：软件侧初步设计；供后续 Issue 拆分和技术评审，尚未实现。需求依据见[核对与增量变更](Software-Baseline-Audit.md)。既有版本和已运行服务继续保留，本文件不授权部署或迁移。
 
+首批详细设计已按所有者授权交付待评审：[#2 AI 接口](AI-Interface-Design.md)、[#3 云端认证与恢复](Cloud-Auth-Design.md)、[#7 搜索与导出](Chat-Search-Export-Design.md)、[#8 私有头像](Avatar-Upload-Design.md)；需跨方确认见[问题清单](AI-Review-Questions.md)。其余实现 Issues 尚未启动。
+
 ## 范围与责任
 
 | 工作 | 软件负责人 | AI 负责人／所有者依赖 |

@@ -7,7 +7,8 @@
 ## 从这里开始
 
 - 产品需求：[PRD V1.0](docs/wiki/Only_Us_PRD_V1.0.md)与[基线说明](docs/wiki/Requirements-Baseline.md)。
-- V1.0 软件开发准备：[核对与需求增量](docs/wiki/Software-Baseline-Audit.md)、[软件设计](docs/wiki/Software-Design.md)、[AI 协作契约草案](docs/wiki/Software-AI-Contract.md)、[Issue 规范](docs/wiki/Engineering-Workflow.md)、[测试发布规范](docs/wiki/Verification-and-Release.md)。[GitHub Issues 清单](docs/wiki/Issue-Plan-V1.md)已创建并核对，当前待评审／未开工。
+- V1.0 软件开发准备：[核对与需求增量](docs/wiki/Software-Baseline-Audit.md)、[软件设计](docs/wiki/Software-Design.md)、[AI 协作契约草案](docs/wiki/Software-AI-Contract.md)、[Issue 规范](docs/wiki/Engineering-Workflow.md)、[测试发布规范](docs/wiki/Verification-and-Release.md)。[GitHub Issues 清单](docs/wiki/Issue-Plan-V1.md)已创建并核对，最新设计进度见下项。
+- 首批设计：[#2 AI 接口](docs/wiki/AI-Interface-Design.md)、[#3 云端认证](docs/wiki/Cloud-Auth-Design.md)、[#7 搜索导出](docs/wiki/Chat-Search-Export-Design.md)、[#8 头像](docs/wiki/Avatar-Upload-Design.md)及 [AI 确认问题](docs/wiki/AI-Review-Questions.md)已形成软件侧方案，待评审；其他功能未开工。
 - 开发导航：[项目结构](docs/wiki/Project-Structure.md)、[开发与交付](docs/wiki/Development.md)、[开发路线](docs/wiki/Roadmap.md)。
 - 当前验证与交付：[最小记忆与日常互动](docs/wiki/Minimal-Memory.md)、[安卓连接](docs/wiki/Android-LAN.md)。
 - 历史参考：[旧需求文档](docs/archive/README.md)、[旧交互原型](prototypes/README.md)、[视觉设计](design/README.md)。

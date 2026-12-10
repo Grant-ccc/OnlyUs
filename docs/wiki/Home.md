@@ -2,6 +2,8 @@
 
 更新时间：2026-12-06。面向项目所有者与后续开发者。
 
+2026-12-10 最新：#2／#3／#7／#8 软件侧设计已交付待评审：[AI 接口](AI-Interface-Design.md)、[云端认证与恢复](Cloud-Auth-Design.md)、[搜索／导出](Chat-Search-Export-Design.md)、[头像](Avatar-Upload-Design.md)及 [AI 负责人确认清单](AI-Review-Questions.md)。没有开始功能开发，Issues 保持 open，其他任务未启动；下方为此前阶段记录。
+
 2026-12-10 Issues 阶段：[GitHub 总览 #1](https://github.com/Grant-ccc/OnlyUs/issues/1)及[全量任务／验收／优先级／依赖清单](Issue-Plan-V1.md)已创建并回读核对，当前待所有者评审／未开工。下段为此前规范准备阶段记录，不表示仍未拆分。
 
 2026-12-10 软件准备入口：[PRD／UX／代码核对及已确认需求变更](Software-Baseline-Audit.md) · [软件范围与设计](Software-Design.md) · [AI 协作契约草案](Software-AI-Contract.md) · [Issue／PR 规范](Engineering-Workflow.md) · [测试发布规范](Verification-and-Release.md)。本轮只交付核对与规范；下一阶段拆 Issues，拆完停止，不自动开发。头像上传及聊天历史关键词搜索已增量确认纳入首版。下方旧产品描述、运行与实现记录按原日期保留，以当前基线和增量确认为准。

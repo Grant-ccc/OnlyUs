@@ -35,6 +35,8 @@
 
 ## 后续工作与状态
 
+2026-12-10 首批设计：已按后续授权启动 #2／#3／#7／#8，完成 [AI 接口](AI-Interface-Design.md)、[云端认证](Cloud-Auth-Design.md)、[搜索导出](Chat-Search-Export-Design.md)、[私有头像](Avatar-Upload-Design.md)软件侧方案及 [AI 确认清单](AI-Review-Questions.md)。均待评审，未修改 PRD、未实现功能，相关依赖不提前解除。以下为此前阶段的交付记录。
+
 2026-12-10 后续阶段：所有者授权后已按图片标准创建 [GitHub 总览与 46 个任务](Issue-Plan-V1.md)，包含验收、优先级和依赖，已回读核对。当前停在所有者评审／未开工；仍未开始功能开发。下段保留此前规范准备阶段的交付记录。
 
 2026-12-10：已完成软件侧 PRD／UX／源码静态核对与必要工程规范，见[核对及增量需求确认](Software-Baseline-Audit.md)、[软件设计](Software-Design.md)、[AI 协作契约草案](Software-AI-Contract.md)、[Issue 规范](Engineering-Workflow.md)及[测试发布规范](Verification-and-Release.md)。AI 系统由另一负责人开发，接口边界待共同评审。所有者已确认头像上传与聊天记录关键词搜索纳入首版，按核对记录中的 CR-20261210-01 执行，原文摘要保持不变。原型仍非正式实现；本轮未创建 Issues、未开发功能。
