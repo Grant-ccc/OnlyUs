@@ -1,5 +1,7 @@
 # 接口与消息流程草案
 
+2026-12-10：V1.0 前后端接口约定见[软件设计](Software-Design.md)，软件与 AI 协议见[协作契约草案](Software-AI-Contract.md)，现有路由差异见[核对记录](Software-Baseline-Audit.md)。下方旧替换回复与后续接口规划不能直接作为 V1.0 功能范围。
+
 > 2026-12-06：当前需求基线已锁定为 [Only Us PRD V1.0](Only_Us_PRD_V1.0.md)，原对话中已确认的详细业务规则继续有效，见[基线说明](Requirements-Baseline.md)。本文保留旧版设计与实现参考；后续设计按新基线推进，旧版差异不视为 V1.0 限制或已完成项。
 
 [返回首页](Home.md)
