@@ -4,6 +4,8 @@
 
 ## 当前私人组网：EasyTier（2026-12-01）
 
+2026-12-10 阶段确认：所有者决定初版方案落实前不租云服务器，后续手机开发测试沿用本页的 EasyTier＋电脑后端通路。现有正式 APK 已支持；新版 Only Us 原型仍是内存示例，需后续真实实现再验收。本次仅核对文档／脚本，没有重新测试当前手机是否在线，没有重启、重新配对或修改私有配置。
+
 所有者改选 EasyTier，要求新增软件只装 D 盘并删除 Tailscale。旧客户端已通过官方 MSI 卸载（退出码 0），核对服务、进程和程序文件移除，旧 MSI 也已删除；私有诊断日志保留。D 盘受保护的空安装目录仍在，不代表软件仍安装。手机上的 Tailscale 需由所有者自行卸载。
 
 电脑采用官方 **EasyTier 2.6.4** x86_64 便携版，位置 `D:\Apps\EasyTier\easytier-windows-x86_64`；安卓 arm64 官方 APK 在 `D:\Installers\EasyTier`。两个包均核对 GitHub release 提供的 SHA-256，不使用第三方重打包客户端。[官方发布](https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4)
