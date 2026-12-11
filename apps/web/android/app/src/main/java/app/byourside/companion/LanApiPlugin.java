@@ -22,6 +22,7 @@ import org.json.JSONObject;
 public class LanApiPlugin extends Plugin {
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private SharedPreferences preferences() { return getContext().getSharedPreferences("bys_lan_connection", Context.MODE_PRIVATE); }
+    private SharedPreferences identityPreferences() { return getContext().getSharedPreferences("only_us_connection", Context.MODE_PRIVATE); }
 
     @PluginMethod public void connection(PluginCall call) {
         SharedPreferences p = preferences();
@@ -31,7 +32,14 @@ public class LanApiPlugin extends Plugin {
         call.resolve(result); // Never return the device credential to JavaScript.
     }
     @PluginMethod public void configure(PluginCall call) {
+        configureProfile(call, false);
+    }
+    @PluginMethod public void configureIdentity(PluginCall call) {
+        configureProfile(call, true);
+    }
+    private void configureProfile(PluginCall call, boolean identity) {
         try {
+            SharedPreferences selected = identity ? identityPreferences() : preferences();
             String text = call.getString("pairing", "");
             if (text.length() > 4096) throw new IllegalArgumentException();
             JSONObject config = new JSONObject(text);
@@ -39,17 +47,20 @@ public class LanApiPlugin extends Plugin {
             String pin = LanSecurity.fingerprint(config.getString("certificateSha256"));
             String token = config.getString("token");
             if (config.getInt("version") != 1 || !token.matches("[A-Za-z0-9_-]{43}")) throw new IllegalArgumentException();
-            if (!preferences().edit().putString("server", server).putString("token", token).putString("fingerprint", pin).commit()) throw new IllegalStateException();
+            if (!server.equals(selected.getString("server", "")) || !token.equals(selected.getString("token", "")) || !pin.equals(selected.getString("fingerprint", ""))) new IdentityVault(getContext()).clear();
+            if (!selected.edit().putString("server", server).putString("token", token).putString("fingerprint", pin).commit()) throw new IllegalStateException();
             JSObject result = new JSObject(); result.put("configured", true); result.put("server", server); call.resolve(result);
         } catch (Exception error) { call.reject("连接配置格式不正确，请完整复制电脑生成的配置。", "INVALID_PAIRING"); }
     }
     @PluginMethod public void forget(PluginCall call) {
+        new IdentityVault(getContext()).clear();
         if (preferences().edit().clear().commit()) call.resolve();
         else call.reject("无法清除连接配置。", "CONFIG_FAILED");
     }
     @PluginMethod public void request(PluginCall call) {
         // Capture one consistent pairing snapshot; changing configuration won't mix credentials mid-request.
-        SharedPreferences p = preferences();
+        final String requestedPath = call.getString("path", "");
+        final SharedPreferences p = requestedPath.startsWith("/api/v1/") && identityPreferences().contains("server") ? identityPreferences() : preferences();
         final String server = p.getString("server", ""), token = p.getString("token", ""), pin = p.getString("fingerprint", "");
         if (server.isEmpty() || token.isEmpty() || pin.isEmpty()) { call.reject("请先在设置里粘贴电脑的连接配置。", "NOT_PAIRED"); return; }
         final String path = call.getString("path", ""), method = call.getString("method", "GET");
@@ -70,6 +81,13 @@ public class LanApiPlugin extends Plugin {
                 connection.setRequestMethod(method);
                 connection.setRequestProperty("Authorization", "Bearer " + token);
                 connection.setRequestProperty("Content-Type", "application/json");
+                final boolean identityRequest = path.startsWith("/api/v1/");
+                IdentityVault vault = new IdentityVault(getContext());
+                if (identityRequest) {
+                    connection.setRequestProperty("X-Only-Us-Client", "1");
+                    try { connection.setRequestProperty("Cookie", vault.read(server)); }
+                    catch (Exception unavailableKey) { vault.clear(); } // Restored/invalidated Keystore: reactivate, never weaken encryption.
+                }
                 if (method.equals("POST")) {
                     byte[] data = body.getBytes(StandardCharsets.UTF_8);
                     if (data.length > 16384) throw new IllegalArgumentException();
@@ -77,6 +95,27 @@ public class LanApiPlugin extends Plugin {
                     try (java.io.OutputStream out = connection.getOutputStream()) { out.write(data); }
                 }
                 int status = connection.getResponseCode();
+                if (identityRequest && server.equals(p.getString("server", "")) && token.equals(p.getString("token", ""))) {
+                    java.util.List<String> updates = null;
+                    for (java.util.Map.Entry<String, java.util.List<String>> header : connection.getHeaderFields().entrySet()) {
+                        if ("Set-Cookie".equalsIgnoreCase(header.getKey())) updates = header.getValue();
+                    }
+                    if (updates != null) {
+                        java.util.Map<String, String> saved = new java.util.LinkedHashMap<>();
+                        for (String part : vault.read(server).split(";")) {
+                            String[] pair = part.trim().split("=", 2); if (pair.length == 2) saved.put(pair[0], pair[1]);
+                        }
+                        for (String update : updates) {
+                            String[] pair = update.split(";", 2)[0].split("=", 2);
+                            if (pair.length == 2 && (pair[0].equals("ou_access") || pair[0].equals("ou_refresh"))) {
+                                if (pair[1].isEmpty()) saved.remove(pair[0]); else saved.put(pair[0], pair[1]);
+                            }
+                        }
+                        java.util.List<String> parts = new java.util.ArrayList<>();
+                        for (java.util.Map.Entry<String,String> entry : saved.entrySet()) parts.add(entry.getKey()+"="+entry.getValue());
+                        vault.write(server, String.join("; ", parts));
+                    }
+                }
                 if (status >= 300 && status < 400) { call.reject("连接地址发生跳转，请核对电脑配置。", "REDIRECT_BLOCKED"); return; }
                 InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
                 if (stream == null) throw new IllegalStateException();

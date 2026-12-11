@@ -1,5 +1,7 @@
 # Only Us V1.0 GitHub Issue 拆分清单
 
+2026-12-11 更新：#9 已获授权并完成开工核对，身份闭环代码及本地隔离验证见[实现记录](Device-Identity-Implementation.md)，交付 Draft PR／待真机验收。不是所有任务仍处未开工；其余模块按依赖推进，AI 由另一负责人开发。
+
 日期：2026-12-10（北京时间）。清单已创建并回读核对，最新设计进度见下段；没有开发功能、修改数据库、部署或调用模型。
 
 后续状态：所有者已授权 **#2、#3、#7、#8 设计工作**，四项软件方案已交付待评审，Issues 均保持 open；其他实现／验证任务未启动。下文“全部未开工”是创建阶段的历史记录。设计入口分别为 [AI 接口](AI-Interface-Design.md)、[云端认证](Cloud-Auth-Design.md)、[搜索导出](Chat-Search-Export-Design.md)、[头像上传](Avatar-Upload-Design.md)，跨方答复见 [AI 确认清单](AI-Review-Questions.md)。

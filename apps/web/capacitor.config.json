@@ -2,6 +2,6 @@
   "appId": "app.byourside.companion",
   "appName": "在你身边",
   "webDir": "dist",
-  "server": { "androidScheme": "https" },
+  "server": { "androidScheme": "https", "appStartPath": "/only-us.html" },
   "android": { "allowMixedContent": false }
 }

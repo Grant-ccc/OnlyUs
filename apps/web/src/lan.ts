@@ -4,6 +4,7 @@ type Connection = { configured: boolean; server: string };
 interface LanApiPlugin {
   connection(): Promise<Connection>;
   configure(options: { pairing: string }): Promise<Connection>;
+  configureIdentity(options: { pairing: string }): Promise<Connection>;
   forget(): Promise<void>;
   request(options: {
     path: string;
@@ -15,6 +16,8 @@ interface LanApiPlugin {
 const LanApi = registerPlugin<LanApiPlugin>('LanApi');
 export const isAndroid = () => Capacitor.getPlatform() === 'android';
 export const getConnection = () => LanApi.connection();
+// Identity enrollment has its own transport profile; do not erase legacy queues/pairing.
+export const configureIdentityConnection = (pairing: string) => LanApi.configureIdentity({ pairing });
 export const configureConnection = async (pairing: string) => {
   const result = await LanApi.configure({ pairing });
   clearPrivateCache();

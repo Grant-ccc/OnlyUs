@@ -65,3 +65,4 @@ export interface ApiError {
 }
 
 export * from './journal.js';
+export * from './identity.js';
