@@ -54,7 +54,11 @@ export function toMessage(row: RowDataPacket): Message {
 }
 
 export class MysqlChatStore implements ChatStore {
-  constructor(public pool: Pool = mysql.createPool(getConfig().database)) {}
+  constructor(
+    public pool: Pool = mysql.createPool(getConfig().database),
+    private relationship = LOCAL_RELATIONSHIP,
+    private legacyDelivery = true,
+  ) {}
   async ready() {
     await this.pool.query('SELECT notification_sequence FROM conversations LIMIT 0');
     await this.pool.query('SELECT post_id FROM journal_reply_reads LIMIT 0');
@@ -71,6 +75,8 @@ export class MysqlChatStore implements ChatStore {
     await this.pool.query('SELECT source_message_id,budget_period_id FROM generation_runs LIMIT 0');
   }
   async bootstrap() {
+    if (this.relationship !== LOCAL_RELATIONSHIP)
+      throw new Error('Scoped stores cannot bootstrap local identities');
     const connection = await this.pool.getConnection();
     try {
       await connection.beginTransaction();
@@ -101,7 +107,7 @@ export class MysqlChatStore implements ChatStore {
   async conversations() {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
       'SELECT id,title,created_at FROM conversations WHERE relationship_id=? ORDER BY created_at,id',
-      [LOCAL_RELATIONSHIP],
+      [this.relationship],
     );
     return rows.map(conversation);
   }
@@ -109,7 +115,7 @@ export class MysqlChatStore implements ChatStore {
     const id = randomUUID();
     await this.pool.execute(
       'INSERT INTO conversations (id,relationship_id,title,created_at) VALUES (?,?,?,UTC_TIMESTAMP(3))',
-      [id, LOCAL_RELATIONSHIP, title],
+      [id, this.relationship, title],
     );
     const [rows] = await this.pool.execute<RowDataPacket[]>(
       'SELECT id,title,created_at FROM conversations WHERE id=?',
@@ -120,7 +126,7 @@ export class MysqlChatStore implements ChatStore {
   private async owned(id: string) {
     const [rows] = await this.pool.execute<RowDataPacket[]>(
       'SELECT id FROM conversations WHERE id=? AND relationship_id=?',
-      [id, LOCAL_RELATIONSHIP],
+      [id, this.relationship],
     );
     if (!rows.length) throw new StoreError('NOT_FOUND', '会话不存在');
   }
@@ -154,7 +160,7 @@ export class MysqlChatStore implements ChatStore {
       await connection.beginTransaction();
       const [owned] = await connection.execute<RowDataPacket[]>(
         'SELECT id FROM conversations WHERE id=? AND relationship_id=? FOR UPDATE',
-        [conversationId, LOCAL_RELATIONSHIP],
+        [conversationId, this.relationship],
       );
       if (!owned.length) throw new StoreError('NOT_FOUND', '会话不存在');
       const [last] = await connection.execute<RowDataPacket[]>(
@@ -165,12 +171,13 @@ export class MysqlChatStore implements ChatStore {
         'SELECT id FROM messages WHERE conversation_id=? AND client_request_id=?',
         [conversationId, input.clientRequestId],
       );
-      if (!duplicate.length)
+      if (this.legacyDelivery && !duplicate.length)
         await connection.execute(
           "UPDATE chat_reply_parts SET state='cancelled' WHERE conversation_id=? AND state='queued'",
           [conversationId],
         );
       if (
+        this.legacyDelivery &&
         !duplicate.length &&
         last[0] &&
         sessionEnded(

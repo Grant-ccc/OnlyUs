@@ -6,6 +6,8 @@
 
 ## 从这里开始
 
+- #9 开发交付：[身份与关系隔离实现／测试／启动说明](docs/wiki/Device-Identity-Implementation.md)，新版入口 `/only-us.html`；本地隔离验证通过，真机验收待完成。
+
 - 设计评审：[一页建议、待决定事项与开工条件](docs/wiki/Design-Review-One-Page.md)。当前仅评审，尚未授权功能开发。
 
 - 产品需求：[PRD V1.0](docs/wiki/Only_Us_PRD_V1.0.md)与[基线说明](docs/wiki/Requirements-Baseline.md)。

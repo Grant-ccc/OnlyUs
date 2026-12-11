@@ -11,6 +11,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "dev:identity": "node --import tsx apps/server/src/identity-main.ts",
     "dev": "npm run build -w @bys/shared && node scripts/dev.mjs",
     "build": "npm run build -w @bys/shared && npm run build -w @bys/server && npm run build -w @bys/web",
     "check": "npm run build -w @bys/shared && npm run check --workspaces --if-present && node --check prototypes/legacy/app.js",

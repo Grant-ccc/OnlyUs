@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
         input: {
           app: fileURLToPath(new URL('./index.html', import.meta.url)),
           legacy: fileURLToPath(new URL('./legacy.html', import.meta.url)),
+          onlyUs: fileURLToPath(new URL('./only-us.html', import.meta.url)),
           referenceFlow: fileURLToPath(new URL('./reference-flow.html', import.meta.url)),
         },
       },

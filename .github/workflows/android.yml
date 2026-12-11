@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['apps/web/**', 'packages/shared/**', 'package*.json', 'scripts/android_sign.py', '.github/workflows/android.yml']
   workflow_dispatch:
+  pull_request:
+    paths: ['apps/web/**', 'packages/shared/**', 'package*.json', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:

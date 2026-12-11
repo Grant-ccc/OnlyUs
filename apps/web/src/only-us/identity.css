@@ -1,0 +1,122 @@
+:root {
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  color: #3e3435;
+  background: #f8f5ee;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+}
+.identity-page {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 36px 26px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+.identity-page header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #742d40;
+}
+.identity-mark {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.identity-dot {
+  font-size: 18px;
+}
+.identity-card {
+  margin: auto 0;
+  padding: 48px 0;
+}
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #93777b;
+}
+.identity-card h1 {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 500;
+  font-size: 25px;
+  margin: 20px 0;
+}
+.identity-card p {
+  font-size: 14px;
+  line-height: 1.9;
+}
+.identity-card form {
+  margin-top: 32px;
+}
+.identity-card label {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.identity-card input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #d7c7c7;
+  border-radius: 10px;
+  background: #fffdf9;
+  padding: 12px;
+  color: inherit;
+}
+.identity-card input:focus-visible,
+button:focus-visible {
+  outline: 2px solid #86364d;
+  outline-offset: 3px;
+}
+.identity-page button {
+  cursor: pointer;
+  min-height: 46px;
+  border-radius: 10px;
+  width: 100%;
+  margin-top: 16px;
+}
+.primary {
+  background: #783247;
+  color: #fffaf5;
+  border: 0;
+}
+.quiet {
+  background: transparent;
+  color: #783247;
+  border: 1px solid #dacccd;
+}
+.identity-page button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.identity-error {
+  color: #9e253d;
+}
+.scope-note {
+  color: #817477;
+}
+.identity-page footer {
+  text-align: center;
+  font-size: 11px;
+  color: #958489;
+  letter-spacing: 1px;
+  padding-top: 12px;
+}
+@media (max-height: 550px) {
+  .identity-page {
+    padding-top: 18px;
+  }
+  .identity-card {
+    padding: 22px 0;
+  }
+}
