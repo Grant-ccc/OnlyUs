@@ -1,110 +1,79 @@
 # Only Us V1.0 GitHub Issue 拆分清单
 
-日期：2026-12-10（北京时间）。清单已创建并回读核对，最新设计进度见下段；没有开发功能、修改数据库、部署或调用模型。
+更新：2026-12-17（北京时间）。[GitHub 总览](https://github.com/Grant-ccc/OnlyUs/issues/1) 是当前评审入口，[开发路线](Roadmap.md) 记录阶段顺序。本轮仅调整 Issue 和文档。
 
-后续状态：所有者已授权 **#2、#3、#7、#8 设计工作**，四项软件方案已交付待评审，Issues 均保持 open；其他实现／验证任务未启动。下文“全部未开工”是创建阶段的历史记录。设计入口分别为 [AI 接口](AI-Interface-Design.md)、[云端认证](Cloud-Auth-Design.md)、[搜索导出](Chat-Search-Export-Design.md)、[头像上传](Avatar-Upload-Design.md)，跨方答复见 [AI 确认清单](AI-Review-Questions.md)。
+## 基线与现状
 
-## 评审入口与拆分依据
+锁定的 [Only Us PRD V1.0](Only_Us_PRD_V1.0.md) 与 [CR-20261210-01](Software-Baseline-Audit.md) 继续适用。头像上传、关键词搜索与按筛选范围导出属首版；Feed、Chat 保持纯文字。AI 决策、记忆策略及内容由 AI 负责人交付，软件负责契约、存储、界面与可靠集成。
 
-[总览 Issue #1](https://github.com/Grant-ccc/OnlyUs/issues/1)是主评审入口，下表提供同一清单的文档副本。已创建 46 个任务加 1 个总览，共 47 个 open Issues。依赖以正文中的实际编号链接记录；没有配置 GitHub 原生 blocking／sub-issue 关系、Projects、里程碑或分支保护，也没有替外部负责人分配 GitHub 账号。
+当前 49 个开放 Issue，含总览与 48 个任务（P0 11、P1 29、P2 8）。P0 包括当前基础和最终发布准入，按阶段执行；P2 仍属首版。[#13](https://github.com/Grant-ccc/OnlyUs/issues/13)、[#15](https://github.com/Grant-ccc/OnlyUs/issues/15) 的原验收项并入 [#12](https://github.com/Grant-ccc/OnlyUs/issues/12)，关闭原因是重复。[#14](https://github.com/Grant-ccc/OnlyUs/issues/14) 单独验收完成、恢复与心得。
 
-依据为 [PRD](Only_Us_PRD_V1.0.md)、[需求基线及增量](Requirements-Baseline.md)、[核对差异与 CR-20261210-01](Software-Baseline-Audit.md)、[确认 UX/UI](Local-UI-Prototype.md)、[软件设计](Software-Design.md)、[协作流程](Engineering-Workflow.md)和[测试发布规范](Verification-and-Release.md)。Issues 引用准备阶段提交 `6b0a8ae` 固定快照，后续需求变化另记确认依据。
+- #9 已完成身份代码和本地隔离验证，交付 [Draft PR #48](https://github.com/Grant-ccc/OnlyUs/pull/48)，待评审与 EasyTier 真机验收；私有头像资源的越权验证归 #40。
+- #2、#3、#7、#8 已交付软件侧设计。AI 契约待双方确认；设备激活方向和恢复目标已经确认，云资源与实际恢复验证留到后续阶段。搜索和头像继续按各自待评审项推进。
+- 功能以数据、接口和界面的可验收闭环推进；真假 AI、隔离真库和目标真机证据按[验证发布规范](Verification-and-Release.md)分别记录。Issue 正文的阶段解除条件优先于概览中的依赖索引。
 
-按所有者图片标准，功能任务以数据→接口→界面／原生能力的可验收闭环拆分。公共设计、验证、任务基础、迁移及发布验收作为明确产物的技术任务；各功能仍包含自己的迁移与校验，不把所有前端／后端／数据库各拆成一个大任务。
+## 阶段与范围调整
 
-每项已有目标行为、验收复选项、范围及不包含项、PRD／UX 依据、优先级、前置编号及解除条件、验证证据要求；有 AI／真机／云资源依赖的任务另写外部条件。AI 系统算法仍由另一负责人开发，软件任务仅负责契约、存储、展示和工程集成。
-
-## 优先级
-
-| 优先级 | 数量 | 含义 |
-| --- | --- | --- |
-| P0 | 10 | 阻塞性基础／设计，或数据安全与交付门槛；仍按依赖顺序执行，不等于全部立即先做 |
-| P1 | 28 | 首版核心用户闭环 |
-| P2 | 8 | 首版顺序靠后的完整能力；仍属 V1.0，不表示延期 |
-
-优先级写入标题与正文，类型复用仓库已有 documentation／enhancement 标签。本轮未另建标签分类。
+1. #4 的共同计划数据段先单独评审；#2 并行处理。#10 使用 #9 评审后的身份核心接口，#9 的真机证据进入 #47 的本地联测检查点。
+2. #38 跟踪生活状态、事件推进与 Feed；#49 单独跟踪主动私聊。#6 尽早做 vivo 实验，#43 先验收合成的已提交消息，再补验真实回复和主动私聊来源。
+3. #51 验证普通记忆自动管理、短中长期分层、重要经历沉淀及删除边界。#52 验证连续事件、用户离线推进、关注事件后续及自然回归。软件与 AI 负责人共同验收。
+4. #44 从获评审的旧新映射开始滚动练习迁移及隔离恢复。#46 在获批后验证隔离云运行；#50 在隔离环境演练最终切换、异机恢复和回退。#47 分别登记 EasyTier 联测检查点与 V1.0 完整发布准入。
 
 ## 全量清单
 
-| Issue | 优先级 | 模块／类型 | 可验收结果 | 内部前置 |
-| --- | --- | --- | --- | --- |
-| [#2](https://github.com/Grant-ccc/OnlyUs/issues/2) | P0 | 跨系统／设计 | 联定软件与 AI 的任务、流式、重试和删除契约 | 无内部前置；外部条件见正文 |
-| [#3](https://github.com/Grant-ccc/OnlyUs/issues/3) | P0 | 平台／设计 | 确定云端认证、运行拓扑与恢复目标 | 无内部前置 |
-| [#4](https://github.com/Grant-ccc/OnlyUs/issues/4) | P0 | 平台／设计 | 评审 V1.0 数据模型、旧新映射与删除事务 | [#2](https://github.com/Grant-ccc/OnlyUs/issues/2) |
-| [#5](https://github.com/Grant-ccc/OnlyUs/issues/5) | P0 | Chat／验证 | 验证 Android 可恢复流式传输并确定协议 | [#2](https://github.com/Grant-ccc/OnlyUs/issues/2)、[#3](https://github.com/Grant-ccc/OnlyUs/issues/3) |
-| [#6](https://github.com/Grant-ccc/OnlyUs/issues/6) | P0 | 通知／验证 | 验证目标 vivo 系统通知通道与消息定位 | [#3](https://github.com/Grant-ccc/OnlyUs/issues/3)；外部条件见正文 |
-| [#7](https://github.com/Grant-ccc/OnlyUs/issues/7) | P1 | Chat／设计 | 确定聊天日期、关键词搜索与导出的一致规则 | 无内部前置 |
-| [#8](https://github.com/Grant-ccc/OnlyUs/issues/8) | P1 | Settings／设计 | 确定私有头像上传、安全处理与展示规则 | 无内部前置 |
-| [#9](https://github.com/Grant-ccc/OnlyUs/issues/9) | P0 | 平台／功能 | 建立云端身份与关系隔离的登录闭环 | [#3](https://github.com/Grant-ccc/OnlyUs/issues/3) |
-| [#10](https://github.com/Grant-ccc/OnlyUs/issues/10) | P1 | 平台／功能 | 接入正式四 Tab 导航与设置基础入口 | [#9](https://github.com/Grant-ccc/OnlyUs/issues/9) |
-| [#11](https://github.com/Grant-ccc/OnlyUs/issues/11) | P0 | 平台／技术 | 提供可恢复、幂等的持久任务与事件交付基础 | [#2](https://github.com/Grant-ccc/OnlyUs/issues/2)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4) |
-| [#12](https://github.com/Grant-ccc/OnlyUs/issues/12) | P1 | Plan／功能 | 添加计划并在列表和重开后保留 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4) |
-| [#13](https://github.com/Grant-ccc/OnlyUs/issues/13) | P1 | Plan／功能 | 编辑计划资料并保留完成状态与心得 | [#12](https://github.com/Grant-ccc/OnlyUs/issues/12) |
-| [#14](https://github.com/Grant-ccc/OnlyUs/issues/14) | P1 | Plan／功能 | 切换计划完成状态并记录心得 | [#12](https://github.com/Grant-ccc/OnlyUs/issues/12) |
-| [#15](https://github.com/Grant-ccc/OnlyUs/issues/15) | P1 | Plan／功能 | 二次确认删除计划并更新列表 | [#12](https://github.com/Grant-ccc/OnlyUs/issues/12) |
-| [#16](https://github.com/Grant-ccc/OnlyUs/issues/16) | P1 | Feed／功能 | 发布文字动态并展示共享倒序时间线 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11) |
-| [#17](https://github.com/Grant-ccc/OnlyUs/issues/17) | P1 | Feed／功能 | 编辑自己的普通动态并保留并发一致性 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16) |
-| [#18](https://github.com/Grant-ccc/OnlyUs/issues/18) | P1 | Feed／功能 | 对对方动态选择、更换或取消六种表情 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2) |
-| [#19](https://github.com/Grant-ccc/OnlyUs/issues/19) | P1 | Feed／功能 | 完成行内两轮评论并管理自己的评论 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2) |
-| [#20](https://github.com/Grant-ccc/OnlyUs/issues/20) | P1 | Feed／功能 | 追踪每条用户动态至真实角色回应 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#18](https://github.com/Grant-ccc/OnlyUs/issues/18)、[#19](https://github.com/Grant-ccc/OnlyUs/issues/19)；外部条件见正文 |
-| [#21](https://github.com/Grant-ccc/OnlyUs/issues/21) | P1 | 记忆／功能 | 查看、纠正和删除重要记忆 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2)；外部条件见正文 |
-| [#22](https://github.com/Grant-ccc/OnlyUs/issues/22) | P1 | Feed／功能 | 删除动态并清除关联长期记忆 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#21](https://github.com/Grant-ccc/OnlyUs/issues/21)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11) |
-| [#23](https://github.com/Grant-ccc/OnlyUs/issues/23) | P2 | Feed／功能 | 确认精选推荐并按日期浏览已确认内容 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2)；外部条件见正文 |
-| [#24](https://github.com/Grant-ccc/OnlyUs/issues/24) | P1 | Chat／功能 | 发送文字消息并有序同步历史 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11) |
-| [#25](https://github.com/Grant-ccc/OnlyUs/issues/25) | P1 | Chat／功能 | 长按复制、引用并发送独立引用消息 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24) |
-| [#26](https://github.com/Grant-ccc/OnlyUs/issues/26) | P1 | Feed／功能 | 将动态上下文分享至 Chat 继续聊 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#19](https://github.com/Grant-ccc/OnlyUs/issues/19)、[#25](https://github.com/Grant-ccc/OnlyUs/issues/25) |
-| [#27](https://github.com/Grant-ccc/OnlyUs/issues/27) | P1 | Chat／功能 | 将双方进入 Chat 与回复分开处理批量已读 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2)；外部条件见正文 |
-| [#28](https://github.com/Grant-ccc/OnlyUs/issues/28) | P1 | Chat／功能 | 呈现可恢复流式回复并最终提交一次 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24)、[#5](https://github.com/Grant-ccc/OnlyUs/issues/5)；外部条件见正文 |
-| [#29](https://github.com/Grant-ccc/OnlyUs/issues/29) | P1 | Chat／功能 | 生成中新消息排到下一组且不截断当前回复 | [#28](https://github.com/Grant-ccc/OnlyUs/issues/28)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2)；外部条件见正文 |
-| [#30](https://github.com/Grant-ccc/OnlyUs/issues/30) | P1 | Chat／功能 | 回复失败自动重试一次并支持幂等手动重试 | [#28](https://github.com/Grant-ccc/OnlyUs/issues/28)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11) |
-| [#31](https://github.com/Grant-ccc/OnlyUs/issues/31) | P1 | Chat／功能 | 离线保留草稿和有序待发消息并恢复同步 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24) |
-| [#32](https://github.com/Grant-ccc/OnlyUs/issues/32) | P2 | Chat／功能 | 按日期与关键词搜索历史并定位目标消息 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24)、[#7](https://github.com/Grant-ccc/OnlyUs/issues/7) |
-| [#33](https://github.com/Grant-ccc/OnlyUs/issues/33) | P2 | Chat／功能 | 将当前筛选范围聊天导出 TXT | [#32](https://github.com/Grant-ccc/OnlyUs/issues/32) |
-| [#34](https://github.com/Grant-ccc/OnlyUs/issues/34) | P1 | Chat／功能 | 二次确认清空 Chat 并阻止旧结果回流 | [#24](https://github.com/Grant-ccc/OnlyUs/issues/24)、[#28](https://github.com/Grant-ccc/OnlyUs/issues/28)、[#21](https://github.com/Grant-ccc/OnlyUs/issues/21) |
-| [#35](https://github.com/Grant-ccc/OnlyUs/issues/35) | P1 | 记忆／功能 | 从聊天或手填指定重要记忆并确认保存 | [#21](https://github.com/Grant-ccc/OnlyUs/issues/21)、[#24](https://github.com/Grant-ccc/OnlyUs/issues/24) |
-| [#36](https://github.com/Grant-ccc/OnlyUs/issues/36) | P1 | 记忆／功能 | 确认偏好冲突并保存永久或暂时适用范围 | [#21](https://github.com/Grant-ccc/OnlyUs/issues/21)；外部条件见正文 |
-| [#37](https://github.com/Grant-ccc/OnlyUs/issues/37) | P2 | 记忆／功能 | 查看已形成的成长记录与重要经历 | [#21](https://github.com/Grant-ccc/OnlyUs/issues/21)；外部条件见正文 |
-| [#38](https://github.com/Grant-ccc/OnlyUs/issues/38) | P1 | 跨系统／功能 | 接收生活状态、事件和主动私聊并可靠发布 | [#2](https://github.com/Grant-ccc/OnlyUs/issues/2)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11)、[#16](https://github.com/Grant-ccc/OnlyUs/issues/16)、[#24](https://github.com/Grant-ccc/OnlyUs/issues/24)；外部条件见正文 |
-| [#39](https://github.com/Grant-ccc/OnlyUs/issues/39) | P2 | Settings／功能 | 保存昵称、称呼、生日与纪念日资料 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#4](https://github.com/Grant-ccc/OnlyUs/issues/4) |
-| [#40](https://github.com/Grant-ccc/OnlyUs/issues/40) | P2 | Settings／功能 | 上传双方私有头像并在各页面一致显示 | [#39](https://github.com/Grant-ccc/OnlyUs/issues/39)、[#8](https://github.com/Grant-ccc/OnlyUs/issues/8) |
-| [#41](https://github.com/Grant-ccc/OnlyUs/issues/41) | P2 | Settings／功能 | 查看并切换服务端开放的文字模型 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10)、[#2](https://github.com/Grant-ccc/OnlyUs/issues/2)、[#9](https://github.com/Grant-ccc/OnlyUs/issues/9)；外部条件见正文 |
-| [#42](https://github.com/Grant-ccc/OnlyUs/issues/42) | P2 | Settings／功能 | 展示关于应用与正确版本信息 | [#10](https://github.com/Grant-ccc/OnlyUs/issues/10) |
-| [#43](https://github.com/Grant-ccc/OnlyUs/issues/43) | P1 | 通知／功能 | 收到私聊系统通知并定位对应消息 | [#6](https://github.com/Grant-ccc/OnlyUs/issues/6)、[#27](https://github.com/Grant-ccc/OnlyUs/issues/27)、[#38](https://github.com/Grant-ccc/OnlyUs/issues/38)、[#28](https://github.com/Grant-ccc/OnlyUs/issues/28) |
-| [#44](https://github.com/Grant-ccc/OnlyUs/issues/44) | P0 | 平台／技术 | 演练旧数据迁移、版本兼容与备份恢复 | [#4](https://github.com/Grant-ccc/OnlyUs/issues/4)、[#22](https://github.com/Grant-ccc/OnlyUs/issues/22)、[#34](https://github.com/Grant-ccc/OnlyUs/issues/34)、[#14](https://github.com/Grant-ccc/OnlyUs/issues/14)、[#40](https://github.com/Grant-ccc/OnlyUs/issues/40) |
-| [#45](https://github.com/Grant-ccc/OnlyUs/issues/45) | P1 | Feed／功能 | 按真实阅读状态显示并清除 Feed 新动态红点 | [#16](https://github.com/Grant-ccc/OnlyUs/issues/16) |
-| [#46](https://github.com/Grant-ccc/OnlyUs/issues/46) | P0 | 平台／技术 | 在获批隔离环境验证云端部署与运行恢复 | [#3](https://github.com/Grant-ccc/OnlyUs/issues/3)、[#9](https://github.com/Grant-ccc/OnlyUs/issues/9)、[#11](https://github.com/Grant-ccc/OnlyUs/issues/11)、[#44](https://github.com/Grant-ccc/OnlyUs/issues/44)、[#6](https://github.com/Grant-ccc/OnlyUs/issues/6)；外部条件见正文 |
-| [#47](https://github.com/Grant-ccc/OnlyUs/issues/47) | P0 | 交付／验收 | 完成 V1.0 软件联合验收与发布评审材料 | [#17](https://github.com/Grant-ccc/OnlyUs/issues/17)、[#20](https://github.com/Grant-ccc/OnlyUs/issues/20)、[#22](https://github.com/Grant-ccc/OnlyUs/issues/22)、[#23](https://github.com/Grant-ccc/OnlyUs/issues/23)、[#26](https://github.com/Grant-ccc/OnlyUs/issues/26)、[#13](https://github.com/Grant-ccc/OnlyUs/issues/13)、[#14](https://github.com/Grant-ccc/OnlyUs/issues/14)、[#15](https://github.com/Grant-ccc/OnlyUs/issues/15)、[#29](https://github.com/Grant-ccc/OnlyUs/issues/29)、[#30](https://github.com/Grant-ccc/OnlyUs/issues/30)、[#31](https://github.com/Grant-ccc/OnlyUs/issues/31)、[#33](https://github.com/Grant-ccc/OnlyUs/issues/33)、[#34](https://github.com/Grant-ccc/OnlyUs/issues/34)、[#35](https://github.com/Grant-ccc/OnlyUs/issues/35)、[#36](https://github.com/Grant-ccc/OnlyUs/issues/36)、[#37](https://github.com/Grant-ccc/OnlyUs/issues/37)、[#40](https://github.com/Grant-ccc/OnlyUs/issues/40)、[#41](https://github.com/Grant-ccc/OnlyUs/issues/41)、[#42](https://github.com/Grant-ccc/OnlyUs/issues/42)、[#43](https://github.com/Grant-ccc/OnlyUs/issues/43)、[#44](https://github.com/Grant-ccc/OnlyUs/issues/44)、[#45](https://github.com/Grant-ccc/OnlyUs/issues/45)、[#46](https://github.com/Grant-ccc/OnlyUs/issues/46)；外部条件见正文 |
+| Issue | 优先级 | 交付结果 | 正式前置及阶段条件 |
+| --- | --- | --- | --- |
+| [#2](https://github.com/Grant-ccc/OnlyUs/issues/2) | P0 | 联定软件与 AI 的任务、流式、重试和删除契约 | — |
+| [#3](https://github.com/Grant-ccc/OnlyUs/issues/3) | P0 | 确定云端认证、运行拓扑与恢复目标 | — |
+| [#4](https://github.com/Grant-ccc/OnlyUs/issues/4) | P0 | 评审 V1.0 数据模型、旧新映射与删除事务 | 计划段可先评审；AI 相关数据段看 #2 对应契约 |
+| [#5](https://github.com/Grant-ccc/OnlyUs/issues/5) | P0 | 验证 Android 可恢复流式传输并确定协议 | #2、#3 |
+| [#6](https://github.com/Grant-ccc/OnlyUs/issues/6) | P0 | 验证目标 vivo 系统通知通道与消息定位 | 目标 vivo／所选通道条件 |
+| [#7](https://github.com/Grant-ccc/OnlyUs/issues/7) | P1 | 确定聊天日期、关键词搜索与导出的一致规则 | — |
+| [#8](https://github.com/Grant-ccc/OnlyUs/issues/8) | P1 | 确定私有头像上传、安全处理与展示规则 | — |
+| [#9](https://github.com/Grant-ccc/OnlyUs/issues/9) | P0 | 建立云端身份与关系隔离的登录闭环 | #3；#3 身份方向已确认；本地闭环已实现 |
+| [#10](https://github.com/Grant-ccc/OnlyUs/issues/10) | P1 | 接入正式四 Tab 导航与设置基础入口 | #9；#9 核心接口评审通过即可开始 |
+| [#11](https://github.com/Grant-ccc/OnlyUs/issues/11) | P0 | 提供可恢复、幂等的持久任务与事件交付基础 | #2、#4 |
+| [#12](https://github.com/Grant-ccc/OnlyUs/issues/12) | P1 | 新增、编辑和删除计划并保持列表一致 | #10、#4；#4 只需计划段；已合并 #13／#15 |
+| [#14](https://github.com/Grant-ccc/OnlyUs/issues/14) | P1 | 切换计划完成状态并记录心得 | #12；#12 的记录与详情可用即可开始 |
+| [#16](https://github.com/Grant-ccc/OnlyUs/issues/16) | P1 | 发布文字动态并展示共享倒序时间线 | #10、#4、#11 |
+| [#17](https://github.com/Grant-ccc/OnlyUs/issues/17) | P1 | 编辑自己的普通动态并保留并发一致性 | #16 |
+| [#18](https://github.com/Grant-ccc/OnlyUs/issues/18) | P1 | 对对方动态选择、更换或取消六种表情 | #16、#2 |
+| [#19](https://github.com/Grant-ccc/OnlyUs/issues/19) | P1 | 完成行内两轮评论并管理自己的评论 | #16、#2 |
+| [#20](https://github.com/Grant-ccc/OnlyUs/issues/20) | P1 | 追踪每条用户动态至真实角色回应 | #16、#18、#19 |
+| [#21](https://github.com/Grant-ccc/OnlyUs/issues/21) | P1 | 查看、纠正和删除重要记忆 | #10、#4、#2 |
+| [#22](https://github.com/Grant-ccc/OnlyUs/issues/22) | P1 | 删除动态并清除关联长期记忆 | #16、#21、#11 |
+| [#23](https://github.com/Grant-ccc/OnlyUs/issues/23) | P2 | 确认精选推荐并按日期浏览已确认内容 | #16、#2 |
+| [#24](https://github.com/Grant-ccc/OnlyUs/issues/24) | P1 | 发送文字消息并有序同步历史 | #10、#4、#11 |
+| [#25](https://github.com/Grant-ccc/OnlyUs/issues/25) | P1 | 长按复制、引用并发送独立引用消息 | #24 |
+| [#26](https://github.com/Grant-ccc/OnlyUs/issues/26) | P1 | 将动态上下文分享至 Chat 继续聊 | #16、#19、#25 |
+| [#27](https://github.com/Grant-ccc/OnlyUs/issues/27) | P1 | 将双方进入 Chat 与回复分开处理批量已读 | #24、#2 |
+| [#28](https://github.com/Grant-ccc/OnlyUs/issues/28) | P1 | 呈现可恢复流式回复并最终提交一次 | #24、#5 |
+| [#29](https://github.com/Grant-ccc/OnlyUs/issues/29) | P1 | 生成中新消息排到下一组且不截断当前回复 | #28、#2 |
+| [#30](https://github.com/Grant-ccc/OnlyUs/issues/30) | P1 | 回复失败自动重试一次并支持幂等手动重试 | #28、#11 |
+| [#31](https://github.com/Grant-ccc/OnlyUs/issues/31) | P1 | 离线保留草稿和有序待发消息并恢复同步 | #24 |
+| [#32](https://github.com/Grant-ccc/OnlyUs/issues/32) | P2 | 按日期与关键词搜索历史并定位目标消息 | #24、#7 |
+| [#33](https://github.com/Grant-ccc/OnlyUs/issues/33) | P2 | 将当前筛选范围聊天导出 TXT | #32 |
+| [#34](https://github.com/Grant-ccc/OnlyUs/issues/34) | P1 | 二次确认清空 Chat 并阻止旧结果回流 | #24、#28、#21 |
+| [#35](https://github.com/Grant-ccc/OnlyUs/issues/35) | P1 | 从聊天或手填指定重要记忆并确认保存 | #21、#24 |
+| [#36](https://github.com/Grant-ccc/OnlyUs/issues/36) | P1 | 确认偏好冲突并保存永久或暂时适用范围 | #21 |
+| [#37](https://github.com/Grant-ccc/OnlyUs/issues/37) | P2 | 查看已形成的成长记录与重要经历 | #21 |
+| [#38](https://github.com/Grant-ccc/OnlyUs/issues/38) | P1 | 接入生活状态、事件推进与 Feed 分享 | #2、#11、#16、#10；真实推进／分享依赖 AI |
+| [#39](https://github.com/Grant-ccc/OnlyUs/issues/39) | P2 | 保存昵称、称呼、生日与纪念日资料 | #10、#4 |
+| [#40](https://github.com/Grant-ccc/OnlyUs/issues/40) | P2 | 上传双方私有头像并在各页面一致显示 | #39、#8 |
+| [#41](https://github.com/Grant-ccc/OnlyUs/issues/41) | P2 | 查看并切换服务端开放的文字模型 | #10、#2、#9 |
+| [#42](https://github.com/Grant-ccc/OnlyUs/issues/42) | P2 | 展示关于应用与正确版本信息 | #10 |
+| [#43](https://github.com/Grant-ccc/OnlyUs/issues/43) | P1 | 收到私聊系统通知并定位对应消息 | #6、#24、#27；#28／#49 仅挡真实来源验收 |
+| [#44](https://github.com/Grant-ccc/OnlyUs/issues/44) | P0 | 滚动演练旧数据映射、迁移和隔离恢复 | #4；#4 按数据段滚动开始 |
+| [#45](https://github.com/Grant-ccc/OnlyUs/issues/45) | P1 | 按真实阅读状态显示并清除 Feed 新动态红点 | #16 |
+| [#46](https://github.com/Grant-ccc/OnlyUs/issues/46) | P0 | 在获批隔离环境验证云端部署与运行恢复 | #3、#9、#11、#44；#6 仅挡云端通知验证，隔离云须获批 |
+| [#47](https://github.com/Grant-ccc/OnlyUs/issues/47) | P0 | 完成 V1.0 软件联合验收与发布评审材料 | #17、#20、#22、#23、#26、#12、#14、#29、#30、#31、#33、#34、#35、#36、#37、#40、#41、#42、#43、#44、#45、#46、#50、#51、#52；完整发布前置；本地检查点见阶段说明 |
+| [#49](https://github.com/Grant-ccc/OnlyUs/issues/49) | P1 | 可靠交付角色主动私聊 | #2、#11、#24；真实主动私聊依赖 AI |
+| [#50](https://github.com/Grant-ccc/OnlyUs/issues/50) | P0 | 演练最终迁移切换、异机恢复与回退 | #44、#12、#14、#22、#34、#40；隔离最终切换与实际恢复指标 |
+| [#51](https://github.com/Grant-ccc/OnlyUs/issues/51) | P1 | 联合验收三层记忆与重要经历沉淀 | #2、#22、#34、#35、#36、#37；真实 AI 记忆联调 |
+| [#52](https://github.com/Grant-ccc/OnlyUs/issues/52) | P1 | 联合验收自主生活的连续性与离线回归 | #38、#49；真实 AI 生活联调 |
 
-## 需求覆盖与外部边界
+## 核对记录
 
-| 范围 | 主要 Issues | 边界 |
-| --- | --- | --- |
-| 信息架构与正式入口 §2 | #9、#10、#42 | 移除旧导航不删除旧数据 |
-| Feed §3／4 | #16—#20、#22、#23、#26、#45 | 自有管理、两轮互动、最终回应、精选、转 Chat 与红点分别验收 |
-| Chat §5 | #24、#25、#27—#34 | 已读与回复独立，流式恢复、排队、重试、离线、搜索／导出及清空边界 |
-| Plan §6 | #12—#15 | 添加、编辑、完成／未完成与心得、删除，不接自动履约 |
-| 自主生活 §7／主动私聊 | #2、#11、#38 | 软件接收并保存决策、可靠交付；生活推进与表达策略归 AI |
-| 记忆与成长 §8／9 | #21、#22、#35—#37 | 软件管理及来源一致性；自动记忆三层、召回、冲突识别与成长算法归 AI |
-| 图片范围 §10＋增量 | #8、#39、#40 | 仅个性化资料头像上传，Feed／Chat 图片、相册、生图仍排除 |
-| 通知 §11 | #6、#27、#43、#45 | 系统通知须真机验证；Feed 仅 App 内提醒 |
-| 模型设置 §12 | #2、#41 | 软件选择／保存和能力展示；模型适配由 AI 开发 |
-| 非功能／技术设计 §13／16 | #2—#11、#44、#46 | 认证、数据、安全、消息可靠性、隔离迁移、云运行；未定项先评审 |
-| 首版验收 §14 | #47 | 所有 46 个任务均位于最终验收依赖闭包；真实 AI 与真机证据不可用合成替代 |
-| 后续版本 §15 | 各项范围约束 | 除已确认头像与关键词搜索外，其他延期项不自动纳入 |
+2026-12-17 从 GitHub 回读 49 个开放 Issue 和 2 个归并关闭项。48 个开放任务的正式内部依赖均存在、无循环，并全部纳入 #47 的最终验收依赖闭包。未进行应用构建、真实 AI 验收、现用数据迁移或功能开发。
 
-## 创建阶段的建议推进顺序与停点（历史记录）
-
-1. 所有者评审总览和各项验收／依赖。**本轮停在这里，不启动设计任务的实施、验证实验或代码开发。**
-2. 明确启动后，可先推进无内部前置的 #2（AI 契约）、#3（云方案）、#7（搜索规则）、#8（头像规则）。这些任务完成相关评审后，再按图谱解锁后续项。
-3. AI 负责人未确认的协议、目标真机条件和云资源审批按外部阻塞记录；可以分别记录软件合成验证，但不得关闭真实联调验收。
-4. 迁移只在隔离库演练；云运行验证须事先取得具体测试环境授权。上线／现用数据切换不因 Issue 创建而获得授权。
-
-## Issue 创建阶段核对结果（历史记录）
-
-- 从 GitHub 分页回读全部 47 项，核对 46 个任务的标题、正文和 open 状态与发布清单一致，没有重复创建。
-- 校验所有内部依赖均存在且无循环；46 个任务全部可从最终验收 #47 的依赖闭包追踪。
-- 功能验收复选框全部未勾选，未把创建任务当作功能完成；总览仅登记创建与依赖核对完成，所有者评审仍待完成。
-- 现有 `AI-Setup.md` 未提交草稿不属于本轮内容；文档同步从本次提交快照发布，避免混入草稿。
-- 本轮仅检查任务与文档，没有运行应用构建、业务测试、数据库迁移或真机实验。
-
-[总览 Issue](https://github.com/Grant-ccc/OnlyUs/issues/1) · [开发路线](Roadmap.md) · [返回首页](Home.md)
+[需求基线](Requirements-Baseline.md) · [开发路线](Roadmap.md) · [返回首页](Home.md)
