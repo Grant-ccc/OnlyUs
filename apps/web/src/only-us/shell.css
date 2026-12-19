@@ -1,0 +1,284 @@
+.ou-shell {
+  --paper: #fffcf8;
+  --chat-paper: #f7f3ed;
+  --ink: #34302e;
+  --muted: #6e625b;
+  --wine: #722f3e;
+  --line: #ded4ca;
+  max-width: 430px;
+  height: 100dvh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--chat-paper);
+  color: var(--ink);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+}
+.ou-shell.ou-feed {
+  background: var(--paper);
+}
+.ou-shell a,
+.ou-shell button {
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.ou-shell button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ou-shell svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.ou-shell h1,
+.ou-shell h2 {
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', serif;
+  font-weight: 500;
+  margin: 0;
+}
+.ou-header {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.ou-header h1 {
+  font-size: 20px;
+  flex: 1;
+}
+.ou-header small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ou-brand {
+  object-fit: contain;
+}
+.ou-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ou-shell .ou-icon-action {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--wine);
+}
+.ou-shell .ou-add {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: var(--wine);
+  color: var(--paper);
+}
+.ou-content {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 8px 20px 20px;
+}
+.ou-content::-webkit-scrollbar {
+  display: none;
+}
+.ou-empty {
+  text-align: center;
+  padding: clamp(32px, 12vh, 92px) 10px;
+  color: var(--muted);
+}
+.ou-empty h2 {
+  font-size: 17px;
+  color: var(--ink);
+}
+.ou-empty p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.ou-nav {
+  display: flex;
+  flex-shrink: 0;
+  background: var(--paper);
+  min-height: 61px;
+  padding: 7px 12px 5px;
+}
+.ou-nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ou-nav a[aria-current='page'] {
+  color: var(--wine);
+}
+.ou-plan-intro {
+  padding: 8px 0 12px;
+}
+.ou-plan-intro > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ou-plan-intro h2 {
+  font-size: 22px;
+}
+.ou-plan-intro p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.ou-plan-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ou-plan-filters button {
+  background: var(--paper);
+  padding: 9px 14px;
+  border-radius: 22px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ou-plan-filters button[aria-pressed='true'] {
+  background: var(--wine);
+  color: var(--paper);
+}
+.ou-brand-card {
+  border-radius: 18px;
+  padding: 22px 24px;
+  background: var(--wine);
+  color: var(--paper);
+  margin: 0 0 24px;
+  min-height: 164px;
+}
+.ou-brand-card h2 {
+  font-size: 38px;
+  line-height: 1.3;
+}
+.ou-brand-card p {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 16px;
+  line-height: 26px;
+}
+.ou-brand-card small {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.ou-settings-rows {
+  border-radius: 18px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.ou-settings-rows a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  min-height: 78px;
+}
+.ou-settings-rows a + a {
+  border-top: 1px solid var(--line);
+}
+.ou-settings-rows a > svg {
+  color: var(--wine);
+}
+.ou-settings-rows a > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.ou-settings-rows a > div {
+  flex: 1;
+  min-width: 0;
+}
+.ou-settings-rows strong {
+  font-size: 16px;
+}
+.ou-settings-rows small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.ou-motto {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 24px 0;
+}
+.ou-session-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ou-session-actions button,
+.ou-sub-link {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--wine);
+}
+.ou-sub-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--paper);
+}
+.ou-composer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+}
+.ou-composer input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 10px;
+  min-height: 44px;
+}
+.ou-composer button {
+  background: var(--wine);
+  color: var(--paper);
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.ou-error {
+  font-size: 12px;
+  padding: 6px 16px;
+  background: #eee3df;
+  color: var(--wine);
+  margin: 0;
+}
+.ou-error button {
+  min-height: 32px;
+  text-decoration: underline;
+}
+.ou-shell a:focus-visible,
+.ou-shell button:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: -2px;
+}
