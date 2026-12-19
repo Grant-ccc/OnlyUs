@@ -23,3 +23,5 @@ journal JSON memos[].id → id，关系沿用来源；text → title（超长原
 #10 真机功能验收通过，导航点击视觉修正已实现。#12 前后端和表迁移 012 已实现；隔离 MySQL 验证了未授权、跨关系、重复创建、编辑冲突、日期清除、重复删除和禁止复活。类型与生产构建已通过初版检查，新增日期日历后再次执行类型检查。后续完成完整浏览器回归、新 APK 及目标手机验收后关闭 #12，然后推进 #14。
 
 验证更新：最终生产构建成功；常规回归 46 通过、9 个 MySQL 专项按环境跳过；身份与计划隔离 MySQL 专项通过。390px 触摸浏览器连接真实身份 API 与隔离 MySQL，新增计划、2028-02-29、重开、编辑清除日期、Escape 取消删除、确认删除与重开空列表、导航透明点击高亮均通过。EasyTier 隔离身份服务已重新监听 17404，手机需新 APK 再验收。
+
+Android 交付：远端 [Draft PR #54](https://github.com/Grant-ccc/OnlyUs/pull/54) 源码树 `79b34f0` 与本地提交树一致；[MySQL CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50531601572) 和 [Android CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50531601639) 成功。合并构建 `039f0a5` 与 PR 树一致，1086 APK 已固定签名并与 1082 证书匹配，摘要、启动入口、计划资产和透明导航高亮已核对。EasyTier 隔离身份 HTTPS 与证书指纹检查通过。手机覆盖安装后验证新计划、日期、编辑、删除、重开及点击视觉；#12 保持开放，完成状态与心得后续 #14。
