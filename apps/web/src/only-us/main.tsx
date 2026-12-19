@@ -7,6 +7,7 @@ import {
   type DevicePrincipal as Principal,
 } from '@bys/shared';
 import './identity.css';
+import { Shell } from './Shell';
 
 let refreshing: Promise<boolean> | null = null;
 const request = (path: string, body?: object) =>
@@ -99,12 +100,22 @@ function IdentityEntry() {
         return;
       }
       setPrincipal(null);
+      history.replaceState(null, '', location.pathname + location.search);
     } catch {
       setError('退出尚未确认，请检查连接后重试。');
     } finally {
       setBusy(false);
     }
   }
+  if (principal)
+    return (
+      <Shell
+        onLogout={() => void logout()}
+        onReconnect={() => void reconnect()}
+        busy={busy}
+        error={error}
+      />
+    );
   return (
     <main className="identity-page">
       <header>
