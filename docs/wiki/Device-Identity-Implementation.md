@@ -54,3 +54,7 @@ Android 会话 cookie 由原生网络层管理，AES-GCM＋Android Keystore 加�
 - 未改变私人 prompt／世界书、现用数据库或配对；未购买、部署云端或调用模型。保留已有 `AI-Setup.md` 草稿，提交／Wiki 不混入。
 
 状态：代码与本地闭环已实现，交付 Draft PR；#9 保持待评审／真机验收，不标整体验收完成。
+
+## 2026-12-19 交付复核
+
+源码 `ae4c65d` 的 [MySQL CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/48759597812) 与 [Android CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/48759597811) 均已通过。PR 构建的合并提交 `8c52f28` 与该源码树一致，归档摘要、固定签名、版本 1080、启动入口及 APK 摘要均通过核对。安装包仅保存在本机私有交付目录。该测试包与旧版共用应用 ID 和证书，覆盖安装会改变启动入口，因此真机测试仍需安排测试窗口，先保持旧版使用环境。当前未安装或切换 EasyTier 后端；#9 仍待真实手机验证。
