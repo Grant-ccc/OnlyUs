@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShellIcon, type ShellIconName } from './shell-icons';
 import './shell.css';
+import { PlanPage } from './PlanPage';
 
 const tabs = ['feed', 'plan', 'chat', 'settings'] as const;
 type Tab = (typeof tabs)[number];
@@ -50,11 +51,13 @@ const settingsRows: Array<{
 ];
 
 export function Shell({
+  request,
   onLogout,
   onReconnect,
   busy,
   error,
 }: {
+  request: (path: string, body?: object) => Promise<{ status: number; data: any }>;
   onLogout: () => void;
   onReconnect: () => void;
   busy: boolean;
@@ -72,7 +75,7 @@ export function Shell({
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
-  const [filter, setFilter] = useState('全部');
+
   return (
     <div className={`ou-shell ou-${route}`}>
       <header className="ou-header">
@@ -117,35 +120,7 @@ export function Shell({
       )}
       <main key={route} className="ou-content" aria-label={sub?.title ?? labels[route as Tab]}>
         {route === 'feed' && <Pending title="动态暂未接入" />}
-        {route === 'plan' && (
-          <>
-            <section className="ou-plan-intro">
-              <div>
-                <h2>把「以后」写进生活。</h2>
-                <button
-                  disabled
-                  className="ou-icon-action ou-add"
-                  aria-label="添加计划（暂未接入）"
-                >
-                  <ShellIcon name="plus" />
-                </button>
-              </div>
-              <p>不赶进度，一起把想做的事慢慢完成。</p>
-            </section>
-            <div className="ou-plan-filters" aria-label="计划筛选">
-              {['全部', '未完成', '已完成'].map((value) => (
-                <button
-                  key={value}
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-            <Pending title="计划暂未接入" />
-          </>
-        )}
+        {route === 'plan' && <PlanPage request={request} />}
         {route === 'chat' && <Pending title="聊天暂未接入" />}
         {route === 'settings' && (
           <>

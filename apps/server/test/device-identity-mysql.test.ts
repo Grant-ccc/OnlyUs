@@ -6,6 +6,7 @@ import { getConfig } from '../src/config.js';
 import { MysqlDeviceIdentity } from '../src/device-identity.js';
 import { buildIdentityApp } from '../src/identity-app.js';
 import { MysqlChatStore } from '../src/store.js';
+import { MysqlPlanStore } from '../src/plan-store.js';
 
 test(
   'device identity: one-time activation, expiry, rotation replay, revoke and two-relationship API isolation',
@@ -17,6 +18,7 @@ test(
     const app = buildIdentityApp(
       auth,
       (relationship) => new MysqlChatStore(pool, relationship, false),
+      { planStoreFor: (relationship) => new MysqlPlanStore(pool, relationship) },
     );
     const owners: string[] = [],
       relations: string[] = [],
@@ -80,6 +82,37 @@ test(
           activation: await auth.issue(relations[1]!),
         }),
       );
+      const planId = randomUUID();
+      const plan = { id: planId, title: '合成计划', description: '测试', dueDate: '2027-01-01' };
+      assert.equal((await request('GET', '/api/v1/plans')).statusCode, 401);
+      assert.equal((await request('POST', '/api/v1/plans', a, plan)).statusCode, 200);
+      assert.equal((await request('POST', '/api/v1/plans', a, plan)).statusCode, 200);
+      assert.equal((await request('GET', '/api/v1/plans', b)).json().plans.length, 0);
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/delete`, b, { version: 1 })).statusCode,
+        404,
+      );
+      const edit = { title: '编辑后的合成计划', description: '', dueDate: null, version: 1 };
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/edit`, a, edit)).json().plan.version,
+        2,
+      );
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/edit`, a, { ...edit, title: '冲突' }))
+          .statusCode,
+        409,
+      );
+      assert.equal((await request('GET', '/api/v1/plans', a)).json().plans[0].dueDate, null);
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 2 })).statusCode,
+        200,
+      );
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 2 })).statusCode,
+        200,
+      );
+      assert.equal((await request('GET', '/api/v1/plans', a)).json().plans.length, 0);
+      assert.equal((await request('POST', '/api/v1/plans', a, plan)).statusCode, 404);
       assert.equal((await request('GET', '/api/v1/session', a)).json().principal.userId, owners[0]);
       const created = await request('POST', '/api/v1/conversations', a, { title: '授权会话' });
       assert.equal(created.statusCode, 200);
@@ -181,6 +214,7 @@ test(
         await pool.execute('DELETE FROM device_activations WHERE relationship_id=?', [
           relationship,
         ]);
+        await pool.execute('DELETE FROM shared_plans WHERE relationship_id=?', [relationship]);
         await pool.execute('DELETE FROM conversations WHERE relationship_id=?', [relationship]);
         await pool.execute('DELETE FROM relationships WHERE id=?', [relationship]);
       }

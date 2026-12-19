@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { MysqlPlanStore } from './plan-store.js';
 import { getConfig, projectRoot } from './config.js';
 import { MysqlDeviceIdentity } from './device-identity.js';
 import { buildIdentityApp } from './identity-app.js';
@@ -94,7 +95,12 @@ try {
     const app = buildIdentityApp(
       identity,
       (relationship) => new MysqlChatStore(pool, relationship, false),
-      { lan, port, webPort: getConfig().webPort },
+      {
+        lan,
+        port,
+        webPort: getConfig().webPort,
+        planStoreFor: (relationship) => new MysqlPlanStore(pool, relationship),
+      },
     );
     app.addHook('onClose', () => pool.end());
     for (const signal of ['SIGINT', 'SIGTERM'] as const)

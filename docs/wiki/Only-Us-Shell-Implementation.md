@@ -9,3 +9,5 @@
 [回到身份实现记录](Device-Identity-Implementation.md) · [#10 Issue](https://github.com/Grant-ccc/OnlyUs/issues/10)
 
 2026-12-20 交付复核：远端 [Draft PR #53](https://github.com/Grant-ccc/OnlyUs/pull/53) 的源码树与本地 `d613c9d` 完全一致。[MySQL CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50529250304) 和 [Android CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50529250301) 均通过。合并构建 `67c1f93` 的 1082 测试 APK 已用原固定证书签名，版本、文件摘要和新版启动入口核对通过。电脑 EasyTier 身份测试后端健康通过；等待所有者安装并完成 #10 四 Tab 与子页的真机验收。
+
+2026-12-20 真机验收：所有者确认四 Tab、设置子页返回及重开行为正常。反馈 Android WebView 触摸高亮为整块蓝色，已在主导航链接设置透明 tap highlight，保留酒红选中态和键盘可见焦点。触摸视觉修正随 #12 包再次真机复核。

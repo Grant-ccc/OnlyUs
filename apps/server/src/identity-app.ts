@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import type { MysqlPlanStore } from './plan-store.js';
+import { PlanCreateSchema, PlanEditSchema, PlanDeleteSchema } from '@bys/shared';
 import { z } from 'zod';
 import type { DeviceIdentity } from './device-identity.js';
 import { IdentityError } from './device-identity.js';
@@ -17,6 +19,7 @@ export function buildIdentityApp(
   identity: DeviceIdentity,
   storeFor: (relationship: string) => ChatStore,
   options: {
+    planStoreFor?: (relationship: string) => MysqlPlanStore;
     webPort?: number;
     port?: number;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
@@ -148,5 +151,33 @@ export function buildIdentityApp(
     const { id } = z.object({ id: IdSchema }).parse(req.params);
     return storeFor(p.relationshipId).saveMessage(id, SendMessageSchema.parse(req.body));
   });
+  if (options.planStoreFor) {
+    const planStoreFor = options.planStoreFor;
+    app.get('/api/v1/plans', async (req) => ({
+      plans: await planStoreFor((await principal(req.headers)).relationshipId).list(),
+    }));
+    app.post('/api/v1/plans', async (req) => ({
+      plan: await planStoreFor((await principal(req.headers)).relationshipId).create(
+        PlanCreateSchema.parse(req.body),
+      ),
+    }));
+    app.post('/api/v1/plans/:id/edit', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.edit(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanEditSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/delete', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      await store.delete(
+        z.object({ id: IdSchema }).parse(req.params).id,
+        PlanDeleteSchema.parse(req.body).version,
+      );
+      return { deleted: true };
+    });
+  }
   return app;
 }

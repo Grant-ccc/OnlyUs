@@ -282,3 +282,144 @@
   outline: 2px solid var(--wine);
   outline-offset: -2px;
 }
+
+.ou-nav a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ou-plan-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 13px;
+  overflow-wrap: anywhere;
+}
+.ou-plan-card header,
+.ou-plan-card footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ou-plan-card footer {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ou-plan-card footer button {
+  color: var(--wine);
+  min-height: 44px;
+}
+.ou-plan-card p {
+  white-space: pre-wrap;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ou-plan-circle {
+  border: 1px solid var(--wine);
+  color: var(--wine);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.ou-plan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: #34302e55;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ou-plan-dialog {
+  width: min(430px, 100%);
+  max-height: 85dvh;
+  overflow: auto;
+  background: var(--paper);
+  border-radius: 20px 20px 0 0;
+  padding: 22px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.ou-plan-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ou-plan-dialog header button {
+  font-size: 28px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.ou-plan-dialog label {
+  display: grid;
+  gap: 7px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.ou-plan-dialog input,
+.ou-plan-dialog textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  padding: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ou-plan-dialog p {
+  white-space: pre-wrap;
+}
+.ou-plan-dialog button {
+  padding: 10px;
+  color: var(--wine);
+}
+.ou-plan-dialog .ou-plan-solid {
+  background: var(--wine);
+  color: white;
+  border-radius: 8px;
+  margin: 10px 0;
+  min-height: 44px;
+  width: 100%;
+}
+.ou-plan-dialog .ou-plan-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+.ou-plan-calendar {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+}
+.ou-plan-calendar input {
+  max-width: 150px;
+}
+.ou-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  gap: 2px;
+  margin: 8px 0;
+}
+.ou-calendar-grid button {
+  min-height: 38px;
+  padding: 4px;
+  border-radius: 50%;
+}
+.ou-calendar-grid button[aria-pressed='true'] {
+  background: var(--wine);
+  color: white;
+}
+.ou-plan-calendar footer {
+  display: flex;
+  justify-content: space-between;
+}
