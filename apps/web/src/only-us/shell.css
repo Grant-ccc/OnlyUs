@@ -1,4 +1,5 @@
 .ou-shell {
+  position: relative;
   --paper: #fffcf8;
   --chat-paper: #f7f3ed;
   --ink: #34302e;
@@ -128,40 +129,6 @@
 .ou-nav a[aria-current='page'] {
   color: var(--wine);
 }
-.ou-plan-intro {
-  padding: 8px 0 12px;
-}
-.ou-plan-intro > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.ou-plan-intro h2 {
-  font-size: 22px;
-}
-.ou-plan-intro p {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.ou-plan-filters {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.ou-plan-filters button {
-  background: var(--paper);
-  padding: 9px 14px;
-  border-radius: 22px;
-  min-height: 44px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.ou-plan-filters button[aria-pressed='true'] {
-  background: var(--wine);
-  color: var(--paper);
-}
 .ou-brand-card {
   border-radius: 18px;
   padding: 22px 24px;
@@ -283,143 +250,521 @@
   outline-offset: -2px;
 }
 
-.ou-nav a {
+/* Plan styling follows prototypes/only-us-v1/{companion,play,completion}.css. */
+@font-face {
+  font-family: 'Only Us Plan Sans';
+  src: local('Noto Sans SC');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Only Us Plan Serif';
+  src: local('Noto Serif SC');
+  font-weight: 100 900;
+}
+.ou-shell.ou-plan {
+  font-family: 'Only Us Plan Sans', 'Microsoft YaHei', sans-serif;
+  font-synthesis: initial;
+}
+.ou-shell a,
+.ou-shell button,
+.ou-shell input,
+.ou-shell textarea {
   -webkit-tap-highlight-color: transparent;
 }
-
-.ou-plan-card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-  margin-top: 13px;
-  overflow-wrap: anywhere;
+.ou-plan .ou-header {
+  padding-inline: 20px;
 }
-.ou-plan-card header,
-.ou-plan-card footer {
+.ou-plan-intro > div {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-.ou-plan-card footer {
   justify-content: space-between;
+  gap: 12px;
+}
+.ou-plan-intro h2 {
+  font:
+    500 23px/37px 'Only Us Plan Serif',
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Songti SC',
+    'SimSun',
+    serif;
+  min-width: 0;
+}
+.ou-plan-intro p {
   color: var(--muted);
   font-size: 13px;
+  margin: 6px 0 0;
 }
-.ou-plan-card footer button {
-  color: var(--wine);
-  min-height: 44px;
+.ou-shell .ou-plan-intro .ou-add {
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
-.ou-plan-card p {
-  white-space: pre-wrap;
-  color: var(--muted);
-  line-height: 1.6;
-}
-.ou-plan-circle {
-  border: 1px solid var(--wine);
-  color: var(--wine);
-  border-radius: 50%;
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  text-align: center;
-}
-.ou-plan-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  background: #34302e55;
+.ou-plan-filters {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+  flex-wrap: wrap;
 }
-.ou-plan-dialog {
-  width: min(430px, 100%);
-  max-height: 85dvh;
-  overflow: auto;
+.ou-shell .ou-plan-filters button {
   background: var(--paper);
-  border-radius: 20px 20px 0 0;
-  padding: 22px;
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  color: var(--muted);
+  padding: 8px 14px;
+  border-radius: 22px;
+  font-size: 13px;
+}
+.ou-shell .ou-plan-filters button[aria-pressed='true'] {
+  background: var(--wine);
+  color: var(--paper);
+}
+.ou-plan-card {
+  min-height: 151px;
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 16px;
   overflow-wrap: anywhere;
 }
-.ou-plan-dialog header {
+.ou-plan-card.is-done {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.ou-plan-card > header {
   display: flex;
   align-items: center;
+  gap: 12px;
+  font-size: 18px;
+}
+.ou-plan-card > p {
+  color: var(--muted);
+  font-size: 15px;
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+}
+.ou-plan-card .ou-plan-thought-summary {
+  font-size: 13px;
+}
+.ou-plan-card footer {
+  display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
 }
-.ou-plan-dialog header button {
-  font-size: 28px;
-  min-width: 44px;
-  min-height: 44px;
+.ou-shell .ou-plan-card footer button {
+  padding: 0;
+  color: var(--wine);
+  font-size: 13px;
 }
-.ou-plan-dialog label {
+.ou-plan-circle {
+  flex-shrink: 0;
   display: grid;
-  gap: 7px;
-  margin: 16px 0;
-  font-size: 14px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--wine);
+  border-radius: 50%;
+  color: var(--wine);
+  background: var(--paper);
 }
-.ou-plan-dialog input,
-.ou-plan-dialog textarea {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  padding: 12px;
+.ou-plan-card.is-done .ou-plan-circle {
+  background: var(--wine);
+  color: var(--paper);
+}
+.ou-plan-circle svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.3;
+}
+.ou-plan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #33292320;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.ou-plan-dialog {
+  position: relative;
   width: 100%;
-  box-sizing: border-box;
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #33261f1f;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  outline: none;
 }
 .ou-plan-dialog p {
   white-space: pre-wrap;
+  margin: 0;
 }
-.ou-plan-dialog button {
-  padding: 10px;
-  color: var(--wine);
-}
-.ou-plan-dialog .ou-plan-solid {
-  background: var(--wine);
-  color: white;
-  border-radius: 8px;
-  margin: 10px 0;
-  min-height: 44px;
-  width: 100%;
-}
-.ou-plan-dialog .ou-plan-date {
+.ou-plan-panel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 20px;
+}
+.ou-plan-panel-heading h3 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  margin: 0;
+}
+.ou-shell .ou-plan-close {
+  font-size: 14px;
+  color: var(--muted);
+  flex-shrink: 0;
+  margin-left: 10px;
+  padding: 0;
+  min-height: 26px;
+  position: relative;
+}
+.ou-plan-close::before {
+  content: '';
+  position: absolute;
+  inset: -9px -6px;
+}
+.ou-plan-dialog label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 18px;
+}
+.ou-plan-dialog input,
+.ou-plan-dialog textarea {
+  display: block;
   width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 26px;
+}
+.ou-plan-dialog textarea {
+  resize: none;
+  min-height: 104px;
+  max-height: 35dvh;
+}
+.ou-shell .ou-plan-date {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.ou-plan-date strong {
+  font-weight: 400;
+  color: var(--wine);
+}
+.ou-plan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+.ou-shell .ou-plan-actions > button {
   min-height: 44px;
-  margin-bottom: 12px;
+  font-size: 14px;
+  padding: 0;
+}
+.ou-shell .ou-plan-solid {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  min-width: 80px;
+  padding: 0 18px;
+  color: var(--paper);
+  background: var(--wine);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ou-shell .ou-plan-actions .ou-plan-solid {
+  padding: 0 18px;
+}
+.ou-plan-dialog-error {
+  color: #b43544;
+  font-size: 13px;
+  margin-top: 14px !important;
+}
+.ou-plan-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ou-shell .ou-plan-icon {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  color: var(--wine);
+}
+.ou-plan-status .ou-plan-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.ou-plan-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+.ou-plan-detail-title h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+.ou-plan-detail-title .ou-plan-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.ou-plan-detail-date {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ou-plan-thoughts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.ou-shell .ou-plan-thoughts button {
+  color: var(--wine);
+  font-size: 13px;
+}
+.ou-plan-detail-body {
+  font-size: 16px;
+  line-height: 26px;
+  margin-top: 18px !important;
+}
+.ou-shell .ou-plan-wide {
+  width: 100%;
+  height: 48px;
+  margin-top: 20px;
+  font-size: 15px;
+}
+.ou-plan-confirm {
+  max-width: 280px;
+}
+.ou-plan-confirm .ou-plan-panel-heading {
+  justify-content: center;
+  text-align: center;
+}
+.ou-plan-confirm .ou-plan-actions {
+  gap: 12px;
+}
+.ou-shell .ou-plan-confirm .ou-plan-actions > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.ou-shell .ou-plan-cancel {
+  background: #e8e3dd;
+  color: var(--ink);
 }
 .ou-plan-calendar {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px;
+  height: 468px;
+  display: flex;
+  flex-direction: column;
 }
-.ou-plan-calendar input {
-  max-width: 150px;
+.ou-plan-calendar .ou-plan-panel-heading {
+  flex-shrink: 0;
+  margin-bottom: 12px;
 }
+.ou-calendar-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  flex-shrink: 0;
+}
+.ou-shell .ou-calendar-month > button {
+  min-width: 40px;
+  min-height: 44px;
+  color: var(--wine);
+  font-size: 24px;
+  padding: 0;
+}
+.ou-shell .ou-calendar-month > .ou-month-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 0 12px;
+}
+.ou-calendar-weekdays,
 .ou-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
-  gap: 2px;
-  margin: 8px 0;
 }
-.ou-calendar-grid button {
-  min-height: 38px;
-  padding: 4px;
+.ou-calendar-weekdays {
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ou-calendar-grid {
+  height: 240px;
+  flex-shrink: 0;
+  grid-template-rows: repeat(6, 40px);
+  align-items: center;
+  justify-items: center;
+}
+.ou-shell .ou-calendar-grid button {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 14px;
+  background: transparent;
+  color: var(--ink);
+}
+.ou-calendar-grid button > span {
+  z-index: 2;
+}
+.ou-shell .ou-calendar-grid button[aria-pressed='true'] {
+  color: var(--paper);
+}
+.ou-calendar-grid button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-}
-.ou-calendar-grid button[aria-pressed='true'] {
   background: var(--wine);
-  color: white;
+  z-index: 1;
 }
-.ou-plan-calendar footer {
-  display: flex;
-  justify-content: space-between;
+.ou-plan-calendar .ou-plan-actions {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.ou-calendar-underlay {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: calc(100% - 32px);
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: 1;
+}
+.ou-calendar-underlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #33292320;
+}
+.ou-month-picker {
+  width: min(100%, 310px);
+  overflow: hidden;
+  z-index: 1;
+}
+.ou-month-wheels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  position: relative;
+}
+.ou-month-wheels::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 40px;
+  border-radius: 10px;
+  background: #f0e4e5;
+  pointer-events: none;
+}
+.ou-month-wheel {
+  position: relative;
+  height: 200px;
+  padding: 80px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, black 30%, black 70%, transparent);
+  touch-action: pan-y;
+}
+.ou-month-wheel::-webkit-scrollbar {
+  display: none;
+}
+.ou-shell .ou-month-wheel button {
+  display: block;
+  width: 100%;
+  height: 40px;
+  scroll-snap-align: center;
+  font-size: 20px;
+  color: var(--muted);
+  padding: 0;
+}
+.ou-shell .ou-month-wheel button[aria-selected='true'] {
+  color: var(--wine);
+  font-weight: 600;
+}
+.ou-month-picker .ou-plan-actions {
+  margin-top: 18px;
+}
+@media (max-height: 650px) {
+  .ou-plan-calendar {
+    height: 404px;
+  }
+  .ou-calendar-grid {
+    height: 192px;
+    grid-template-rows: repeat(6, 32px);
+  }
+  .ou-shell .ou-calendar-grid button {
+    height: 30px;
+  }
+  .ou-calendar-grid button[aria-pressed='true']::after {
+    width: 28px;
+    height: 28px;
+  }
+  .ou-plan-calendar .ou-plan-panel-heading {
+    margin-bottom: 4px;
+  }
+  .ou-plan-calendar .ou-plan-actions {
+    padding-top: 8px;
+  }
 }

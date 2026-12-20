@@ -16,6 +16,9 @@ const paths = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   bookmark: '<path d="M6 3h12v18l-6-4-6 4Z"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
+  edit: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z"/>',
+  trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  check: '<path d="m6 12 4 4 8-8"/>',
   up: '<path d="M12 20V4m-6 6 6-6 6 6"/>',
 } as const;
 export type ShellIconName = keyof typeof paths;

@@ -25,3 +25,9 @@ journal JSON memos[].id → id，关系沿用来源；text → title（超长原
 验证更新：最终生产构建成功；常规回归 46 通过、9 个 MySQL 专项按环境跳过；身份与计划隔离 MySQL 专项通过。390px 触摸浏览器连接真实身份 API 与隔离 MySQL，新增计划、2028-02-29、重开、编辑清除日期、Escape 取消删除、确认删除与重开空列表、导航透明点击高亮均通过。EasyTier 隔离身份服务已重新监听 17404，手机需新 APK 再验收。
 
 Android 交付：远端 [Draft PR #54](https://github.com/Grant-ccc/OnlyUs/pull/54) 源码树 `79b34f0` 与本地提交树一致；[MySQL CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50531601572) 和 [Android CI](https://github.com/Grant-ccc/OnlyUs/actions/runs/50531601639) 成功。合并构建 `039f0a5` 与 PR 树一致，1086 APK 已固定签名并与 1082 证书匹配，摘要、启动入口、计划资产和透明导航高亮已核对。EasyTier 隔离身份 HTTPS 与证书指纹检查通过。手机覆盖安装后验证新计划、日期、编辑、删除、重开及点击视觉；#12 保持开放，完成状态与心得后续 #14。
+
+## 2026-12-20 真机视觉返工
+
+1086 真机功能正常，所有者明确判定 #12 UI 验收不通过。以 `prototypes/only-us-v1/play.html` 与 `play.css`、`companion.css`、`completion.css` 最后确认版本为视觉依据，正式 Plan 恢复卡片、居中浮窗、单线表单、右下保存、状态旁垃圾桶、标题右侧铅笔、280px 二次确认、独立 468px 日历及 310px 年月滚轮；页面交互消除 WebView 蓝色触摸高亮。保留已接通的 API、关系隔离、日期与版本规则。#14 的完成及心得入口显示禁用状态，待该任务实现。
+
+以同样合成计划数据对照浏览器原型和真实 API/隔离 MySQL 的正式页面，目视核对列表、详情、表单、删除、日历、年月选择；390px 下详情、删除、日历、年月面板尺寸与原稿一致，表单高度差 2px（字体／控件渲染）。320×520 窄屏、闰年日期、取消保留草稿、重开及新增编辑删除回归通过。#12 保持开放，等待新版 APK 真机视觉验收。
