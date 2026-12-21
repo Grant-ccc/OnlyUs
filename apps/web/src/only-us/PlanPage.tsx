@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PlanListSchema, PlanFieldsSchema, type Plan } from '@bys/shared';
+import { PlanListSchema, PlanFieldsSchema, PlanSchema, type Plan } from '@bys/shared';
 import { ShellIcon } from './shell-icons';
 import { PlanDatePicker } from './PlanDatePicker';
 
@@ -12,6 +12,7 @@ export function PlanPage({ request }: { request: Request }) {
   const [detail, setDetail] = useState<Plan | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [discard, setDiscard] = useState(false);
+  const [reflection, setReflection] = useState<string | null>(null);
   const [calendar, setCalendar] = useState(false);
   const [monthPicker, setMonthPicker] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -63,6 +64,30 @@ export function PlanPage({ request }: { request: Request }) {
       setBusy(false);
     }
   }
+  async function updatePlan(plan: Plan, kind: 'complete' | 'reflection', body: object) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await request(`/plans/${plan.id}/${kind}`, {
+        version: plan.version,
+        ...body,
+      });
+      if (response.status !== 200)
+        throw new Error(response.data?.error?.message || '保存失败，请重试。');
+      const updated = PlanSchema.parse(response.data.plan);
+      setPlans((old) => old?.map((item) => (item.id === updated.id ? updated : item)) ?? null);
+      setDetail((old) => (old?.id === updated.id ? updated : old));
+      if (kind === 'reflection') {
+        setReflection(null);
+        setDetail(null);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '保存失败，请重试。');
+    } finally {
+      setBusy(false);
+    }
+  }
   function dismiss() {
     if (busy) return;
     if (monthPicker) {
@@ -79,6 +104,15 @@ export function PlanPage({ request }: { request: Request }) {
     }
     if (discard) {
       setDiscard(false);
+      return;
+    }
+    if (reflection !== null) {
+      if (reflection !== (detail?.reflection ?? '')) {
+        setDiscard(true);
+        return;
+      }
+      setReflection(null);
+      setError('');
       return;
     }
     if (draft) {
@@ -104,7 +138,7 @@ export function PlanPage({ request }: { request: Request }) {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [draft, detail, busy, calendar, monthPicker, confirm, discard]);
+  }, [draft, detail, busy, calendar, monthPicker, confirm, discard, reflection]);
   const modal = monthPicker
     ? 'month'
     : calendar
@@ -113,11 +147,13 @@ export function PlanPage({ request }: { request: Request }) {
         ? 'discard'
         : confirm
           ? 'confirm'
-          : draft
-            ? 'form'
-            : detail
-              ? 'detail'
-              : '';
+          : reflection !== null
+            ? 'reflection'
+            : draft
+              ? 'form'
+              : detail
+                ? 'detail'
+                : '';
   useEffect(() => {
     if (modal) {
       if (!returnFocus.current && document.activeElement instanceof HTMLElement)
@@ -175,9 +211,14 @@ export function PlanPage({ request }: { request: Request }) {
       {visible?.map((plan) => (
         <article key={plan.id} className={`ou-plan-card${plan.completed ? ' is-done' : ''}`}>
           <header>
-            <span className="ou-plan-circle" aria-label={plan.completed ? '已完成' : '未完成'}>
+            <button
+              className="ou-plan-circle"
+              aria-label={`${plan.completed ? '已完成' : '标记完成'}：${plan.title}`}
+              disabled={busy || plan.completed}
+              onClick={() => void updatePlan(plan, 'complete', { completed: true })}
+            >
               {plan.completed && <ShellIcon name="check" />}
-            </span>
+            </button>
             <strong>{plan.title}</strong>
           </header>
           {plan.description && <p>{plan.description}</p>}
@@ -239,7 +280,7 @@ export function PlanPage({ request }: { request: Request }) {
                 setCalendar(false);
               }}
             />
-          ) : discard && draft ? (
+          ) : discard && (draft || reflection !== null) ? (
             <section
               role="dialog"
               aria-modal="true"
@@ -264,6 +305,7 @@ export function PlanPage({ request }: { request: Request }) {
                   onClick={() => {
                     setDiscard(false);
                     setDraft(null);
+                    setReflection(null);
                     setError('');
                   }}
                 >
@@ -309,6 +351,59 @@ export function PlanPage({ request }: { request: Request }) {
                   {error}
                 </p>
               )}
+            </section>
+          ) : reflection !== null && detail ? (
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="记录心得"
+              tabIndex={-1}
+              className="ou-plan-dialog"
+            >
+              <header className="ou-plan-panel-heading">
+                <h3>记录心得</h3>
+                <button
+                  className="ou-plan-close"
+                  aria-label="关闭浮窗"
+                  onClick={dismiss}
+                  disabled={busy}
+                >
+                  关闭
+                </button>
+              </header>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void updatePlan(detail, 'reflection', { reflection: reflection.trim() });
+                }}
+              >
+                <p className="ou-plan-detail-date">{detail.title}</p>
+                <label>
+                  内容
+                  <textarea
+                    rows={4}
+                    maxLength={300}
+                    value={reflection}
+                    disabled={busy}
+                    onChange={(e) => setReflection(e.target.value)}
+                  />
+                </label>
+                {error && (
+                  <p className="ou-plan-dialog-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <footer className="ou-plan-actions">
+                  <span />
+                  <button
+                    className="ou-plan-solid"
+                    type="submit"
+                    disabled={busy || !reflection.trim()}
+                  >
+                    保存
+                  </button>
+                </footer>
+              </form>
             </section>
           ) : draft ? (
             <section
@@ -438,10 +533,24 @@ export function PlanPage({ request }: { request: Request }) {
                 </p>
                 <div className="ou-plan-thoughts">
                   <strong>心得</strong>
-                  <button disabled>{detail.reflection ? '编辑' : '记录心得'}</button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setError('');
+                      setReflection(detail.reflection ?? '');
+                    }}
+                  >
+                    {detail.reflection ? '编辑' : '记录心得'}
+                  </button>
                 </div>
                 <p className="ou-plan-detail-body">{detail.reflection || '暂无心得'}</p>
-                <button disabled className="ou-plan-solid ou-plan-wide">
+                <button
+                  disabled={busy}
+                  className="ou-plan-solid ou-plan-wide"
+                  onClick={() =>
+                    void updatePlan(detail, 'complete', { completed: !detail.completed })
+                  }
+                >
                   {detail.completed ? '标记为未完成' : '标记为已完成'}
                 </button>
                 {error && (

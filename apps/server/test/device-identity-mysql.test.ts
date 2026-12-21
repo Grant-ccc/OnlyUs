@@ -103,12 +103,56 @@ test(
         409,
       );
       assert.equal((await request('GET', '/api/v1/plans', a)).json().plans[0].dueDate, null);
+      const completePath = `/api/v1/plans/${planId}/complete`;
+      const reflectionPath = `/api/v1/plans/${planId}/reflection`;
       assert.equal(
-        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 2 })).statusCode,
+        (await request('POST', completePath, b, { version: 2, completed: true })).statusCode,
+        404,
+      );
+      assert.equal(
+        (await request('POST', reflectionPath, b, { version: 2, reflection: '合成心得' }))
+          .statusCode,
+        404,
+      );
+      const completed = (
+        await request('POST', completePath, a, { version: 2, completed: true })
+      ).json().plan;
+      assert.equal(completed.completed, true);
+      assert.ok(completed.completedAt);
+      assert.equal(completed.version, 3);
+      assert.equal(
+        (await request('POST', completePath, a, { version: 2, completed: true })).json().plan
+          .completedAt,
+        completed.completedAt,
+      );
+      assert.equal(
+        (await request('POST', reflectionPath, a, { version: 2, reflection: '冲突' })).statusCode,
+        409,
+      );
+      const reflected = (
+        await request('POST', reflectionPath, a, { version: 3, reflection: '合成心得' })
+      ).json().plan;
+      assert.equal(reflected.reflection, '合成心得');
+      assert.equal(reflected.completed, true);
+      assert.equal(reflected.version, 4);
+      assert.equal(
+        (await request('POST', reflectionPath, a, { version: 4, reflection: ' ' })).statusCode,
+        400,
+      );
+      const reopened = (
+        await request('POST', completePath, a, { version: 4, completed: false })
+      ).json().plan;
+      assert.equal(reopened.completed, false);
+      assert.equal(reopened.completedAt, null);
+      assert.equal(reopened.reflection, '合成心得');
+      assert.equal(reopened.title, edit.title);
+      assert.equal(reopened.version, 5);
+      assert.equal(
+        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 5 })).statusCode,
         200,
       );
       assert.equal(
-        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 2 })).statusCode,
+        (await request('POST', `/api/v1/plans/${planId}/delete`, a, { version: 5 })).statusCode,
         200,
       );
       assert.equal((await request('GET', '/api/v1/plans', a)).json().plans.length, 0);

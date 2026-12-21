@@ -1,6 +1,12 @@
 import Fastify from 'fastify';
 import type { MysqlPlanStore } from './plan-store.js';
-import { PlanCreateSchema, PlanEditSchema, PlanDeleteSchema } from '@bys/shared';
+import {
+  PlanCreateSchema,
+  PlanEditSchema,
+  PlanDeleteSchema,
+  PlanCompletionSchema,
+  PlanReflectionSchema,
+} from '@bys/shared';
 import { z } from 'zod';
 import type { DeviceIdentity } from './device-identity.js';
 import { IdentityError } from './device-identity.js';
@@ -167,6 +173,24 @@ export function buildIdentityApp(
         plan: await store.edit(
           z.object({ id: IdSchema }).parse(req.params).id,
           PlanEditSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/complete', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.complete(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanCompletionSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/reflection', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.reflect(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanReflectionSchema.parse(req.body),
         ),
       };
     });

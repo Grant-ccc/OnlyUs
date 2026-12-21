@@ -1,5 +1,5 @@
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import type { Plan, PlanCreate, PlanEdit } from '@bys/shared';
+import type { Plan, PlanCreate, PlanEdit, PlanCompletion, PlanReflection } from '@bys/shared';
 import { StoreError } from './store.js';
 
 const fields = `id, title, description, DATE_FORMAT(due_date, '%Y-%m-%d') AS dueDate,
@@ -71,6 +71,32 @@ export class MysqlPlanStore {
         plan.description === input.description &&
         plan.dueDate === input.dueDate
       )
+    )
+      throw new StoreError('REQUEST_CONFLICT', '计划已发生变化，请刷新列表。');
+    return plan;
+  }
+  async complete(id: string, input: PlanCompletion) {
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `UPDATE shared_plans SET completed_at=CASE WHEN ? THEN COALESCE(completed_at,UTC_TIMESTAMP(3)) ELSE NULL END,completed=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE relationship_id=? AND id=? AND version=? AND deleted_at IS NULL`,
+      [input.completed, input.completed, this.relationship, id, input.version],
+    );
+    const plan = toPlan(await this.row(id));
+    if (
+      !result.affectedRows &&
+      !(plan.version === input.version + 1 && plan.completed === input.completed)
+    )
+      throw new StoreError('REQUEST_CONFLICT', '计划已发生变化，请刷新列表。');
+    return plan;
+  }
+  async reflect(id: string, input: PlanReflection) {
+    const [result] = await this.pool.execute<ResultSetHeader>(
+      `UPDATE shared_plans SET reflection=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE relationship_id=? AND id=? AND version=? AND deleted_at IS NULL`,
+      [input.reflection, this.relationship, id, input.version],
+    );
+    const plan = toPlan(await this.row(id));
+    if (
+      !result.affectedRows &&
+      !(plan.version === input.version + 1 && plan.reflection === input.reflection)
     )
       throw new StoreError('REQUEST_CONFLICT', '计划已发生变化，请刷新列表。');
     return plan;
