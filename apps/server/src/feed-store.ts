@@ -40,7 +40,11 @@ function toPost(row: RowDataPacket): FeedPost {
   };
 }
 
-async function joinedPost(connection: Pool | PoolConnection, relationship: string, id: string) {
+async function findJoinedPost(
+  connection: Pool | PoolConnection,
+  relationship: string,
+  id: string,
+): Promise<FeedPost | null> {
   const [rows] = await connection.execute<RowDataPacket[]>(
     `SELECT ${fields}
      FROM feed_posts p
@@ -49,8 +53,13 @@ async function joinedPost(connection: Pool | PoolConnection, relationship: strin
      WHERE p.relationship_id=? AND p.id=? AND p.deleted_at IS NULL`,
     [relationship, id],
   );
-  if (!rows[0]) throw new StoreError('NOT_FOUND', '动态不存在。');
-  return toPost(rows[0]);
+  return rows[0] ? toPost(rows[0]) : null;
+}
+
+async function joinedPost(connection: Pool | PoolConnection, relationship: string, id: string) {
+  const post = await findJoinedPost(connection, relationship, id);
+  if (!post) throw new StoreError('NOT_FOUND', '动态不存在。');
+  return post;
 }
 
 function isDuplicate(error: unknown) {
@@ -61,6 +70,7 @@ export class MysqlFeedStore {
   constructor(
     private pool: Pool,
     private relationship: string,
+    private nextJobId: () => string = randomUUID,
   ) {}
 
   async list(input: { cursor?: string; limit: number }): Promise<FeedPage> {
@@ -127,7 +137,7 @@ export class MysqlFeedStore {
           `INSERT INTO feed_response_jobs(
              relationship_id,id,post_id,post_version,kind,state,available_at,created_at,updated_at
            ) VALUES (?,?,?,1,'feed.respond','queued',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-          [this.relationship, randomUUID(), input.id],
+          [this.relationship, this.nextJobId(), input.id],
         );
       const post = await joinedPost(connection, this.relationship, input.id);
       await connection.commit();
@@ -135,7 +145,8 @@ export class MysqlFeedStore {
     } catch (error) {
       await connection.rollback();
       if (!isDuplicate(error)) throw error;
-      const existing = await joinedPost(this.pool, this.relationship, input.id);
+      const existing = await findJoinedPost(this.pool, this.relationship, input.id);
+      if (!existing) throw error;
       if (existing.author !== author || existing.text !== input.text)
         throw new StoreError('REQUEST_CONFLICT', '这条动态已使用相同标识保存了其他内容。');
       return { post: existing, duplicate: true };

@@ -32,7 +32,6 @@ test(
       (response.headers['set-cookie'] as string[]).map((cookie) => cookie.split(';')[0]).join('; ');
     const request = (method: 'GET' | 'POST', url: string, cookie = '', payload?: object) =>
       app.inject({ method, url, headers: { ...headers, cookie }, ...(payload ? { payload } : {}) });
-    let triggerName: string | null = null;
     try {
       for (let index = 0; index < 2; index++) {
         const userId = randomUUID();
@@ -119,18 +118,11 @@ test(
       assert.equal((await request('GET', '/api/v1/feed', cookieB)).json().posts.length, 0);
 
       const failId = randomUUID();
-      triggerName = `test_feed_fail_${Date.now()}`;
-      await pool.query(
-        `CREATE TRIGGER ${triggerName} BEFORE INSERT ON feed_response_jobs
-         FOR EACH ROW BEGIN
-           IF NEW.post_id = '${failId}' THEN
-             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'synthetic response job failure';
-           END IF;
-         END`,
+      const collidingStore = new MysqlFeedStore(pool, relationships[0]!, () => firstTask!.id);
+      await assert.rejects(
+        () => collidingStore.publishUser({ id: failId, text: '任务失败时整体回滚' }),
+        /Duplicate entry|ER_DUP_ENTRY|Duplicate/i,
       );
-      await assert.rejects(() => storeA.publishUser({ id: failId, text: '任务失败时整体回滚' }));
-      await pool.query(`DROP TRIGGER ${triggerName}`);
-      triggerName = null;
       const [rolledBack] = await pool.execute<RowDataPacket[]>(
         'SELECT id FROM feed_posts WHERE relationship_id=? AND id=?',
         [relationships[0]!, failId],
@@ -210,8 +202,6 @@ test(
       assert.equal((await request('GET', '/api/v1/feed', cookieB)).json().posts.length, 1);
       assert.equal((await request('GET', '/api/v1/feed', cookieA)).json().posts.length, 20);
     } finally {
-      if (triggerName)
-        await pool.query(`DROP TRIGGER IF EXISTS ${triggerName}`).catch(() => undefined);
       await app.close();
       for (const relationship of relationships) {
         await pool.execute('DELETE FROM feed_response_jobs WHERE relationship_id=?', [
