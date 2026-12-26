@@ -90,6 +90,6 @@
 
 原 PRD 不静默改写。新增或冲突决定记录日期、原规则、新规则、确认依据与影响，再更新相应设计和 Issue。架构、认证、推送、AI 协议、搜索与头像约束等关键决策使用决策记录，含候选、选择理由、代价和验证结果；未定方案标为提案。
 
-`docs/wiki/` 为文档源，主仓库提交后再运行 `scripts/sync_wiki.py --publish`。若工作区存在他人的未提交 Wiki 修改，发布仅包含本次提交快照，不将他人草稿混入 Wiki。
+`docs/wiki/` 为文档源，主仓库提交后再运行 `scripts/sync_wiki.py --publish`。若工作区存在他人的未提交 Wiki 修改，发布仅包含本次提交快照，不将他人草稿混入 Wiki。`AGENTS.md` 只保留长期协作约定与文档入口；按日期累积的实现状态写入对应 wiki 页面和[开发路线](Roadmap.md)，不再回写 `AGENTS.md`。
 
 [核对记录](Software-Baseline-Audit.md) · [测试发布规范](Verification-and-Release.md) · [开发路线](Roadmap.md)
