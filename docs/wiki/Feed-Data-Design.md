@@ -73,6 +73,10 @@ Feed 不再显示“暂未接入”。页面沿用确认原型的时间线卡片
 - 浏览器通过真实身份 API、隔离 MySQL 与正式页面验证：激活、空状态、发布失败保留草稿、重试成功、刷新恢复、用户与角色共享时间线、加载失败与空状态区分、分页及 320px 布局通过；设置内“开发”默认关闭，开启后仅显示 6 条内存动态且真实库条数不变，关闭后恢复真实时间线，轨道颜色／滑块位移计算样式和重开保持通过。截图保存在本机忽略目录 `.local/feed16-worktree/.local/screenshots/feed16/`。
 - 提交 `bd3c095` 的 [Build and MySQL integration](https://github.com/Grant-ccc/OnlyUs/actions/runs/51919429760) 与 [Android trial APK](https://github.com/Grant-ccc/OnlyUs/actions/runs/51919429759) 均通过。
 - 固定签名成品为 `.local/android/signed-1102-a000df7/在你身边.apk`，版本 1102，SHA-256 `602cd63db572baa01f17a1266bbb1ae0e31ad9e666944c27ddbc3fc908d0fddd`，与既有 APK 使用同一证书。包内已核对包含“写一条动态／还没有动态／加载更早动态”等正式 Feed 资源，未发现私有配置文件。
-- 手机验收后端已切到本轮代码，EasyTier HTTPS、证书指纹与隔离 MySQL 健康检查通过；隔离手机库先单独追加已验证的 013 SQL 并记录迁移项，因为库内既有 012 摘要存在历史漂移。未调用真实模型，未操作现用旧数据；手机真机验收尚未进行，#16 保持开放。
+- 手机验收后端已切到本轮代码，EasyTier HTTPS、证书指纹与隔离 MySQL 健康检查通过；隔离手机库先单独追加已验证的 013 SQL 并记录迁移项，因为库内既有 012 摘要存在历史漂移。未调用真实模型，未操作现用旧数据。
+- 所有者确认 1102 手机真机验收通过，并追加设置内默认关闭的“开发”展示开关。追加功能的提交 `651bd7b` 的 [Build and MySQL integration](https://github.com/Grant-ccc/OnlyUs/actions/runs/51927349110) 与 [Android trial APK](https://github.com/Grant-ccc/OnlyUs/actions/runs/51927349047) 均通过。
+- 含开发开关的最终固定签名包为 `.local/android/signed-1106-56b5e8e/在你身边.apk`，版本 1106，大小 4,040,620 字节，SHA-256 `7fd7c6493dbf9114e412ff52ac99344f9b0b83aeca68dcff67b87b1691f1bfb3`，证书仍为 `02a84d84db02db4a168470eb1a455cc9b8fcb22e36ef19bf1543bea2aa4032f5`。已核对包内包含“开发／开发展示／展示数据 · 已关闭／已开启”和展示动态文案。
+
+所有者确认 #16 手机验收通过；含追加开发开关的 1106 包作为后续体验更新交付。
 
 [开发路线](Roadmap.md) · [返回首页](Home.md)
