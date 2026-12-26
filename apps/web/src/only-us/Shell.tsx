@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ShellIcon, type ShellIconName } from './shell-icons';
 import './shell.css';
 import { PlanPage } from './PlanPage';
+import { FeedPage } from './FeedPage';
 
 const tabs = ['feed', 'plan', 'chat', 'settings'] as const;
 type Tab = (typeof tabs)[number];
@@ -64,6 +65,7 @@ export function Shell({
   error: string;
 }) {
   const [route, setRoute] = useState<Route>(readRoute);
+  const [feedComposeOpen, setFeedComposeOpen] = useState(false);
   const sub = Object.hasOwn(subpages, route) ? subpages[route as Subpage] : null;
   useEffect(() => {
     function update() {
@@ -75,6 +77,9 @@ export function Shell({
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
+  useEffect(() => {
+    if (route !== 'feed') setFeedComposeOpen(false);
+  }, [route]);
 
   return (
     <div className={`ou-shell ou-${route}`}>
@@ -99,9 +104,9 @@ export function Shell({
               <div className="ou-header-actions">
                 <IconLink route="featured" name="bookmark" label="打开精选" />
                 <button
-                  disabled
                   className="ou-icon-action ou-add"
-                  aria-label="发布动态（暂未接入）"
+                  aria-label="发布动态"
+                  onClick={() => setFeedComposeOpen(true)}
                 >
                   <ShellIcon name="plus" />
                 </button>
@@ -119,7 +124,13 @@ export function Shell({
         </p>
       )}
       <main key={route} className="ou-content" aria-label={sub?.title ?? labels[route as Tab]}>
-        {route === 'feed' && <Pending title="动态暂未接入" />}
+        {route === 'feed' && (
+          <FeedPage
+            request={request}
+            composeOpen={feedComposeOpen}
+            onComposeOpenChange={setFeedComposeOpen}
+          />
+        )}
         {route === 'plan' && <PlanPage request={request} />}
         {route === 'chat' && <Pending title="聊天暂未接入" />}
         {route === 'settings' && (

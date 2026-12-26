@@ -250,6 +250,132 @@
   outline-offset: -2px;
 }
 
+.ou-feed .ou-content {
+  padding: 0;
+  background: var(--paper);
+}
+.ou-feed-timeline {
+  padding-bottom: 8px;
+}
+.ou-feed-post {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ou-feed-post > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.ou-feed-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--chat-paper);
+  color: var(--wine);
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', serif;
+  font-size: 16px;
+  font-weight: 500;
+}
+.ou-feed-post.ou-own .ou-feed-avatar {
+  background: #f0e4e5;
+}
+.ou-feed-post > header strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.ou-feed-post > header time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ou-shell .ou-feed-action {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  color: var(--muted);
+}
+.ou-feed-more {
+  margin-left: auto;
+}
+.ou-shell .ou-feed-more:disabled {
+  opacity: 0.8;
+}
+.ou-feed-body {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ou-feed-actions {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 10px;
+}
+.ou-shell .ou-feed-actions button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+}
+.ou-shell .ou-feed-actions button:disabled {
+  opacity: 1;
+}
+.ou-feed-state {
+  text-align: center;
+  padding: clamp(42px, 14vh, 104px) 20px;
+  color: var(--muted);
+}
+.ou-feed-state h2 {
+  color: var(--ink);
+  font-size: 17px;
+}
+.ou-feed-state p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.ou-shell .ou-feed-state button {
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--wine);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ou-feed-more-wrap {
+  text-align: center;
+  padding: 8px 16px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ou-shell .ou-feed-more-wrap button {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--wine);
+  font-size: 13px;
+}
+.ou-feed-more-wrap p {
+  margin: 0;
+}
+.ou-feed-compose textarea {
+  resize: vertical;
+}
+.ou-feed-compose .ou-plan-actions small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* Plan styling follows prototypes/only-us-v1/{companion,play,completion}.css. */
 @font-face {
   font-family: 'Only Us Plan Sans';

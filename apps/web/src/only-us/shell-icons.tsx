@@ -18,6 +18,12 @@ const paths = {
   right: '<path d="m9 5 7 7-7 7"/>',
   edit: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z"/>',
   trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  heart:
+    '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+  comment: '<path d="M21 11a9 9 0 0 1-9 9H3l1-6a9 9 0 1 1 17-3Z"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z M11 13 22 2"/>',
+  more:
+    '<circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none"/>',
   check: '<path d="m6 12 4 4 8-8"/>',
   up: '<path d="M12 20V4m-6 6 6-6 6 6"/>',
 } as const;
