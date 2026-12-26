@@ -7,6 +7,7 @@ import {
   type FeedPost,
 } from '@bys/shared';
 import { ShellIcon } from './shell-icons';
+import { demoFeedPosts } from './developer-preview';
 
 type Request = (path: string, body?: object) => Promise<{ status: number; data: any }>;
 type Draft = { id: string; text: string };
@@ -29,10 +30,12 @@ export function FeedPage({
   request,
   composeOpen,
   onComposeOpenChange,
+  developerPreview,
 }: {
   request: Request;
   composeOpen: boolean;
   onComposeOpenChange: (open: boolean) => void;
+  developerPreview: boolean;
 }) {
   const [posts, setPosts] = useState<FeedPost[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -45,6 +48,7 @@ export function FeedPage({
   const [publishing, setPublishing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const [demoPosts] = useState(() => demoFeedPosts());
 
   async function fetchPage(cursor?: string) {
     const query = new URLSearchParams({ limit: '20' });
@@ -68,8 +72,8 @@ export function FeedPage({
   }
 
   useEffect(() => {
-    void loadInitial();
-  }, []);
+    if (!developerPreview) void loadInitial();
+  }, [developerPreview]);
 
   useEffect(() => {
     if (composeOpen && !draft) setDraft({ id: crypto.randomUUID(), text: '' });
@@ -177,29 +181,37 @@ export function FeedPage({
     }
   }
 
+  const visiblePosts = developerPreview ? demoPosts : posts;
+
   return (
     <>
-      {!posts && !initialError && (
+      {developerPreview && (
+        <div className="ou-feed-demo-banner" role="status">
+          <strong>开发展示</strong>
+          <span>以下内容仅用于界面预览，不会保存。</span>
+        </div>
+      )}
+      {!developerPreview && !posts && !initialError && (
         <p className="ou-empty" role="status">
           正在加载动态…
         </p>
       )}
-      {initialError && !posts && (
+      {!developerPreview && initialError && !posts && (
         <section className="ou-feed-state" role="alert">
           <h2>暂时没能加载动态</h2>
           <p>{initialError}</p>
           <button onClick={() => void loadInitial()}>重试</button>
         </section>
       )}
-      {posts?.length === 0 && (
+      {!developerPreview && posts?.length === 0 && (
         <section className="ou-empty">
           <h2>还没有动态</h2>
           <p>想分享的时候，写下第一条。</p>
         </section>
       )}
-      {posts && posts.length > 0 && (
+      {visiblePosts && visiblePosts.length > 0 && (
         <div className="ou-feed-timeline" aria-label="共享动态时间线">
-          {posts.map((post) => (
+          {visiblePosts.map((post) => (
             <article
               key={post.id}
               className={`ou-feed-post${post.author === 'user' ? ' ou-own' : ''}`}
@@ -235,7 +247,7 @@ export function FeedPage({
               </div>
             </article>
           ))}
-          {(nextCursor || moreError) && (
+          {!developerPreview && (nextCursor || moreError) && (
             <div className="ou-feed-more-wrap">
               {moreError && (
                 <p role="alert">

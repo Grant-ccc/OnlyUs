@@ -9,6 +9,7 @@ const paths = {
   memory:
     '<path d="M12 5.5C9 3.5 5 3.5 2 5v15c3-1.5 7-1.5 10 .5 3-2 7-2 10-.5V5c-3-1.5-7-1.5-10 .5Zm0 0v15M5 8h4M5 11h4m6-3h4m-4 3h4"/>',
   model: '<path d="M4 5h6m4 0h6M4 12h2m4 0h10M4 19h10m4 0h2M10 2v6M6 9v6m8 1v6"/>',
+  code: '<path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/>',
   about:
     '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7" r=".8" fill="currentColor" stroke="none"/>',
   back: '<path d="m15 5-7 7 7 7"/>',

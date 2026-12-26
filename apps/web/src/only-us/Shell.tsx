@@ -3,6 +3,7 @@ import { ShellIcon, type ShellIconName } from './shell-icons';
 import './shell.css';
 import { PlanPage } from './PlanPage';
 import { FeedPage } from './FeedPage';
+import { readDeveloperPreview, writeDeveloperPreview } from './developer-preview';
 
 const tabs = ['feed', 'plan', 'chat', 'settings'] as const;
 type Tab = (typeof tabs)[number];
@@ -66,6 +67,7 @@ export function Shell({
 }) {
   const [route, setRoute] = useState<Route>(readRoute);
   const [feedComposeOpen, setFeedComposeOpen] = useState(false);
+  const [developerPreview, setDeveloperPreview] = useState(readDeveloperPreview);
   const sub = Object.hasOwn(subpages, route) ? subpages[route as Subpage] : null;
   useEffect(() => {
     function update() {
@@ -80,6 +82,11 @@ export function Shell({
   useEffect(() => {
     if (route !== 'feed') setFeedComposeOpen(false);
   }, [route]);
+  function toggleDeveloperPreview() {
+    const next = !developerPreview;
+    setDeveloperPreview(next);
+    writeDeveloperPreview(next);
+  }
 
   return (
     <div className={`ou-shell ou-${route}`}>
@@ -105,7 +112,8 @@ export function Shell({
                 <IconLink route="featured" name="bookmark" label="打开精选" />
                 <button
                   className="ou-icon-action ou-add"
-                  aria-label="发布动态"
+                  aria-label={developerPreview ? '发布动态（展示数据模式中不可发布）' : '发布动态'}
+                  disabled={developerPreview}
                   onClick={() => setFeedComposeOpen(true)}
                 >
                   <ShellIcon name="plus" />
@@ -129,6 +137,7 @@ export function Shell({
             request={request}
             composeOpen={feedComposeOpen}
             onComposeOpenChange={setFeedComposeOpen}
+            developerPreview={developerPreview}
           />
         )}
         {route === 'plan' && <PlanPage request={request} />}
@@ -151,6 +160,20 @@ export function Shell({
                   <ShellIcon name="right" />
                 </a>
               ))}
+              <button
+                type="button"
+                className="ou-developer-row"
+                role="switch"
+                aria-checked={developerPreview}
+                onClick={toggleDeveloperPreview}
+              >
+                <ShellIcon name="code" />
+                <div>
+                  <strong>开发</strong>
+                  <small>{developerPreview ? '展示数据 · 已开启' : '展示数据 · 已关闭'}</small>
+                </div>
+                <span className="ou-developer-switch" aria-hidden="true" />
+              </button>
             </div>
             <p className="ou-motto">在这里，日常被分享，重要的事被记住。</p>
             <div className="ou-session-actions">
