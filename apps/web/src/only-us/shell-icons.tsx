@@ -9,6 +9,7 @@ const paths = {
   memory:
     '<path d="M12 5.5C9 3.5 5 3.5 2 5v15c3-1.5 7-1.5 10 .5 3-2 7-2 10-.5V5c-3-1.5-7-1.5-10 .5Zm0 0v15M5 8h4M5 11h4m6-3h4m-4 3h4"/>',
   model: '<path d="M4 5h6m4 0h6M4 12h2m4 0h10M4 19h10m4 0h2M10 2v6M6 9v6m8 1v6"/>',
+  code: '<path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/>',
   about:
     '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7" r=".8" fill="currentColor" stroke="none"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
@@ -18,6 +19,12 @@ const paths = {
   right: '<path d="m9 5 7 7-7 7"/>',
   edit: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z"/>',
   trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  heart:
+    '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+  comment: '<path d="M21 11a9 9 0 0 1-9 9H3l1-6a9 9 0 1 1 17-3Z"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z M11 13 22 2"/>',
+  more:
+    '<circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none"/>',
   check: '<path d="m6 12 4 4 8-8"/>',
   up: '<path d="M12 20V4m-6 6 6-6 6 6"/>',
 } as const;

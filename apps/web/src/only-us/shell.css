@@ -155,17 +155,21 @@
   background: var(--paper);
   overflow: hidden;
 }
-.ou-settings-rows a {
+.ou-settings-rows a,
+.ou-settings-rows .ou-developer-row {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
   min-height: 78px;
+  width: 100%;
+  text-align: left;
 }
-.ou-settings-rows a + a {
+.ou-settings-rows > * + * {
   border-top: 1px solid var(--line);
 }
-.ou-settings-rows a > svg {
+.ou-settings-rows a > svg:first-child,
+.ou-settings-rows .ou-developer-row > svg:first-child {
   color: var(--wine);
 }
 .ou-settings-rows a > svg:last-child {
@@ -173,9 +177,37 @@
   height: 16px;
   color: var(--muted);
 }
-.ou-settings-rows a > div {
+.ou-settings-rows a > div,
+.ou-settings-rows .ou-developer-row > div {
   flex: 1;
   min-width: 0;
+}
+.ou-developer-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: #d8cfc8;
+  transition: background-color 160ms ease;
+}
+.ou-developer-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 3px #33261f33;
+  transition: transform 160ms ease;
+}
+.ou-developer-row[aria-checked='true'] .ou-developer-switch {
+  background: var(--wine);
+}
+.ou-developer-row[aria-checked='true'] .ou-developer-switch::after {
+  transform: translateX(16px);
 }
 .ou-settings-rows strong {
   font-size: 16px;
@@ -248,6 +280,151 @@
 .ou-shell button:focus-visible {
   outline: 2px solid var(--wine);
   outline-offset: -2px;
+}
+
+.ou-feed .ou-content {
+  padding: 0;
+  background: var(--paper);
+}
+.ou-feed-demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f0e4e5;
+  color: var(--wine);
+  font-size: 12px;
+  line-height: 18px;
+}
+.ou-feed-demo-banner strong {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.ou-feed-demo-banner span {
+  color: var(--muted);
+}
+.ou-feed-timeline {
+  padding-bottom: 8px;
+}
+.ou-feed-post {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ou-feed-post > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.ou-feed-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--chat-paper);
+  color: var(--wine);
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', serif;
+  font-size: 16px;
+  font-weight: 500;
+}
+.ou-feed-post.ou-own .ou-feed-avatar {
+  background: #f0e4e5;
+}
+.ou-feed-post > header strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.ou-feed-post > header time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ou-shell .ou-feed-action {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  color: var(--muted);
+}
+.ou-feed-more {
+  margin-left: auto;
+}
+.ou-shell .ou-feed-more:disabled {
+  opacity: 0.8;
+}
+.ou-feed-body {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ou-feed-actions {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 10px;
+}
+.ou-shell .ou-feed-actions button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+}
+.ou-shell .ou-feed-actions button:disabled {
+  opacity: 1;
+}
+.ou-feed-state {
+  text-align: center;
+  padding: clamp(42px, 14vh, 104px) 20px;
+  color: var(--muted);
+}
+.ou-feed-state h2 {
+  color: var(--ink);
+  font-size: 17px;
+}
+.ou-feed-state p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.ou-shell .ou-feed-state button {
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--wine);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ou-feed-more-wrap {
+  text-align: center;
+  padding: 8px 16px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ou-shell .ou-feed-more-wrap button {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--wine);
+  font-size: 13px;
+}
+.ou-feed-more-wrap p {
+  margin: 0;
+}
+.ou-feed-compose textarea {
+  resize: vertical;
+}
+.ou-feed-compose .ou-plan-actions small {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* Plan styling follows prototypes/only-us-v1/{companion,play,completion}.css. */

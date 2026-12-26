@@ -1,11 +1,14 @@
 import Fastify from 'fastify';
 import type { MysqlPlanStore } from './plan-store.js';
+import type { MysqlFeedStore } from './feed-store.js';
 import {
   PlanCreateSchema,
   PlanEditSchema,
   PlanDeleteSchema,
   PlanCompletionSchema,
   PlanReflectionSchema,
+  FeedPostCreateSchema,
+  FeedListQuerySchema,
 } from '@bys/shared';
 import { z } from 'zod';
 import type { DeviceIdentity } from './device-identity.js';
@@ -26,6 +29,7 @@ export function buildIdentityApp(
   storeFor: (relationship: string) => ChatStore,
   options: {
     planStoreFor?: (relationship: string) => MysqlPlanStore;
+    feedStoreFor?: (relationship: string) => MysqlFeedStore;
     webPort?: number;
     port?: number;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
@@ -89,7 +93,7 @@ export function buildIdentityApp(
         .send({ error: { code: 'INVALID_REQUEST', message: '输入格式不正确。' } });
     if (error instanceof StoreError)
       return reply
-        .code(error.code === 'NOT_FOUND' ? 404 : 409)
+        .code(error.code === 'NOT_FOUND' ? 404 : error.code === 'INVALID_REQUEST' ? 400 : 409)
         .send({ error: { code: error.code, message: error.message } });
     if (
       error instanceof Error &&
@@ -201,6 +205,17 @@ export function buildIdentityApp(
         PlanDeleteSchema.parse(req.body).version,
       );
       return { deleted: true };
+    });
+  }
+  if (options.feedStoreFor) {
+    const feedStoreFor = options.feedStoreFor;
+    app.get('/api/v1/feed', async (req) => {
+      const query = FeedListQuerySchema.parse(req.query);
+      return feedStoreFor((await principal(req.headers)).relationshipId).list(query);
+    });
+    app.post('/api/v1/feed', async (req) => {
+      const input = FeedPostCreateSchema.parse(req.body);
+      return feedStoreFor((await principal(req.headers)).relationshipId).publishUser(input);
     });
   }
   return app;
