@@ -61,6 +61,8 @@ Feed 不再显示“暂未接入”。页面沿用确认原型的时间线卡片
 - Feed 数据库专项覆盖：发布与任务原子提交（注入冲突任务 ID 使任务写入失败时动态回滚）、同标识幂等与冲突、非法输入、关系隔离、角色动态无任务、45 条以上稳定 keyset 分页及翻页期间插入新动态无重复遗漏。
 - `npm test`：46 项常规通过，10 项数据库专项按环境跳过；`npm run build` 前后端生产构建通过。
 - 浏览器通过真实身份 API、隔离 MySQL 与正式页面验证：激活、空状态、发布失败保留草稿、重试成功、刷新恢复、用户与角色共享时间线、加载失败与空状态区分、分页及 320px 布局通过；截图保存在本机忽略目录 `.local/feed16-worktree/.local/screenshots/feed16/`。
-- 未调用真实模型，未操作现用旧数据；手机真机验收尚未进行，#16 保持开放。
+- 提交 `bd3c095` 的 [Build and MySQL integration](https://github.com/Grant-ccc/OnlyUs/actions/runs/51919429760) 与 [Android trial APK](https://github.com/Grant-ccc/OnlyUs/actions/runs/51919429759) 均通过。
+- 固定签名成品为 `.local/android/signed-1102-a000df7/在你身边.apk`，版本 1102，SHA-256 `602cd63db572baa01f17a1266bbb1ae0e31ad9e666944c27ddbc3fc908d0fddd`，与既有 APK 使用同一证书。包内已核对包含“写一条动态／还没有动态／加载更早动态”等正式 Feed 资源，未发现私有配置文件。
+- 手机验收后端已切到本轮代码，EasyTier HTTPS、证书指纹与隔离 MySQL 健康检查通过；隔离手机库先单独追加已验证的 013 SQL 并记录迁移项，因为库内既有 012 摘要存在历史漂移。未调用真实模型，未操作现用旧数据；手机真机验收尚未进行，#16 保持开放。
 
 [开发路线](Roadmap.md) · [返回首页](Home.md)
