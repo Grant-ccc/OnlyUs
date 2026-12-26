@@ -10,7 +10,7 @@ export const LOCAL_RELATIONSHIP = '00000000-0000-4000-8000-000000000003';
 export const LOCAL_CONVERSATION = '00000000-0000-4000-8000-000000000004';
 export class StoreError extends Error {
   constructor(
-    public code: 'NOT_FOUND' | 'REQUEST_CONFLICT',
+    public code: 'NOT_FOUND' | 'REQUEST_CONFLICT' | 'INVALID_REQUEST',
     message: string,
   ) {
     super(message);

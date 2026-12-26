@@ -110,6 +110,13 @@ function IdentityEntry() {
   if (principal)
     return (
       <Shell
+        request={async (path, body) => {
+          const result = await request(path, body);
+          if (result.status !== 401) return result;
+          const restored = await restore();
+          if (restored.status === 200) return request(path, body);
+          return result;
+        }}
         onLogout={() => void logout()}
         onReconnect={() => void reconnect()}
         busy={busy}
