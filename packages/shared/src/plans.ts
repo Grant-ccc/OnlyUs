@@ -22,3 +22,9 @@ export const PlanListSchema = z.object({ plans: z.array(PlanSchema) });
 export type Plan = z.infer<typeof PlanSchema>;
 export type PlanCreate = z.infer<typeof PlanCreateSchema>;
 export type PlanEdit = z.infer<typeof PlanEditSchema>;
+export const PlanCompletionSchema = PlanDeleteSchema.extend({ completed: z.boolean() });
+export const PlanReflectionSchema = PlanDeleteSchema.extend({
+  reflection: z.string().trim().min(1).max(300),
+});
+export type PlanCompletion = z.infer<typeof PlanCompletionSchema>;
+export type PlanReflection = z.infer<typeof PlanReflectionSchema>;

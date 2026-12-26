@@ -362,7 +362,9 @@
   color: var(--wine);
   font-size: 13px;
 }
-.ou-plan-circle {
+.ou-shell .ou-plan-circle {
+  padding: 0;
+  position: relative;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -373,9 +375,19 @@
   color: var(--wine);
   background: var(--paper);
 }
-.ou-plan-card.is-done .ou-plan-circle {
+.ou-shell .ou-plan-card.is-done .ou-plan-circle {
+  padding: 0;
+  position: relative;
   background: var(--wine);
   color: var(--paper);
+}
+.ou-shell .ou-plan-card.is-done .ou-plan-circle:disabled {
+  opacity: 1;
+}
+.ou-plan-circle::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
 }
 .ou-plan-circle svg {
   width: 16px;
@@ -768,3 +780,4 @@
     padding-top: 8px;
   }
 }
+
