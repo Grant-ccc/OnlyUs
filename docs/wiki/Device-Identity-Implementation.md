@@ -1,5 +1,9 @@
 # #9 身份与关系隔离：开工核对与实现记录
 
+## 数据库健康检查
+
+`GET /health` 在原有 Host、Origin 和设备凭据校验后执行 `SELECT 1`，不创建会话、不调用模型。连接正常返回 `200 ok / connected`，失败返回 `503 degraded / unavailable`，不返回底层错误。此检查不验证表结构或手机实际可达性。
+
 2026-12-11：所有者明确授权完成核对后直接实现，手机测试沿用 EasyTier，不租服务器、不开发 AI。目标 UX 为 `prototypes/only-us-v1/mobile.html`；正式代码落在 `apps/web`。
 
 ## Ready 核对

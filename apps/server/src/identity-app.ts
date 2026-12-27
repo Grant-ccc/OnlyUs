@@ -111,7 +111,16 @@ export function buildIdentityApp(
   });
   const principal = (headers: { cookie?: string }) =>
     identity.authenticate(cookie(headers.cookie, 'ou_access'));
-  app.get('/health', async () => ({ status: 'ok', mode: 'only-us-identity', ai: 'not-connected' }));
+  app.get('/health', async (_request, reply) => {
+    const info = { mode: 'only-us-identity', ai: 'not-connected' };
+    try {
+      await identity.ready();
+      return { ...info, status: 'ok', database: 'connected' };
+    } catch {
+      reply.code(503);
+      return { ...info, status: 'degraded', database: 'unavailable' };
+    }
+  });
   app.post('/api/v1/auth/activate', async (req, reply) => {
     const input = DeviceActivationSchema.parse(req.body);
     const result = await identity.activate(input.activation);

@@ -7,6 +7,7 @@ const secret = () => randomBytes(32).toString('base64url');
 export type DevicePrincipal = { sessionId: string; relationshipId: string; userId: string };
 export type DeviceCredentials = { access: string; refresh: string };
 export interface DeviceIdentity {
+  ready(): Promise<void>;
   activate(token: string): Promise<DeviceCredentials>;
   refresh(token: string): Promise<DeviceCredentials>;
   authenticate(token: string): Promise<DevicePrincipal>;
@@ -18,6 +19,9 @@ export class MysqlDeviceIdentity implements DeviceIdentity {
     private pool: Pool,
     private clock = () => new Date(),
   ) {}
+  async ready() {
+    await this.pool.query({ sql: 'SELECT 1', timeout: 3000 });
+  }
   async issue(relationshipId: string) {
     const token = secret();
     // Only the local provisioning CLI calls this. No public enrollment endpoint.
