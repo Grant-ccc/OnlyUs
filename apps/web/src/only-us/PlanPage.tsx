@@ -1,3 +1,4 @@
+import { useEditorBack } from './useEditorBack';
 import { useEffect, useRef, useState } from 'react';
 import { PlanListSchema, PlanFieldsSchema, PlanSchema, type Plan } from '@bys/shared';
 import { ShellIcon } from './shell-icons';
@@ -48,16 +49,30 @@ export function PlanPage({ request }: { request: Request }) {
     );
   }
   async function mutate(path: string, body: object) {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
       const response = await request(path, body);
       if (response.status !== 200)
         throw new Error(response.data?.error?.message || '保存失败，请重试。');
+      const saved = path.endsWith('/delete') ? null : PlanSchema.parse(response.data.plan);
+      const id = saved?.id ?? detail?.id;
+      setPlans((current) => {
+        const others = (current ?? []).filter((item) => item.id !== id);
+        if (!saved) return others;
+        return [saved, ...others].sort(
+          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id),
+        );
+      });
       setDraft(null);
       setDetail(null);
       setConfirm(false);
-      await load();
+      try {
+        await load();
+      } catch {
+        setError('更改已保存，列表刷新失败。请重试加载列表。');
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '操作失败，请重试。');
     } finally {
@@ -88,6 +103,10 @@ export function PlanPage({ request }: { request: Request }) {
       setBusy(false);
     }
   }
+  const { cancelNavigation, discardAndLeave } = useEditorBack(
+    !!draft || reflection !== null,
+    dismiss,
+  );
   function dismiss() {
     if (busy) return;
     if (monthPicker) {
@@ -103,6 +122,7 @@ export function PlanPage({ request }: { request: Request }) {
       return;
     }
     if (discard) {
+      cancelNavigation();
       setDiscard(false);
       return;
     }
@@ -194,7 +214,7 @@ export function PlanPage({ request }: { request: Request }) {
         <p role="alert" className="ou-error">
           {error}{' '}
           <button onClick={() => void refresh()} disabled={busy}>
-            重试
+            重新加载列表
           </button>
         </p>
       )}
@@ -293,16 +313,27 @@ export function PlanPage({ request }: { request: Request }) {
                 <button
                   className="ou-plan-close"
                   aria-label="关闭浮窗"
-                  onClick={() => setDiscard(false)}
+                  onClick={() => {
+                    cancelNavigation();
+                    setDiscard(false);
+                  }}
                 >
                   关闭
                 </button>
               </header>
               <footer className="ou-plan-actions">
-                <button onClick={() => setDiscard(false)}>继续编辑</button>
+                <button
+                  onClick={() => {
+                    cancelNavigation();
+                    setDiscard(false);
+                  }}
+                >
+                  继续编辑
+                </button>
                 <button
                   className="ou-plan-solid"
                   onClick={() => {
+                    discardAndLeave();
                     setDiscard(false);
                     setDraft(null);
                     setReflection(null);
