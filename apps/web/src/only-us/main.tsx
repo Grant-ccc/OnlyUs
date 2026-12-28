@@ -8,7 +8,7 @@ import {
 } from '@bys/shared';
 import './identity.css';
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: ReturnType<typeof request> | null = null;
 const request = (path: string, body?: object) =>
   transport('/api/v1' + path, {
     method: body ? 'POST' : 'GET',
@@ -18,13 +18,15 @@ const request = (path: string, body?: object) =>
 async function restore() {
   const result = await request('/session');
   if (result.status !== 401) return result;
-  refreshing ??= request('/auth/refresh', {})
-    .then((r) => r.status === 200)
-    .finally(() => {
-      refreshing = null;
-    });
-  if (await refreshing) return request('/session');
-  return result;
+  refreshing ??= request('/auth/refresh', {}).finally(() => {
+    refreshing = null;
+  });
+  const refresh = await refreshing;
+  if (refresh.status !== 200) return refresh;
+  const renewed = await request('/session');
+  // A new refresh credential may still be valid if the access check fails.
+  if (renewed.status === 401) throw new Error('无法确认刷新后的会话。');
+  return renewed;
 }
 function IdentityEntry() {
   const [principal, setPrincipal] = useState<Principal | null>(null);
@@ -91,6 +93,10 @@ function IdentityEntry() {
       const session = await restore();
       if (session.status === 401) {
         setPrincipal(null);
+        return;
+      }
+      if (session.status !== 200) {
+        setError('退出尚未确认，请稍后重试。');
         return;
       }
       const r = await request('/logout', {});

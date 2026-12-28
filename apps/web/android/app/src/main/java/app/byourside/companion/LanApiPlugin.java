@@ -37,7 +37,16 @@ public class LanApiPlugin extends Plugin {
     @PluginMethod public void configureIdentity(PluginCall call) {
         configureProfile(call, true);
     }
-    private void configureProfile(PluginCall call, boolean identity) {
+    // Pairing changes and vault updates share the plugin monitor. A response from
+    // an earlier pairing must never re-populate the vault after a switch.
+    private long identityGeneration;
+
+    private synchronized void invalidateIdentity() {
+        identityGeneration++;
+        new IdentityVault(getContext()).clear();
+    }
+
+    private synchronized void configureProfile(PluginCall call, boolean identity) {
         try {
             SharedPreferences selected = identity ? identityPreferences() : preferences();
             String text = call.getString("pairing", "");
@@ -47,17 +56,25 @@ public class LanApiPlugin extends Plugin {
             String pin = LanSecurity.fingerprint(config.getString("certificateSha256"));
             String token = config.getString("token");
             if (config.getInt("version") != 1 || !token.matches("[A-Za-z0-9_-]{43}")) throw new IllegalArgumentException();
-            if (!server.equals(selected.getString("server", "")) || !token.equals(selected.getString("token", "")) || !pin.equals(selected.getString("fingerprint", ""))) new IdentityVault(getContext()).clear();
+            boolean changed = !server.equals(selected.getString("server", ""))
+                    || !token.equals(selected.getString("token", ""))
+                    || !pin.equals(selected.getString("fingerprint", ""));
+            if (IdentityProfile.invalidates(identity, identityPreferences().contains("server"), changed)) {
+                invalidateIdentity();
+            }
             if (!selected.edit().putString("server", server).putString("token", token).putString("fingerprint", pin).commit()) throw new IllegalStateException();
             JSObject result = new JSObject(); result.put("configured", true); result.put("server", server); call.resolve(result);
         } catch (Exception error) { call.reject("连接配置格式不正确，请完整复制电脑生成的配置。", "INVALID_PAIRING"); }
     }
-    @PluginMethod public void forget(PluginCall call) {
-        new IdentityVault(getContext()).clear();
+    @PluginMethod public synchronized void forget(PluginCall call) {
+        if (IdentityProfile.invalidates(false, identityPreferences().contains("server"), true)) {
+            invalidateIdentity();
+        }
         if (preferences().edit().clear().commit()) call.resolve();
         else call.reject("无法清除连接配置。", "CONFIG_FAILED");
     }
-    @PluginMethod public void request(PluginCall call) {
+    @PluginMethod public synchronized void request(PluginCall call) {
+        final long generation = identityGeneration;
         // Capture one consistent pairing snapshot; changing configuration won't mix credentials mid-request.
         final String requestedPath = call.getString("path", "");
         final SharedPreferences p = requestedPath.startsWith("/api/v1/") && identityPreferences().contains("server") ? identityPreferences() : preferences();
@@ -83,7 +100,8 @@ public class LanApiPlugin extends Plugin {
                 connection.setRequestProperty("Content-Type", "application/json");
                 final boolean identityRequest = path.startsWith("/api/v1/");
                 IdentityVault vault = new IdentityVault(getContext());
-                if (identityRequest) {
+                if (identityRequest) synchronized (LanApiPlugin.this) {
+                    if (generation != identityGeneration) throw new IllegalStateException();
                     connection.setRequestProperty("X-Only-Us-Client", "1");
                     try { connection.setRequestProperty("Cookie", vault.read(server)); }
                     catch (Exception unavailableKey) { vault.clear(); } // Restored/invalidated Keystore: reactivate, never weaken encryption.
@@ -95,7 +113,8 @@ public class LanApiPlugin extends Plugin {
                     try (java.io.OutputStream out = connection.getOutputStream()) { out.write(data); }
                 }
                 int status = connection.getResponseCode();
-                if (identityRequest && server.equals(p.getString("server", "")) && token.equals(p.getString("token", ""))) {
+                if (identityRequest) synchronized (LanApiPlugin.this) {
+                    if (generation != identityGeneration) throw new IllegalStateException();
                     java.util.List<String> updates = null;
                     for (java.util.Map.Entry<String, java.util.List<String>> header : connection.getHeaderFields().entrySet()) {
                         if ("Set-Cookie".equalsIgnoreCase(header.getKey())) updates = header.getValue();
