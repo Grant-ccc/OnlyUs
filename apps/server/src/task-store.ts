@@ -148,6 +148,11 @@ export class MysqlTaskStore {
     type: string,
     payload: Record<string, unknown>,
   ) {
+    // Serialize sequence allocation until commit without upgrading shared parent FK locks.
+    await connection.execute(
+      'INSERT INTO task_event_locks (relationship_id) VALUES (?) ON DUPLICATE KEY UPDATE relationship_id=relationship_id',
+      [this.relationship],
+    );
     await connection.execute(
       `INSERT INTO durable_task_events(
          event_id,relationship_id,task_id,attempt_id,type,payload,created_at
@@ -527,9 +532,9 @@ export class MysqlTaskStore {
     const cursor = eventCursorSchema.parse(rawCursor);
     const limit = eventLimitSchema.parse(rawLimit);
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      `SELECT ${eventFields} FROM durable_task_events
+      `SELECT ${eventFields} FROM durable_task_events AS e
        WHERE relationship_id=? AND sequence>CAST(? AS UNSIGNED)
-       ORDER BY sequence
+       ORDER BY e.sequence
        LIMIT ?`,
       [this.relationship, cursor, limit + 1],
     );
@@ -564,6 +569,7 @@ export async function executeClaimedTask(
 ) {
   const attemptId = idSchema.parse(task.attemptId);
   const running = await store.markRunning(task.id, attemptId, leaseMs);
+  if (running.duplicate) return running;
   let raw: unknown;
   try {
     raw = await adapter.execute({ task: running.task, attemptId });

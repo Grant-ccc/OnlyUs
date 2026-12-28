@@ -488,3 +488,125 @@ test(
     }
   },
 );
+
+const syntheticTask = () => ({
+  id: randomUUID(),
+  kind: 'synthetic.echo',
+  source: { type: 'synthetic', id: randomUUID(), version: 1 },
+});
+
+test(
+  'R02: numeric pages and concurrent commit/rollback',
+  { skip: process.env.TEST_MYSQL !== '1' },
+  async () => {
+    const f = await fixture();
+    try {
+      const expected = [];
+      for (let i = 0; i < 105; i++) {
+        const input = syntheticTask();
+        await f.store.enqueue(input);
+        expected.push(input.id);
+      }
+      let cursor = '0';
+      const ids: string[] = [];
+      while (true) {
+        const page = await f.store.eventsAfter(cursor, 3);
+        for (const event of page.events) {
+          assert.ok(BigInt(event.sequence) > BigInt(cursor));
+          cursor = event.sequence;
+          ids.push(event.taskId);
+        }
+        assert.equal(page.nextCursor, cursor);
+        if (!page.hasMore) break;
+      }
+      assert.deepEqual(ids, expected);
+      for (const rollback of [false, true]) {
+        const a = await f.pool.getConnection();
+        const first = syntheticTask();
+        const second = syntheticTask();
+        try {
+          await a.beginTransaction();
+          await f.store.enqueueWith(a, first);
+          const later = f.store.enqueue(second);
+          try {
+            const visible = await Promise.race([
+              later.then(() => true),
+              new Promise((resolve) => setTimeout(() => resolve(false), 100)),
+            ]);
+            assert.equal(visible, false);
+            assert.deepEqual((await f.store.eventsAfter(cursor)).events, []);
+          } finally {
+            if (rollback) await a.rollback();
+            else await a.commit();
+            await later;
+          }
+          const page = await f.store.eventsAfter(cursor);
+          assert.deepEqual(
+            page.events.map((e) => e.taskId),
+            rollback ? [second.id] : [first.id, second.id],
+          );
+          cursor = page.nextCursor;
+        } finally {
+          await a.rollback();
+          a.release();
+        }
+      }
+    } finally {
+      await cleanup(f.pool, [f]);
+    }
+  },
+);
+
+test(
+  'R03: one adapter and result application per concurrent claim',
+  { skip: process.env.TEST_MYSQL !== '1' },
+  async () => {
+    const f = await fixture();
+    try {
+      await f.store.enqueue(syntheticTask());
+      const task = await f.store.claimNext({ owner: 'worker', leaseMs: 5000 });
+      assert.ok(task);
+      let calls = 0;
+      let applied = 0;
+      let started!: () => void;
+      let release!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const run = () =>
+        executeClaimedTask(
+          f.store,
+          {
+            async execute() {
+              calls++;
+              started();
+              if (calls === 1) await gate;
+              return { type: 'succeeded', resultId: randomUUID() };
+            },
+          },
+          task,
+          async () => {
+            applied++;
+          },
+        );
+      const first = run();
+      const results = [];
+      try {
+        await Promise.race([entered, first]);
+        results.push(await run());
+      } finally {
+        release();
+        results.push(await first);
+      }
+      assert.equal(calls, 1);
+      assert.equal(applied, 1);
+      assert.equal(results.filter((item) => item.duplicate).length, 1);
+      assert.ok(results.some((item) => item.task.state === 'succeeded'));
+    } finally {
+      await cleanup(f.pool, [f]);
+    }
+  },
+);
