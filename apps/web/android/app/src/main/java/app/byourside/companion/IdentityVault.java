@@ -44,6 +44,7 @@ final class IdentityVault {
         if (!context.getSharedPreferences("only_us_identity", Context.MODE_PRIVATE).edit().putString("cookies", envelope.toString()).commit()) throw new IllegalStateException();
     }
     synchronized void clear() {
-        context.getSharedPreferences("only_us_identity", Context.MODE_PRIVATE).edit().clear().commit();
+        if (!context.getSharedPreferences("only_us_identity", Context.MODE_PRIVATE)
+                .edit().clear().commit()) throw new IllegalStateException();
     }
 }
