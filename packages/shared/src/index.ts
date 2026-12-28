@@ -66,3 +66,5 @@ export interface ApiError {
 
 export * from './journal.js';
 export * from './identity.js';
+export * from './plans.js';
+export * from './feed.js';

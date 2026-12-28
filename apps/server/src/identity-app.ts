@@ -1,4 +1,15 @@
 import Fastify from 'fastify';
+import type { MysqlPlanStore } from './plan-store.js';
+import type { MysqlFeedStore } from './feed-store.js';
+import {
+  PlanCreateSchema,
+  PlanEditSchema,
+  PlanDeleteSchema,
+  PlanCompletionSchema,
+  PlanReflectionSchema,
+  FeedPostCreateSchema,
+  FeedListQuerySchema,
+} from '@bys/shared';
 import { z } from 'zod';
 import type { DeviceIdentity } from './device-identity.js';
 import { IdentityError } from './device-identity.js';
@@ -17,6 +28,8 @@ export function buildIdentityApp(
   identity: DeviceIdentity,
   storeFor: (relationship: string) => ChatStore,
   options: {
+    planStoreFor?: (relationship: string) => MysqlPlanStore;
+    feedStoreFor?: (relationship: string) => MysqlFeedStore;
     webPort?: number;
     port?: number;
     lan?: { host: string; token: string; cert: Buffer; key: Buffer };
@@ -80,7 +93,7 @@ export function buildIdentityApp(
         .send({ error: { code: 'INVALID_REQUEST', message: '输入格式不正确。' } });
     if (error instanceof StoreError)
       return reply
-        .code(error.code === 'NOT_FOUND' ? 404 : 409)
+        .code(error.code === 'NOT_FOUND' ? 404 : error.code === 'INVALID_REQUEST' ? 400 : 409)
         .send({ error: { code: error.code, message: error.message } });
     if (
       error instanceof Error &&
@@ -148,5 +161,62 @@ export function buildIdentityApp(
     const { id } = z.object({ id: IdSchema }).parse(req.params);
     return storeFor(p.relationshipId).saveMessage(id, SendMessageSchema.parse(req.body));
   });
+  if (options.planStoreFor) {
+    const planStoreFor = options.planStoreFor;
+    app.get('/api/v1/plans', async (req) => ({
+      plans: await planStoreFor((await principal(req.headers)).relationshipId).list(),
+    }));
+    app.post('/api/v1/plans', async (req) => ({
+      plan: await planStoreFor((await principal(req.headers)).relationshipId).create(
+        PlanCreateSchema.parse(req.body),
+      ),
+    }));
+    app.post('/api/v1/plans/:id/edit', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.edit(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanEditSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/complete', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.complete(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanCompletionSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/reflection', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      return {
+        plan: await store.reflect(
+          z.object({ id: IdSchema }).parse(req.params).id,
+          PlanReflectionSchema.parse(req.body),
+        ),
+      };
+    });
+    app.post('/api/v1/plans/:id/delete', async (req) => {
+      const store = planStoreFor((await principal(req.headers)).relationshipId);
+      await store.delete(
+        z.object({ id: IdSchema }).parse(req.params).id,
+        PlanDeleteSchema.parse(req.body).version,
+      );
+      return { deleted: true };
+    });
+  }
+  if (options.feedStoreFor) {
+    const feedStoreFor = options.feedStoreFor;
+    app.get('/api/v1/feed', async (req) => {
+      const query = FeedListQuerySchema.parse(req.query);
+      return feedStoreFor((await principal(req.headers)).relationshipId).list(query);
+    });
+    app.post('/api/v1/feed', async (req) => {
+      const input = FeedPostCreateSchema.parse(req.body);
+      return feedStoreFor((await principal(req.headers)).relationshipId).publishUser(input);
+    });
+  }
   return app;
 }
