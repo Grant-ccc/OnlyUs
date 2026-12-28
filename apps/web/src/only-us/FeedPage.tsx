@@ -1,3 +1,4 @@
+import { useEditorBack } from './useEditorBack';
 import { useEffect, useRef, useState } from 'react';
 import {
   FEED_TEXT_MAX,
@@ -24,6 +25,16 @@ function formatTime(value: string) {
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((item) => item.type === type)?.value ?? '';
   return `${part('month')}月${part('day')}日 ${part('hour')}:${part('minute')}`;
+}
+
+function mergePosts(current: FeedPost[] | null, incoming: FeedPost[]) {
+  const posts = new Map((current ?? []).map((post) => [post.id, post]));
+  for (const post of incoming) {
+    if ((posts.get(post.id)?.version ?? 0) < post.version) posts.set(post.id, post);
+  }
+  return [...posts.values()].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id),
+  );
 }
 
 export function FeedPage({
@@ -58,21 +69,33 @@ export function FeedPage({
     return FeedPageSchema.parse(response.data);
   }
 
+  const firstPageFailed = useRef(false);
+  const pageGeneration = useRef(0);
   async function loadInitial() {
+    const generation = ++pageGeneration.current;
+    firstPageFailed.current = false;
     setInitialError('');
-    setPosts(null);
     setNextCursor(null);
     try {
       const page = await fetchPage();
-      setPosts(page.posts);
+      if (generation !== pageGeneration.current) return;
+      setPosts((current) => mergePosts(current, page.posts));
       setNextCursor(page.nextCursor);
     } catch {
+      if (generation !== pageGeneration.current) return;
+      firstPageFailed.current = true;
       setInitialError('动态加载失败，请检查连接后重试。');
     }
   }
 
   useEffect(() => {
-    if (!developerPreview) void loadInitial();
+    if (!developerPreview) {
+      setPosts(null);
+      void loadInitial();
+    }
+    return () => {
+      pageGeneration.current++;
+    };
   }, [developerPreview]);
 
   useEffect(() => {
@@ -90,9 +113,16 @@ export function FeedPage({
     onComposeOpenChange(false);
   }
 
+  const { cancelNavigation, discardAndLeave } = useEditorBack(composeOpen, () => {
+    if (discardOpen) {
+      cancelNavigation();
+      setDiscardOpen(false);
+    } else requestClose();
+  });
+
   function requestClose() {
     if (publishing) return;
-    if (draft?.text.trim()) {
+    if (draft?.text) {
       setDiscardOpen(true);
       return;
     }
@@ -103,8 +133,10 @@ export function FeedPage({
     if (!composeOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (discardOpen) setDiscardOpen(false);
-      else requestClose();
+      if (discardOpen) {
+        cancelNavigation();
+        setDiscardOpen(false);
+      } else requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -128,17 +160,16 @@ export function FeedPage({
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
+    const generation = pageGeneration.current;
     setLoadingMore(true);
     setMoreError('');
     try {
       const page = await fetchPage(nextCursor);
-      setPosts((current) => {
-        const base = current ?? [];
-        const seen = new Set(base.map((post) => post.id));
-        return [...base, ...page.posts.filter((post) => !seen.has(post.id))];
-      });
+      if (generation !== pageGeneration.current) return;
+      setPosts((current) => mergePosts(current, page.posts));
       setNextCursor(page.nextCursor);
     } catch {
+      if (generation !== pageGeneration.current) return;
       setMoreError('加载更早动态失败，请重试。');
     } finally {
       setLoadingMore(false);
@@ -168,11 +199,8 @@ export function FeedPage({
         return;
       }
       const result = FeedPublishResultSchema.parse(response.data);
-      setPosts((current) => {
-        if (current?.some((post) => post.id === result.post.id)) return current;
-        return [result.post, ...(current ?? [])];
-      });
-      setInitialError('');
+      setPosts((current) => mergePosts([result.post], current ?? []));
+      if (firstPageFailed.current) void loadInitial();
       closeCompose();
     } catch {
       setPublishError('连接中断，内容已保留，请重试。');
@@ -196,7 +224,7 @@ export function FeedPage({
           正在加载动态…
         </p>
       )}
-      {!developerPreview && initialError && !posts && (
+      {!developerPreview && initialError && (
         <section className="ou-feed-state" role="alert">
           <h2>暂时没能加载动态</h2>
           <p>{initialError}</p>
@@ -272,8 +300,10 @@ export function FeedPage({
           ref={dialogRef}
           onClick={(event) => {
             if (event.target !== event.currentTarget) return;
-            if (discardOpen) setDiscardOpen(false);
-            else requestClose();
+            if (discardOpen) {
+              cancelNavigation();
+              setDiscardOpen(false);
+            } else requestClose();
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Tab') return;
@@ -312,14 +342,30 @@ export function FeedPage({
                 <button
                   className="ou-plan-close"
                   aria-label="关闭浮窗"
-                  onClick={() => setDiscardOpen(false)}
+                  onClick={() => {
+                    cancelNavigation();
+                    setDiscardOpen(false);
+                  }}
                 >
                   关闭
                 </button>
               </header>
               <footer className="ou-plan-actions">
-                <button onClick={() => setDiscardOpen(false)}>继续编辑</button>
-                <button className="ou-plan-solid" onClick={closeCompose}>
+                <button
+                  onClick={() => {
+                    cancelNavigation();
+                    setDiscardOpen(false);
+                  }}
+                >
+                  继续编辑
+                </button>
+                <button
+                  className="ou-plan-solid"
+                  onClick={() => {
+                    discardAndLeave();
+                    closeCompose();
+                  }}
+                >
                   放弃
                 </button>
               </footer>
