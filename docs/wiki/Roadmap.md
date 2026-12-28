@@ -1,5 +1,9 @@
 # 开发路线与完成条件
 
+## 首轮评审 R05（#53、#54、#55、#57）
+
+修复进入评审分支，等待复审。详见 [评审记录](Only-Us-Shell-Implementation.md)。
+
 ## 首轮评审 R01、R04（#48）
 
 修复进入评审分支，等待复审。详见 [评审记录](Device-Identity-Implementation.md)。

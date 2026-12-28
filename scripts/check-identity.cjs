@@ -37,7 +37,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.getByLabel('一次性激活码').inputValue(), bundled);
     await context.setOffline(false);
     await page.getByRole('button', { name: '激活设备', exact: true }).click();
-    await page.getByRole('heading', { name: '设备已激活' }).waitFor();
+    await page.getByRole('navigation', { name: '主导航' }).waitFor();
     const cookies = await context.cookies();
     assert(
       cookies
@@ -48,8 +48,31 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
     await context.clearCookies({ name: 'ou_access' });
     await page.reload();
-    await page.getByRole('heading', { name: '设备已激活' }).waitFor();
+    await page.getByRole('navigation', { name: '主导航' }).waitFor();
     await page.screenshot({ path: resolve(out, 'activated.png'), fullPage: true });
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: width === 320 ? 520 : 844 });
+      for (const tab of ['Feed', 'Plan', 'Chat', 'Settings']) {
+        await page.getByRole('link', { name: tab, exact: true }).click();
+        assert.equal(await page.getByRole('link', { name: tab, exact: true }).getAttribute('aria-current'), 'page');
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      for (const name of ['个性化', '记忆管理中心', '文字模型', '关于应用']) {
+        await page.getByRole('link', { name: new RegExp(name) }).click();
+        await page.getByRole('heading', { name, exact: true }).waitFor();
+        await page.getByRole('link', { name: '返回', exact: true }).click();
+        await page.getByRole('link', { name: 'Settings', exact: true }).waitFor();
+      }
+    }
+    await page.getByRole('link', { name: /记忆管理中心/ }).click();
+    await page.getByRole('link', { name: '成长记录' }).click();
+    await page.getByRole('heading', { name: '成长记录', exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('heading', { name: '成长记录', exact: true }).waitFor();
+    await page.goBack();
+    await page.getByRole('heading', { name: '记忆管理中心', exact: true }).waitFor();
+    await page.getByRole('link', { name: '返回' }).click();
+    await page.screenshot({ path: resolve(out, 'settings-430.png'), fullPage: true });
     await page.getByRole('button', { name: '退出此设备' }).click();
     await page.getByRole('heading', { name: '开启我们的日常' }).waitFor();
     await page.reload();

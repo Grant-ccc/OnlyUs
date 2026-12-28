@@ -38,7 +38,7 @@ const { resolve, sep } = require('node:path');
         active = false;
         return route.fulfill({ json: {} });
       });
-      await page.goto('http://localhost/only-us.html');
+      await page.goto('http://localhost/only-us.html#settings');
       const logout = page.getByRole('button', { name: '退出此设备' });
       await logout.waitFor();
       expired = true;
